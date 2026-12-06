@@ -631,3 +631,5 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   similar), not only the category `.cgrid3` (they were thin strips). Info pages HY/RU/EN: **the company has one store** — "any of our
   stores / branches" → "our store", contacts heading "Branches and departments" → "Addresses and departments" (`site-src/info_content*.html`,
   importer rerun). Keep the singular in new texts. Web image before: `/root/led-web-image-before-20261206.txt`. Deployed.
+  Full search after that (web, site-src, backend, templates): only the static `product.html` store-stock heading was still plural → "Наличие в магазине" /
+  "Առկայությունը խանութում" / "Availability in store". Backup `led-static-backup-20261206a.tgz`. Published.
