@@ -93,15 +93,16 @@ function openMenu(el: HTMLInputElement) {
   q.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault(); act = (act + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % Math.max(rows.length, 1); paint();
-      ul.querySelector('.act')?.scrollIntoView({ block: 'nearest' });
+      const a = ul.querySelector<HTMLElement>('.act');
+      if (a) { if (a.offsetTop < ul.scrollTop) ul.scrollTop = a.offsetTop; else if (a.offsetTop + a.offsetHeight > ul.scrollTop + ul.clientHeight) ul.scrollTop = a.offsetTop + a.offsetHeight - ul.clientHeight; }
     } else if (e.key === 'Enter') { e.preventDefault(); if (rows[act]) pick(rows[act][0]); } else if (e.key === 'Escape') { closeMenu(); el.focus(); }
   });
   ul.addEventListener('mousedown', (e) => e.preventDefault());
   ul.addEventListener('click', (e) => { const c = (e.target as HTMLElement).closest('li')?.dataset.c; if (c) pick(c); });
   paint();
   document.body.appendChild(m);
-  ul.querySelector('.sel')?.scrollIntoView({ block: 'center' });
-  if (window.matchMedia('(hover:hover)').matches) q.focus();
+  const sel = ul.querySelector<HTMLElement>('.sel'); if (sel) ul.scrollTop = sel.offsetTop - ul.clientHeight / 2; // not scrollIntoView: it scrolls the page
+  if (window.matchMedia('(hover:hover)').matches) q.focus({ preventScroll: true });
 }
 
 export function PhoneMask() {

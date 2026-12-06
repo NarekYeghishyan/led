@@ -190,7 +190,7 @@ body:has(.sbar.show) .fab{bottom:92px}
   display:flex;flex-direction:column;max-height:320px;animation:phIn .14s ease-out}
 .ph-menu input{height:40px;border:1px solid #E3E9F1;border-radius:10px;padding:0 12px;font:inherit;font-size:16px;outline:none;margin-bottom:6px}
 .ph-menu input:focus{border-color:#2F7FEA;box-shadow:0 0 0 3px rgba(47,127,234,.15)}
-.ph-menu ul{list-style:none;margin:0;padding:0;overflow:auto;overscroll-behavior:contain}
+.ph-menu ul{position:relative;list-style:none;margin:0;padding:0;overflow:auto;overscroll-behavior:contain}
 .ph-menu li{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:14px}
 .ph-menu li b{font-size:12px;color:#5b6b80}
 .ph-menu li em{font-style:normal;color:#5b6b80;font-variant-numeric:tabular-nums}
