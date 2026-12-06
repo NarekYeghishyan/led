@@ -29,6 +29,8 @@ export function formatPhone(raw: string, cc: string): { value: string; cc: strin
     if (d.startsWith(code) && d.length > code.length + 5) d = d.slice(code.length);
     d = code + d.replace(/^0+/, '');
   }
+  // US / Canada (+1): area codes never start with 0 or 1 ("+1 1 515…" is the trunk "1" typed again)
+  if (d.startsWith('1')) d = '1' + d.slice(1).replace(/^[01]+/, '');
   d = d.slice(0, 15);
   let t = new lib.AsYouType();
   let value = t.input('+' + d);
