@@ -19,12 +19,12 @@ const NONE = { hy: 'Ոչինչ չի գտնվել', ru: 'Ничего не най
 const lang = () => document.documentElement.lang || 'hy';
 
 /** set the value so React's onChange sees it too */
-const setterOf = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+const setterOf = (el: HTMLInputElement) => Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.bind(el); // browser only
 let writing = false;
 function write(el: HTMLInputElement, v: string) {
   if (el.value === v) return;
   writing = true;
-  setterOf.call(el, v);
+  setterOf(el)(v);
   el.dispatchEvent(new Event('input', { bubbles: true }));
   writing = false;
 }
