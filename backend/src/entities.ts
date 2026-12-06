@@ -92,7 +92,13 @@ export class AdminUser {
   @PrimaryGeneratedColumn() id: number;
   @Index({ unique: true }) @Column({ type: 'text' }) email: string;
   @Column({ name: 'password_hash', type: 'text' }) passwordHash: string;
-  @Column({ type: 'text', default: 'admin' }) role: 'admin' | 'manager';
+  /** 'admin' = super admin (everything); 'orders' = store worker (only site orders, see JwtGuard). */
+  @Column({ type: 'text', default: 'admin' }) role: 'admin' | 'orders';
+  @Column({ type: 'text', nullable: true }) name: string | null;
+  @Column({ type: 'boolean', default: true }) active: boolean;
+  /** bumped on password / role change and disable: tokens carry it (tv), older ones stop working */
+  @Column({ name: 'token_version', type: 'int', default: 0 }) tokenVersion: number;
+  @Column({ name: 'last_login_at', type: 'timestamptz', nullable: true }) lastLoginAt: Date | null;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt: Date;
 }
 

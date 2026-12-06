@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { api } from './api';
+import { api, isAdmin } from './api';
 import { useI18n } from './i18n';
 
 type St = 'new' | 'confirmed' | 'shipped' | 'done' | 'cancelled' | 'received' | 'process' | 'resolved';
@@ -74,10 +74,10 @@ export function OrdersPage() {
   return (
     <>
       <header className="page-head"><h1>{tx('title')}</h1></header>
-      <div className="seg" style={{ marginBottom: 8 }}>
+      {isAdmin() ? <div className="seg" style={{ marginBottom: 8 }}>
         <button type="button" className={!src ? 'on' : ''} onClick={() => go({ src: '', status: '', page: '' })}>{tx('src_site')}</button>
         <button type="button" className={src ? 'on' : ''} onClick={() => go({ src: 'legacy', status: '', page: '' })}>{tx('src_legacy')} {data?.legacyN ? `(${data.legacyN})` : ''}</button>
-      </div>
+      </div> : null}
       <p className="muted small">{tx(src ? 'noteOld' : 'note')}</p>
       <div className="filters">
         <div className="seg">
@@ -156,7 +156,7 @@ export function OrderPage() {
             {row('client', o.name || '—')}
             {row('contact', <><a href={`tel:${o.phone}`}>{o.phone}</a>{o.email ? <> · <a href={`mailto:${o.email}`}>{o.email}</a></> : null}</>)}
             {row('company', o.company)}{row('tax', o.tax)}
-            {row('account', o.customerId ? <Link to={`/customers/${o.customerId}`}>{o.customerName || `#${o.customerId}`}</Link> : <span className="muted">{tx('guest')}</span>)}
+            {row('account', o.customerId ? !isAdmin() ? (o.customerName || `#${o.customerId}`) : <Link to={`/customers/${o.customerId}`}>{o.customerName || `#${o.customerId}`}</Link> : <span className="muted">{tx('guest')}</span>)}
             {row('callMe', o.callMe ? '✓' : '')}
             {row('lang', o.lang?.toUpperCase())}
           </dl>
@@ -182,7 +182,7 @@ export function OrderPage() {
             {o.items.map((i, k) => (
               <tr key={k}>
                 <td className="mono">{i.code ?? i.article ?? '—'}</td>
-                <td>{i.productId ? <Link to={`/products/${i.productId}`}>{i.name}</Link> : i.name}</td>
+                <td>{i.productId && isAdmin() ? <Link to={`/products/${i.productId}`}>{i.name}</Link> : i.name}</td>
                 <td className="num">{money(i.price)}</td><td className="num">{i.qty}</td><td className="num">{money(i.total)}</td>
                 <td className="num">{i.stock == null ? '—' : <span className={i.stock < i.qty ? 'tag bad' : ''}>{i.stock}</span>}</td>
               </tr>

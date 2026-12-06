@@ -19,6 +19,7 @@ import { JwtGuard } from './auth';
 import { fail, ip, limit, phone8, sessionOf } from './shop';
 import { StorefrontController } from './storefront';
 import { sendMail } from './mailer';
+import { TelegramService } from './telegram';
 
 export const ORDER_STATUSES = ['new', 'confirmed', 'shipped', 'done', 'cancelled'] as const;
 const LEGACY_STATUSES = ['received', 'process', 'resolved'] as const;
@@ -35,7 +36,7 @@ type Line = { code: number; name: string; price: number; qty: number };
 
 @Controller('shop/orders')
 export class OrdersPublicController {
-  constructor(@InjectDataSource() private ds: DataSource, private jwt: JwtService, private shop: StorefrontController) {}
+  constructor(@InjectDataSource() private ds: DataSource, private jwt: JwtService, private shop: StorefrontController, private tg: TelegramService) {}
 
   @Post()
   @Header('Cache-Control', 'no-store')
@@ -94,7 +95,7 @@ export class OrdersPublicController {
     const s = await sessionOf(this.jwt, this.ds, req);
     const customerId = s && !s.imp ? s.sub : null; // an admin "viewing as" the customer doesn't order in their name
 
-    const number = await this.ds.transaction(async (m) => {
+    const { number, id: orderId } = await this.ds.transaction(async (m) => {
       const [{ n }] = await m.query(`SELECT 'LED-' || nextval('customer_order_number_seq') AS n`);
       const [o] = await m.query(`
         INSERT INTO customer_orders (customer_id, source, ordered_at, contact_person, contact_phone, contact_email, country, city, address,
@@ -110,11 +111,12 @@ export class OrdersPublicController {
           VALUES ($1, $2, $3, $4, $5, $6, $7, 'AMD')`, [o.id, String(x.code), x.code, x.name, x.price, x.qty, x.price * x.qty]);
       }
       await m.query(`INSERT INTO customer_order_events (order_id, status, by) VALUES ($1, 'new', 'site')`, [o.id]);
-      return n as string;
+      return { number: n as string, id: o.id as number };
     });
 
     this.notify(number, { kind, name, phone: `+374${p8}`, email, ship, address: [region, city, address].filter(Boolean).join(', '), pay, comment, lines, total, company, tax, lang })
       .catch(() => { /* mail problems never fail the order */ });
+    void this.tg.orderCreated(orderId); // Telegram alert, never fails the order
     return { number, total, items: lines.map((x) => ({ code: x.code, name: x.name, price: x.price, qty: x.qty })) };
   }
 
@@ -156,10 +158,11 @@ export class OrdersPublicController {
 @Controller('admin/orders')
 @UseGuards(JwtGuard)
 export class OrdersAdminController {
-  constructor(@InjectDataSource() private ds: DataSource) {}
+  constructor(@InjectDataSource() private ds: DataSource, private tg: TelegramService) {}
 
   @Get()
-  async list(@Query() q: { status?: string; q?: string; page?: string; src?: string }) {
+  async list(@Query() q: { status?: string; q?: string; page?: string; src?: string }, @Req() req: { user?: { role?: string } }) {
+    const worker = req.user?.role !== 'admin';
     // src=legacy → orders imported from the old led.am (read-only, statuses received / process / resolved)
     const legacy = q.src === 'legacy';
     const where = [legacy ? `o.source = 'legacy'` : `o.source = 'site'`], args: unknown[] = [];
@@ -181,12 +184,13 @@ export class OrdersAdminController {
       FROM customer_orders o WHERE ${W} ORDER BY o.ordered_at DESC, o.id DESC LIMIT ${per} OFFSET ${(page - 1) * per}`, args);
     const [{ total }] = await this.ds.query(`SELECT COUNT(*)::int AS total FROM customer_orders o WHERE ${W}`, args);
     const counts = await this.ds.query(`SELECT status, COUNT(*)::int AS n FROM customer_orders WHERE source = $1 GROUP BY status`, [legacy ? 'legacy' : 'site']);
-    const [{ legacyN }] = await this.ds.query(`SELECT COUNT(*)::int AS "legacyN" FROM customer_orders WHERE source = 'legacy'`);
+    const [{ legacyN }] = worker ? [{ legacyN: 0 }] : await this.ds.query(`SELECT COUNT(*)::int AS "legacyN" FROM customer_orders WHERE source = 'legacy'`);
     return { items, total, page, per, counts: Object.fromEntries(counts.map((c: { status: string; n: number }) => [c.status, c.n])), statuses: sts, legacyN };
   }
 
   @Get(':id')
-  async one(@Param('id') id: string) {
+  async one(@Param('id') id: string, @Req() req?: { user?: { role?: string } }) {
+    const sources = req?.user && req.user.role !== 'admin' ? `('site')` : `('site', 'legacy')`; // store workers: site orders only
     const [o] = await this.ds.query(`
       SELECT o.id, COALESCE(o.number, 'led.am #' || o.legacy_id) AS number, o.source, o.shipping, o.status, o.kind, o.lang, o.shop_address AS shop, o.paid, o.ordered_at AS "orderedAt", o.updated_at AS "updatedAt", o.customer_id AS "customerId",
              c.name AS "customerName", o.contact_person AS name, o.contact_phone AS phone, o.contact_email AS email, o.customer_type AS "customerType",
@@ -197,23 +201,24 @@ export class OrdersAdminController {
                FROM customer_order_items i LEFT JOIN products p ON p.external_id = i.product_external_id WHERE i.order_id = o.id), '[]') AS items,
              COALESCE((SELECT json_agg(json_build_object('status', e.status, 'at', e.at, 'note', e.note, 'by', e.by) ORDER BY e.at)
                FROM customer_order_events e WHERE e.order_id = o.id), '[]') AS history
-      FROM customer_orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE o.id = $1 AND o.source IN ('site', 'legacy')`, [parseInt(id, 10) || 0]);
+      FROM customer_orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE o.id = $1 AND o.source IN ${sources}`, [parseInt(id, 10) || 0]);
     if (!o) throw new NotFoundException();
     return o;
   }
 
   /** PATCH { status?, note?, staffNote? } — status change (with an optional note for the history) and/or the internal staff note. */
   @Patch(':id')
-  async update(@Param('id') id: string, @Body() b: { status?: string; note?: string; staffNote?: string }, @Req() req: { user?: { email?: string } }) {
-    const o = await this.one(id);
+  async update(@Param('id') id: string, @Body() b: { status?: string; note?: string; staffNote?: string }, @Req() req: { user?: { email?: string; name?: string | null; role?: string } }) {
+    const o = await this.one(id, req);
     if (o.source !== 'site') throw new BadRequestException('Old led.am orders are read-only');
-    const who = req.user?.email ?? 'admin';
+    const who = req.user?.name ? `${req.user.name} (${req.user.email})` : req.user?.email ?? 'admin';
     const changes: Record<string, [unknown, unknown]> = {};
     if (b?.status !== undefined && b.status !== o.status) {
       if (!(ORDER_STATUSES as readonly string[]).includes(String(b.status))) throw new BadRequestException('Unknown status');
       await this.ds.query(`UPDATE customer_orders SET status = $2, updated_at = now(), paid = CASE WHEN $2 = 'done' THEN true ELSE paid END WHERE id = $1`, [o.id, b.status as Status]);
       await this.ds.query(`INSERT INTO customer_order_events (order_id, status, note, by) VALUES ($1, $2, $3, $4)`, [o.id, b.status, str(b.note, 500) || null, who]);
       changes.status = [o.status, b.status];
+      void this.tg.statusChanged(o.id, o.status, String(b.status), who, str(b.note, 500));
     }
     if (b?.staffNote !== undefined && str(b.staffNote, 2000) !== (o.staffNote || '')) {
       await this.ds.query(`UPDATE customer_orders SET staff_note = $2, updated_at = now() WHERE id = $1`, [o.id, str(b.staffNote, 2000) || null]);
@@ -223,6 +228,6 @@ export class OrdersAdminController {
       await this.ds.query(`INSERT INTO change_log (entity, action, name, changes) VALUES ('order', 'updated', $1, $2)`,
         [o.number, JSON.stringify({ ...changes, by: [null, who] })]);
     }
-    return this.one(id);
+    return this.one(id, req);
   }
 }

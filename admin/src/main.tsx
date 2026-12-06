@@ -1,7 +1,7 @@
 import { StrictMode, useEffect, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { api, ApiError, auth } from './api';
+import { api, ApiError, auth, me } from './api';
 import { I18nProvider, LangSwitch, useI18n } from './i18n';
 import { ThemeSwitch } from './theme';
 import { CategoriesPage, DashboardPage, ImportPage, LogsPage, TablePage, TablesPage, ProductPage, ProductsPage, SyncPage } from './pages';
@@ -12,6 +12,8 @@ import { OrderPage, OrdersPage } from './orders';
 import { InfoPagesPage } from './info-pages';
 import { ProductCategoriesPage } from './product-categories';
 import { PhotoBatchPage } from './photo-batch';
+import { StaffPage } from './staff';
+import { TelegramPage } from './telegram';
 import './styles.css';
 
 function Login() {
@@ -68,6 +70,9 @@ function Layout() {
   }, [open]);
 
   if (!auth.token) return <Navigate to="/login" replace />;
+  const who = me(), worker = who?.role !== 'admin';
+  // store worker: orders only (the server refuses everything else anyway)
+  if (worker && !/^\/orders(\/\d+)?\/?$/.test(pathname)) return <Navigate to="/orders" replace />;
   const brand = <NavLink to="/" end className="brand" aria-label="LED Computers"><img src="/admin/logo.png" alt="LED Computers" /></NavLink>;
   return (
     <div className={`layout${open ? ' menu-open' : ''}`}>
@@ -83,6 +88,9 @@ function Layout() {
           {brand}
           <button className="close" aria-label={t('nav.close')} onClick={() => setOpen(false)}>×</button>
         </div>
+        {worker ? <nav>
+          <NavLink to="/orders"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18M16 10a4 4 0 0 1-8 0"/></svg>{t('nav.orders')}</NavLink>
+        </nav> :
         <nav>
           <NavLink to="/" end><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"/></svg>{t('nav.dashboard')}</NavLink>
           <NavLink to="/products?stock=in"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/></svg>{t('nav.products')}</NavLink>
@@ -98,7 +106,10 @@ function Layout() {
           <NavLink to="/tables"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>{t('nav.tables')}</NavLink>
           <NavLink to="/logs"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5"/></svg>{t('nav.logs')}</NavLink>
           <NavLink to="/import"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>{t('nav.import')}</NavLink>
-        </nav>
+          <NavLink to="/staff"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7M17 3l1.5 1.5L21 2"/></svg>{t('nav.staff')}</NavLink>
+          <NavLink to="/telegram"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4 3 11l6 2 2 6 3-4 5 4z M9 13l8-6"/></svg>{t('nav.telegram')}</NavLink>
+        </nav>}
+        {who ? <div className="muted small" style={{ padding: '0 16px 8px' }}>{who.name || who.email}<br />{t(who.role === 'admin' ? 'role.admin' : 'role.orders')}</div> : null}
         <div className="switches"><LangSwitch /><ThemeSwitch /></div>
         <button className="link" onClick={() => { auth.set(null); nav('/login'); }}>{t('nav.signout')}</button>
       </aside>
@@ -132,6 +143,8 @@ createRoot(document.getElementById('root')!).render(
             <Route path="logs" element={<LogsPage />} />
             <Route path="tables" element={<TablesPage />} />
             <Route path="tables/:name" element={<TablePage />} />
+            <Route path="staff" element={<StaffPage />} />
+            <Route path="telegram" element={<TelegramPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

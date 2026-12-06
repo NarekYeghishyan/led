@@ -1,6 +1,6 @@
 import {
-  Body, CanActivate, Controller, ExecutionContext, Get, Injectable, OnApplicationBootstrap,
-  Post, Req, UnauthorizedException, UseGuards, Logger,
+  Body, CanActivate, Controller, ExecutionContext, ForbiddenException, Get, HttpException, HttpStatus, Injectable,
+  OnApplicationBootstrap, Post, Req, UnauthorizedException, UseGuards, Logger,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -23,23 +23,66 @@ export class ApiKeyGuard implements CanActivate {
   }
 }
 
+export type AdminRole = 'admin' | 'orders';
+export interface AdminClaims { sub: number; email: string; role: AdminRole; name?: string | null; tv?: number }
+
+/**
+ * What a store worker (role 'orders') may call: the site orders list, card and status change — nothing else.
+ * Checked here, in the one guard every admin controller uses, so a new admin page is closed to workers by default.
+ */
+const WORKER_PATHS = [/^\/api\/admin\/orders(\/\d+)?\/?$/, /^\/api\/auth\/me\/?$/];
+
+/** active / token_version of admin users, re-read at most every 10 s (a disabled worker is out within 10 s) */
+const userCache = new Map<number, { at: number; active: boolean; tv: number; role: string }>();
+export const forgetAdminUser = (id: number) => userCache.delete(id);
+
 /** Protects /api/admin/* — Authorization: Bearer <jwt>. */
 @Injectable()
 export class JwtGuard implements CanActivate {
-  constructor(private jwt: JwtService) {}
-  canActivate(ctx: ExecutionContext): boolean {
+  constructor(private jwt: JwtService, @InjectRepository(AdminUser) private users: Repository<AdminUser>) {}
+  async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const req = ctx.switchToHttp().getRequest();
     const [type, token] = String(req.headers.authorization || '').split(' ');
     if (type !== 'Bearer' || !token) throw new UnauthorizedException();
+    let user: AdminClaims & { kind?: string; imp?: unknown };
     try {
-      const user = this.jwt.verify(token);
+      user = this.jwt.verify(token);
       if (user?.kind === 'customer') throw new Error('customer token'); // storefront tokens never open the admin API
-      req.user = user;
-      return true;
     } catch {
       throw new UnauthorizedException();
     }
+    if (user.sub > 0) { // sub 0 = a token minted on the server for maintenance scripts
+      let u = userCache.get(user.sub);
+      if (!u || Date.now() - u.at > 10_000) {
+        const row = await this.users.findOneBy({ id: user.sub });
+        u = { at: Date.now(), active: !!row?.active, tv: row?.tokenVersion ?? -1, role: row?.role ?? '' };
+        userCache.set(user.sub, u);
+      }
+      if (!u.active || u.tv !== (user.tv ?? 0) || u.role !== user.role) throw new UnauthorizedException();
+    }
+    if (user.role !== 'admin') {
+      const path = String(req.originalUrl || req.url || '').split('?')[0];
+      const legacy = /[?&]src=legacy(&|$)/.test(String(req.originalUrl || ''));
+      if (user.role !== 'orders' || legacy || !WORKER_PATHS.some((re) => re.test(path))) throw new ForbiddenException('Not allowed for your role');
+    }
+    req.user = user;
+    return true;
   }
+}
+
+/** Super admin only (on top of JwtGuard). */
+export function requireAdmin(req: { user?: AdminClaims }) {
+  if (req.user?.role !== 'admin') throw new ForbiddenException('Super admin only');
+}
+
+const tries = new Map<string, number[]>();
+function loginLimit(key: string) {
+  const now = Date.now();
+  const arr = (tries.get(key) || []).filter((t) => now - t < 15 * 60_000);
+  if (arr.length >= 10) throw new HttpException('Too many attempts, try again in 15 minutes', HttpStatus.TOO_MANY_REQUESTS);
+  arr.push(now);
+  tries.set(key, arr);
+  if (tries.size > 5000) tries.clear();
 }
 
 @Injectable()
@@ -56,12 +99,14 @@ export class AuthService implements OnApplicationBootstrap {
     this.log.log(`Created first admin user ${email}`);
   }
 
-  async login(email: string, password: string) {
+  async login(email: string, password: string, ip: string) {
+    loginLimit(`ip:${ip}`);
     const user = await this.users.findOneBy({ email: String(email || '').toLowerCase().trim() });
-    if (!user || !(await bcrypt.compare(String(password || ''), user.passwordHash))) {
+    if (!user || !user.active || !(await bcrypt.compare(String(password || ''), user.passwordHash))) {
       throw new UnauthorizedException('Wrong email or password');
     }
-    const payload = { sub: user.id, email: user.email, role: user.role };
+    await this.users.update(user.id, { lastLoginAt: new Date() });
+    const payload: AdminClaims = { sub: user.id, email: user.email, role: user.role, name: user.name, tv: user.tokenVersion };
     return { token: this.jwt.sign(payload), user: payload };
   }
 }
@@ -71,8 +116,8 @@ export class AuthController {
   constructor(private auth: AuthService) {}
 
   @Post('login')
-  login(@Body() body: { email: string; password: string }) {
-    return this.auth.login(body?.email, body?.password);
+  login(@Body() body: { email: string; password: string }, @Req() req: { ip?: string }) {
+    return this.auth.login(body?.email, body?.password, req.ip || 'unknown');
   }
 
   @Get('me')

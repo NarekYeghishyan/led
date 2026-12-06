@@ -9,6 +9,18 @@ export const auth = {
   },
 };
 
+/** Who is logged in, read from the token (display only — the server checks every request). */
+export interface Me { sub: number; email: string; role: 'admin' | 'orders'; name?: string | null }
+export function me(): Me | null {
+  const tk = auth.token;
+  if (!tk) return null;
+  try {
+    const p = tk.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(decodeURIComponent(escape(atob(p))));
+  } catch { return null; }
+}
+export const isAdmin = () => me()?.role === 'admin';
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
