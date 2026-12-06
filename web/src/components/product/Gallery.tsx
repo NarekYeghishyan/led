@@ -18,6 +18,13 @@ export function Gallery({ images, alt, placeholder }: { images: string[]; alt: s
     return () => { removeEventListener('keydown', k); document.body.style.overflow = o; };
   });
   const many = pics.length > 1;
+  // ‹ › on the main photo: a tap acts on touchend (preventDefault drops the click that follows, so no double step) —
+  // on phones the arrows' hover-only look made iOS treat the first tap as hover and the click never came
+  const tap = (d: number) => ({
+    onClick: (e: React.MouseEvent) => { e.stopPropagation(); go(d); },
+    onTouchStart: (e: React.TouchEvent) => { e.stopPropagation(); },
+    onTouchEnd: (e: React.TouchEvent) => { e.stopPropagation(); e.preventDefault(); go(d); },
+  });
   return (
     <div className="gal">
       <div className="thumbs">
@@ -32,8 +39,8 @@ export function Gallery({ images, alt, placeholder }: { images: string[]; alt: s
           onTouchEnd={(e) => { if (x0.current === null) return; const d = e.changedTouches[0].clientX - x0.current; x0.current = null; if (Math.abs(d) > 40) go(d < 0 ? 1 : -1); }}>
           <img src={pics[i]} alt={alt} />
           {many ? <>
-            <button className="nav l" aria-label="prev" onClick={(e) => { e.stopPropagation(); go(-1); }}><Icon name="chev" /></button>
-            <button className="nav r" aria-label="next" onClick={(e) => { e.stopPropagation(); go(1); }}><Icon name="chev" /></button>
+            <button className="nav l" aria-label="prev" {...tap(-1)}><Icon name="chev" /></button>
+            <button className="nav r" aria-label="next" {...tap(1)}><Icon name="chev" /></button>
             <span className="cnt">{i + 1} / {pics.length}</span>
           </> : null}
         </div>
