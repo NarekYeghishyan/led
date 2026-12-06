@@ -636,3 +636,15 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
 - 2026-12-06 — Product gallery on phones: ‹ › on the main photo didn't react to a tap (hover-only arrows, `opacity:0` until `:hover` → iOS
   takes the first tap as hover and drops the click). Now always visible on touch screens (`app.css`) and the step runs on touchend
   (`Gallery.tsx` `tap()`, preventDefault stops the following click → one step per tap). **Don't make tap targets hover-only.** Deployed.
+- 2026-12-06 — **Admin roles + Telegram order alerts.** Roles: `admin` = super admin (everything), `orders` = **store worker**: only
+  "Заказы" with site orders (list, card, status, notes; no customers/products/settings/old led.am orders). Enforced in `JwtGuard`
+  (`backend/src/auth.ts` `WORKER_PATHS`) — **a new admin API is closed to workers by default; to open one, add its path there.**
+  Admin **"Сотрудники"** (`/admin/staff`, `admin/src/staff.tsx`, `backend/src/staff.ts` `/api/admin/users`): add / edit / disable /
+  delete, set password; role / password / disable bumps `token_version` → that person is logged out within 10 s; can't remove
+  yourself or the last super admin; admin login rate limit 10 / 15 min per IP. Status changes show the worker's name in history.
+  Admin **"Telegram"** (`/admin/telegram`, `backend/src/telegram.ts`): bot token from @BotFather (checked with getMe, stored in
+  `app_settings` 'telegram', shown masked, never public), "Find chats" (getUpdates — add the bot to the staff group first), choose
+  chats, on/off, test. New order → message with status, customer, phone, delivery, payment, items, total, admin link; status change
+  edits that message (`order_telegram`) and replies "A → B (who)". No webhook / polling. Not set up yet (needs the client's bot).
+  Migration `StaffTelegram1765300000000`. Tested live with a temporary worker (deleted). DB backup
+  `/root/led-db-backup-20261206-pre-staff-telegram.dump`, images before `/root/led-api-admin-image-before-20261206.txt`. Deployed.
