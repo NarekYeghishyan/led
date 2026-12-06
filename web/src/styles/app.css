@@ -176,3 +176,37 @@ body:has(.sbar.show) .fab{bottom:92px}
 @keyframes nfGlitch{0%,92%,100%{transform:none}94%{transform:translate(-3px,1px) skewX(-8deg);text-shadow:-3px 0 #e5484d,3px 0 #30c2f0}96%{transform:translate(3px,-1px)}}
 @media (max-width:560px){.nf{padding-top:28px}.nf-cable{width:220px}.nf-s .btn{padding:0 14px}}
 @media (prefers-reduced-motion:reduce){.nf *{animation:none!important;transition:none!important}}
+
+/* international phone field (components/PhoneMask.tsx): country button inside the field + searchable country list */
+.ph{position:relative;display:block;width:100%}
+.ph>input{width:100%;padding-left:92px!important}
+.ph-cc{position:absolute;left:5px;top:50%;transform:translateY(-50%);height:calc(100% - 10px);min-height:30px;display:flex;align-items:center;gap:5px;
+  padding:0 8px 0 10px;border:0;border-right:1px solid #E3E9F1;border-radius:8px 0 0 8px;background:#F3F7FA;color:#0E1A2E;font:inherit;font-size:13px;cursor:pointer;z-index:1}
+.ph-cc:hover{background:#EAF2FE;color:#1468DC}
+.ph-cc b{font-weight:700;letter-spacing:.02em}
+.ph-cc span{color:#5b6b80}
+.ph-cc i{width:7px;height:7px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(45deg) translate(-2px,-2px);opacity:.6}
+.ph-menu{position:fixed;z-index:1000;background:#fff;border:1px solid #E3E9F1;border-radius:14px;box-shadow:0 18px 50px rgba(14,26,46,.18);padding:8px;
+  display:flex;flex-direction:column;max-height:320px;animation:phIn .14s ease-out}
+.ph-menu input{height:40px;border:1px solid #E3E9F1;border-radius:10px;padding:0 12px;font:inherit;font-size:16px;outline:none;margin-bottom:6px}
+.ph-menu input:focus{border-color:#2F7FEA;box-shadow:0 0 0 3px rgba(47,127,234,.15)}
+.ph-menu ul{list-style:none;margin:0;padding:0;overflow:auto;overscroll-behavior:contain}
+.ph-menu li{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:14px}
+.ph-menu li b{font-size:12px;color:#5b6b80}
+.ph-menu li em{font-style:normal;color:#5b6b80;font-variant-numeric:tabular-nums}
+.ph-menu li.act,.ph-menu li:hover{background:#EEF5FF}
+.ph-menu li.sel span{font-weight:700;color:#1468DC}
+.ph-menu li.none{display:block;color:#5b6b80;cursor:default}
+.ph-menu li.tl{border-bottom:1px solid #E3E9F1;border-radius:8px 8px 0 0;margin-bottom:4px}
+.ph>input.tel-bad,.ph>input.bad{border-color:#e5484d!important;box-shadow:0 0 0 3px rgba(229,72,77,.12)!important}
+@keyframes phIn{from{opacity:0;transform:translateY(-4px)}}
+
+/* registration: phone + password + repeat in one row (wide screens) */
+.info .ip-form.rg{grid-template-columns:repeat(3,minmax(0,1fr))}
+.info .ip-form.rg>h3,.info .ip-form.rg>.w,.info .ip-form.rg>.row{grid-column:1/-1}
+@media (max-width:900px){.info .ip-form.rg{grid-template-columns:minmax(0,1fr)}}
+/* "Log in · Forgot password?" links under auth forms */
+.rg-alt a{position:relative;font-weight:600;color:#1468DC;text-decoration:none;padding:2px 4px;margin:0 -2px;border-radius:6px;transition:color .2s,background .2s}
+.rg-alt a::after{content:"";position:absolute;left:4px;right:4px;bottom:0;height:2px;border-radius:2px;background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform .25s ease}
+.rg-alt a:hover{color:#0E4FB0;background:#EEF5FF}
+.rg-alt a:hover::after{transform:scaleX(1)}

@@ -20,7 +20,7 @@ const E: Record<string, [string, string, string]> = {
   reset_required: ['Для этого аккаунта нужно задать новый пароль — <a href="/forgot-password">восстановить пароль</a>', 'Այս հաշվի համար անհրաժեշտ է նոր գաղտնաբառ՝ <a href="/forgot-password">վերականգնել գաղտնաբառը</a>', 'This account needs a new password — <a href="/forgot-password">reset your password</a>'],
   blocked: ['Аккаунт заблокирован. Позвоните нам: 010 502-802', 'Հաշիվն արգելափակված է։ Զանգահարեք՝ 010 502‑802', 'The account is blocked. Call us: 010 502-802'],
   phone_taken: ['Этот номер уже зарегистрирован. <a href="/login">Войдите</a> или <a href="/forgot-password">восстановите пароль</a>.', 'Այս համարն արդեն գրանցված է։ <a href="/login">Մուտք գործեք</a> կամ <a href="/forgot-password">վերականգնեք գաղտնաբառը</a>։', 'This number is already registered. <a href="/login">Log in</a> or <a href="/forgot-password">reset your password</a>.'],
-  bad_phone: ['Введите номер в формате +374 XX XXX XXX', 'Մուտքագրեք համարը +374 XX XXX XXX ձևաչափով', 'Enter the number as +374 XX XXX XXX'],
+  bad_phone: ['Введите правильный номер телефона (с кодом страны)', 'Մուտքագրեք ճիշտ հեռախոսահամար (երկրի կոդով)', 'Enter a valid phone number (with the country code)'],
   weak_password: ['Пароль — не менее 6 символов', 'Գաղտնաբառը՝ առնվազն 6 նիշ', 'Password: at least 6 characters'],
   no_login: ['Введите телефон или e-mail', 'Մուտքագրեք հեռախոսը կամ էլ. հասցեն', 'Enter your phone or email'],
   bad_code: ['Неверный или просроченный код', 'Սխալ կամ ժամկետանց կոդ', 'Wrong or expired code'],

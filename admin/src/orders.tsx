@@ -199,11 +199,16 @@ export function OrderPage() {
           <div className="seg" style={{ flexWrap: 'wrap', marginBottom: 10 }}>
             {STS.map((s) => <button type="button" key={s} className={st === s ? 'on' : ''} onClick={() => setSt(s)}>{tx(`s_${s}`)}</button>)}
           </div>
-          <label className="muted small">{tx('noteH')}<textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} style={{ width: '100%' }} /></label>
-          <button className="primary" disabled={busy || st === o.status} onClick={() => save({ status: st, note })}>{tx('save')}</button>
-          <hr />
-          <label className="muted small">{tx('staff')}<textarea value={staff} onChange={(e) => setStaff(e.target.value)} rows={3} style={{ width: '100%' }} /></label>
-          <button disabled={busy || staff === (o.staffNote || '')} onClick={() => save({ staffNote: staff })}>{tx('save')}</button>
+          <div className="ord-field">
+            <span className="muted small">{tx('noteH')}</span>
+            <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
+            <div><button className="primary" disabled={busy || st === o.status} onClick={() => save({ status: st, note })}>{tx('save')}</button></div>
+          </div>
+          <div className="ord-field" style={{ borderTop: '1px solid var(--line)', paddingTop: 14, marginTop: 14 }}>
+            <span className="muted small">{tx('staff')}</span>
+            <textarea value={staff} onChange={(e) => setStaff(e.target.value)} rows={3} />
+            <div><button className="primary" disabled={busy || staff === (o.staffNote || '')} onClick={() => save({ staffNote: staff })}>{tx('save')}</button></div>
+          </div>
           {msg && <span className="muted small" style={{ marginLeft: 10 }}>{msg}</span>}
         </section>
         <section className="card" style={{ padding: 16 }}>

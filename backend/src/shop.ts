@@ -4,6 +4,7 @@
  * Uses the `customers` tables only (old led.am users are already there). The session is an httpOnly cookie
  * holding a JWT with kind = 'customer' — JwtGuard refuses such tokens, so they never open /api/admin.
  */
+import { parsePhone, phoneKeySql } from './phone';
 import {
   CanActivate, Controller, ExecutionContext, Get, HttpException, HttpStatus, Injectable, Patch, Post, Req, Res, UseGuards, Body,
 } from '@nestjs/common';
@@ -19,22 +20,13 @@ import { mailConfigured, sendResetCode, smsConfigured } from './mailer';
 export const COOKIE = 'led_s';
 export const COOKIE_PATH = '/api/shop';
 const DAY = 24 * 3600 * 1000;
-const PHONE8 = `right(regexp_replace(coalesce(c.phone, ''), '\\D', '', 'g'), 8)`;
+const PHONE_KEY = phoneKeySql('c.phone');
 
 /** Error with a code the site translates (HY/RU/EN). */
 export const fail = (status: HttpStatus, code: string, message: string) => new HttpException({ statusCode: status, code, message }, status);
 
-/** Armenian number → 8 national digits (91123456), or '' if it is not a phone number. */
-export function phone8(v: unknown) {
-  const s = String(v ?? '').trim();
-  if (!s || /[^\d\s+()\-.]/.test(s)) return '';
-  let d = s.replace(/\D/g, '');
-  if (d.startsWith('00374')) d = d.slice(5);
-  else if (d.startsWith('374') && d.length === 11) d = d.slice(3);
-  else if (d.startsWith('0') && d.length === 9) d = d.slice(1);
-  return d.length === 8 ? d : '';
-}
-const fmtPhone = (p8: string) => `+374${p8}`;
+/** phone matching key (see phone.ts); kept under the old name */
+export const phone8 = (v: unknown) => parsePhone(v)?.key || '';
 
 // ---------------------------------------------------------------- tiny in-memory rate limiter (one API instance)
 const hits = new Map<string, number[]>();
@@ -132,19 +124,19 @@ export class ShopController {
   async register(@Body() b: { phone?: string; password?: string; city?: string; remember?: boolean }, @Req() req: Request,
     @Res({ passthrough: true }) res: Response) {
     limit(`reg:${ip(req)}`, 5, 3600_000);
-    const p8 = phone8(b?.phone);
+    const ph = parsePhone(b?.phone); const p8 = ph?.key || '';
     if (!p8) throw fail(HttpStatus.BAD_REQUEST, 'bad_phone', 'Enter a valid phone number');
     const password = String(b?.password || '');
     checkPassword(password);
     const city = String(b?.city || '').trim().slice(0, 120);
-    const [taken] = await this.ds.query(`SELECT id FROM customers c WHERE ${PHONE8} = $1 LIMIT 1`, [p8]);
+    const [taken] = await this.ds.query(`SELECT id FROM customers c WHERE ${PHONE_KEY} = $1 LIMIT 1`, [p8]);
     if (taken) throw fail(HttpStatus.CONFLICT, 'phone_taken', 'This phone number is already registered');
     const [c] = await this.ds.query(`
       INSERT INTO customers (name, phone, city, country, type, password_hash, password_scheme, confirmed, source, registered_at)
       VALUES ('', $1, $2, 'Armenia', 'consumer', $3, 'bcrypt', true, 'site', now()) RETURNING id`,
-      [fmtPhone(p8), city, await hashCustomerPassword(password)]);
+      [ph!.e164, city, await hashCustomerPassword(password)]);
     await this.ds.query(`INSERT INTO change_log (entity, action, external_id, name, changes) VALUES ('customer', 'created', $1, $2, $3)`,
-      [c.id, fmtPhone(p8), JSON.stringify({ phone: [null, fmtPhone(p8)], city: [null, city], by: [null, 'customer (site)'] })]);
+      [c.id, ph!.e164, JSON.stringify({ phone: [null, ph!.e164], city: [null, city], by: [null, 'customer (site)'] })]);
     return this.startSession(req, res, c.id, b?.remember !== false);
   }
 
@@ -156,10 +148,10 @@ export class ShopController {
     limit(`login-ip:${ip(req)}`, 30, 15 * 60_000);
     limit(`login:${login}`, 10, 15 * 60_000);
     if (!login || !password) throw fail(HttpStatus.UNAUTHORIZED, 'bad_login', 'Wrong login or password');
-    const p8 = phone8(login);
+    const ph = parsePhone(login); const p8 = ph?.key || '';
     const rows = await this.ds.query(`
       SELECT c.id, c.blocked, c.password_hash, c.password_scheme FROM customers c
-      WHERE lower(c.email) = $1 OR lower(c.login) = $1 OR ($2 <> '' AND ${PHONE8} = $2)
+      WHERE lower(c.email) = $1 OR lower(c.login) = $1 OR ($2 <> '' AND ${PHONE_KEY} = $2)
       ORDER BY c.last_login_at DESC NULLS LAST, c.last_visit_at DESC NULLS LAST, c.id DESC LIMIT 20`, [login, p8]);
     for (const c of rows) {
       if (!(await checkCustomerPassword(password, c.password_scheme, c.password_hash))) continue;
@@ -198,10 +190,10 @@ export class ShopController {
     if (!login) throw fail(HttpStatus.BAD_REQUEST, 'no_login', 'Enter your phone or e-mail');
     limit(`forgot-ip:${ip(req)}`, 10, 3600_000);
     limit(`forgot:${login}`, 3, 15 * 60_000);
-    const p8 = phone8(login);
+    const ph = parsePhone(login); const p8 = ph?.key || '';
     const [c] = await this.ds.query(`
       SELECT c.id, c.email, c.phone FROM customers c
-      WHERE NOT c.blocked AND (lower(c.email) = $1 OR lower(c.login) = $1 OR ($2 <> '' AND ${PHONE8} = $2))
+      WHERE NOT c.blocked AND (lower(c.email) = $1 OR lower(c.login) = $1 OR ($2 <> '' AND ${PHONE_KEY} = $2))
       ORDER BY (c.email IS NOT NULL AND c.email LIKE '%@%') DESC, c.last_login_at DESC NULLS LAST, c.last_visit_at DESC NULLS LAST, c.id DESC
       LIMIT 1`, [login, p8]);
     // Same answer whether or not the account exists.
@@ -229,11 +221,11 @@ export class ShopController {
     limit(`reset-ip:${ip(req)}`, 20, 3600_000);
     if (!/^\d{6}$/.test(code)) throw fail(HttpStatus.BAD_REQUEST, 'bad_code', 'Wrong or expired code');
     checkPassword(password);
-    const p8 = phone8(login);
+    const ph = parsePhone(login); const p8 = ph?.key || '';
     const [r] = await this.ds.query(`
       SELECT r.id, r.customer_id, r.code_hash, r.attempts FROM customer_reset_codes r JOIN customers c ON c.id = r.customer_id
       WHERE r.used_at IS NULL AND r.expires_at > now() AND NOT c.blocked
-        AND (lower(c.email) = $1 OR lower(c.login) = $1 OR ($2 <> '' AND ${PHONE8} = $2))
+        AND (lower(c.email) = $1 OR lower(c.login) = $1 OR ($2 <> '' AND ${PHONE_KEY} = $2))
       ORDER BY r.created_at DESC LIMIT 1`, [login, p8]);
     if (!r || r.attempts >= 5) throw fail(HttpStatus.BAD_REQUEST, 'bad_code', 'Wrong or expired code');
     if (!(await bcrypt.compare(code, r.code_hash))) {
@@ -269,11 +261,11 @@ export class ShopController {
       let v: string | null = body[key] === null || body[key] === undefined ? null : String(body[key]).trim().slice(0, 300) || null;
       if (col === 'name') v = v || '';
       if (col === 'phone') {
-        const p8 = phone8(v);
+        const ph = parsePhone(v); const p8 = ph?.key || '';
         if (!p8) throw fail(HttpStatus.BAD_REQUEST, 'bad_phone', 'Enter a valid phone number');
-        v = fmtPhone(p8);
-        if (phone8(cur.phone) === p8) continue;
-        const [t] = await this.ds.query(`SELECT 1 FROM customers c WHERE ${PHONE8} = $1 AND c.id <> $2 LIMIT 1`, [p8, id]);
+        v = ph!.e164;
+        if (parsePhone(cur.phone)?.key === p8) continue;
+        const [t] = await this.ds.query(`SELECT 1 FROM customers c WHERE ${PHONE_KEY} = $1 AND c.id <> $2 LIMIT 1`, [p8, id]);
         if (t) throw fail(HttpStatus.CONFLICT, 'phone_taken', 'This phone number is already registered');
       }
       if (col === 'email' && v) {

@@ -16,7 +16,8 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import type { Request } from 'express';
 import { JwtGuard } from './auth';
-import { fail, ip, limit, phone8, sessionOf } from './shop';
+import { fail, ip, limit, sessionOf } from './shop';
+import { parsePhone } from './phone';
 import { StorefrontController } from './storefront';
 import { sendMail } from './mailer';
 import { TelegramService } from './telegram';
@@ -59,7 +60,7 @@ export class OrdersPublicController {
     const total = lines.reduce((s, x) => s + x.price * x.qty, 0);
 
     // contact
-    const p8 = phone8(b?.phone);
+    const ph = parsePhone(b?.phone); const p8 = ph?.key || '';
     if (!p8) throw fail(HttpStatus.BAD_REQUEST, 'bad_phone', 'Phone number is wrong');
     const name = str(b?.name, 120);
     const email = str(b?.email, 160);
@@ -103,7 +104,7 @@ export class OrdersPublicController {
           delivery_day, delivery_slot, comment, call_me, updated_at, client_ip)
         VALUES ($1, 'site', now(), $2, $3, $4, 'Armenia', $5, $6, $7, $8, 'AMD', $9, $10, 'new', $11, $12, $13, $14, $15, $16, $17, $18,
           $19, $20, $21, $22, now(), $23) RETURNING id`,
-        [customerId, name || null, `+374${p8}`, email || null, city || null, address || null, total, ship !== 'pick', pay,
+        [customerId, name || null, ph!.e164, email || null, city || null, address || null, total, ship !== 'pick', pay,
           ship === 'pick' ? 'Կիևյան 11' : null, n, kind, lang, who, company || null, tax || null, ship, region || null, day, slot || null,
           comment || null, callMe, ip(req)]);
       for (const x of lines) {
@@ -114,7 +115,7 @@ export class OrdersPublicController {
       return { number: n as string, id: o.id as number };
     });
 
-    this.notify(number, { kind, name, phone: `+374${p8}`, email, ship, address: [region, city, address].filter(Boolean).join(', '), pay, comment, lines, total, company, tax, lang })
+    this.notify(number, { kind, name, phone: ph!.e164, email, ship, address: [region, city, address].filter(Boolean).join(', '), pay, comment, lines, total, company, tax, lang })
       .catch(() => { /* mail problems never fail the order */ });
     void this.tg.orderCreated(orderId); // Telegram alert, never fails the order
     return { number, total, items: lines.map((x) => ({ code: x.code, name: x.name, price: x.price, qty: x.qty })) };
@@ -140,7 +141,7 @@ export class OrdersPublicController {
   async track(@Query('n') n: string, @Query('phone') phone: string, @Req() req: Request) {
     limit(`track:${ip(req)}`, 30, 15 * 60_000);
     const num = String(n || '').trim().toUpperCase().replace(/^(LED-?)?/, 'LED-');
-    const p8 = phone8(phone);
+    const ph = parsePhone(phone); const p8 = ph?.key || '';
     if (!/^LED-\d{4,9}$/.test(num) || !p8) throw fail(HttpStatus.BAD_REQUEST, 'bad_query', 'Order number and phone are required');
     const [o] = await this.ds.query(`
       SELECT o.id, o.number, o.status, o.ordered_at AS "orderedAt", o.updated_at AS "updatedAt", o.kind, o.delivery, o.payment_type AS pay,
@@ -149,7 +150,7 @@ export class OrdersPublicController {
                FROM customer_order_items i WHERE i.order_id = o.id), '[]') AS items,
              COALESCE((SELECT json_agg(json_build_object('status', e.status, 'at', e.at) ORDER BY e.at) FROM customer_order_events e WHERE e.order_id = o.id), '[]') AS history
       FROM customer_orders o WHERE o.source = 'site' AND o.number = $1`, [num]);
-    if (!o || phone8(o.phone) !== p8) throw new NotFoundException({ statusCode: 404, code: 'not_found', message: 'Order not found' });
+    if (!o || parsePhone(o.phone)?.key !== p8) throw new NotFoundException({ statusCode: 404, code: 'not_found', message: 'Order not found' });
     delete o.phone; delete o.id;
     return o;
   }

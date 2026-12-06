@@ -5,6 +5,7 @@
  * filter, expandable items, progress), profile edit, address book (add / edit / default / delete), password change,
  * "log out on all devices". Admin "view as customer" shows a yellow banner with Exit (→ /admin/customers).
  */
+import { phoneValid } from '@/lib/phone';
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { href, type Lang } from '@/lib/i18n';
@@ -283,8 +284,10 @@ function ProfileForm({ lang, u, ti, t, tt, onSaved }: { lang: Lang; u: Me; ti: n
   const has = REGIONS.some((r) => r[0] === u.city);
   const F = (n: string, l: string, v: string | null, o: { w?: boolean; ty?: string; req?: boolean; min?: number; ac?: string; hint?: string } = {}) => (
     <label className={o.w ? 'w' : undefined}>{l}{o.req ? ' *' : ''}
-      <input name={n} type={o.ty || 'text'} defaultValue={v || ''} required={o.req} minLength={o.req ? o.min || 2 : undefined}
-        inputMode={o.ty === 'tel' ? 'tel' : undefined} autoComplete={o.ty === 'tel' ? 'tel' : o.ac} className={bad.has(n) ? 'bad' : undefined} />
+      {o.ty === 'tel'
+        ? <span className="ph"><input name={n} type="tel" defaultValue={v || ''} required={o.req} inputMode="tel" autoComplete="tel" className={bad.has(n) ? 'bad' : undefined} /></span>
+        : <input name={n} type={o.ty || 'text'} defaultValue={v || ''} required={o.req} minLength={o.req ? o.min || 2 : undefined}
+          autoComplete={o.ac} className={bad.has(n) ? 'bad' : undefined} />}
       {o.hint ? <small className="ac-hint">{o.hint}</small> : null}
     </label>
   );
@@ -295,7 +298,7 @@ function ProfileForm({ lang, u, ti, t, tt, onSaved }: { lang: Lang; u: Me; ti: n
       const f = e.currentTarget;
       const d = Object.fromEntries(new FormData(f) as unknown as Iterable<[string, string]>);
       const b = new Set<string>();
-      if ((d.phone || '').replace(/\D/g, '').length < 8) b.add('phone');
+      if (!phoneValid(d.phone || '')) b.add('phone');
       if (d.email && !/^\S+@\S+\.\S+$/.test(d.email)) b.add('email');
       setBad(b); if (b.size) return;
       setErr(null); setBusy(true);

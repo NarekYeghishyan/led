@@ -533,3 +533,9 @@ button.pc-tile:hover { border-color: var(--accent); }
 .pb-table input { width: 100%; box-sizing: border-box; }
 .pb-table th input { font-weight: 700; }
 .pb-chk input { width: auto; margin: 0; }
+/* order card: status note / staff note */
+.ord-field { display: grid; gap: 8px; margin-top: 12px; }
+.ord-field textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 64px; font: inherit; color: var(--text);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; outline: none; transition: border-color .2s, box-shadow .2s; }
+.ord-field textarea:focus { border-color: #1468DC; box-shadow: 0 0 0 3px rgba(20,104,220,.18); }
+.ord-field button:disabled { opacity: .45; cursor: not-allowed; }
