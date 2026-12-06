@@ -626,3 +626,8 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   Thermaltake, Crucial, tray CPUs — those need a browser (brand sites block the server). Access names to check: Thermaltake
   "Toughpower XT" PS-TPX-… (only GT / PS-TPT-… exists?), Ugreen 80404 is 3 m not 2 m, D-Link DGS-1100-24V2 is 24-port not 16.
   10 products in the AI batch queue's "review" list still have no photo (Icecat has nothing) — handle them in the batch page.
+- 2026-12-06 — Compare: the remove ✕ on each product was under the photo box (`.im` is `position:relative`) — `z-index:3` in `web/src/styles/app.css`.
+  Product cards on touch screens / ≤760px: compare + "Details" are two full-width 38px buttons in **every** grid (home, search, brand,
+  similar), not only the category `.cgrid3` (they were thin strips). Info pages HY/RU/EN: **the company has one store** — "any of our
+  stores / branches" → "our store", contacts heading "Branches and departments" → "Addresses and departments" (`site-src/info_content*.html`,
+  importer rerun). Keep the singular in new texts. Web image before: `/root/led-web-image-before-20261206.txt`. Deployed.
