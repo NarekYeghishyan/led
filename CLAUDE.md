@@ -29,8 +29,7 @@ The server rate-limits SSH: batch commands into one connection, wait ~30 s if it
 
 | URL | Served from |
 |---|---|
-| `/` , `/category.html`, `/img/*` | static files in `/var/www/led.creativeweb.am/` (copied from `Design/site/`) |
-| `/top-picks/` | static, older concept page |
+| `/img/*` | static files in `/var/www/led.creativeweb.am/` (only `img/` + `robots.txt` left; template `.html` pages removed 2026-12-06) |
 | `/admin/` | container `led-admin` → 127.0.0.1:5000 |
 | `/api/` | container `led-api` → 127.0.0.1:5100 |
 | any path that is **not** a static file (`/laptops/...`, `/product/...`, `/catalog`, `/ru/...`, `/en/...`, old led.am URLs), `/_next/` | **Next.js storefront**, container `led-web` → 127.0.0.1:5200 (`web/`); nginx `try_files $uri $uri/ @web` |
@@ -648,3 +647,9 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   edits that message (`order_telegram`) and replies "A → B (who)". No webhook / polling. Not set up yet (needs the client's bot).
   Migration `StaffTelegram1765300000000`. Tested live with a temporary worker (deleted). DB backup
   `/root/led-db-backup-20261206-pre-staff-telegram.dump`, images before `/root/led-api-admin-image-before-20261206.txt`. Deployed.
+- 2026-12-06 — **Template pages removed from the server**: `/var/www/led.creativeweb.am` keeps only `img/` and `robots.txt` (all `*.html`,
+  `v1/`, `top-picks/` deleted; backup `/root/led-static-backup-20261206-templates.tgz`). nginx 301: `category.html`/`product.html` →
+  `/catalog`, `index-v1.html`, `/v1/`, `/top-picks/` → `/` (other `.html` already 301). Page texts (`site-src/*_content*.html` →
+  info.json, admin "Страницы сайта" defaults), auth error links and "log in as customer" now use real URLs (`/credit`, `/login`…);
+  `fixLinks` adds `/ru`/`/en` to them. **Use real URLs in content, never `.html`.** `Design/site` stays in git as a reference only —
+  don't publish it again. nginx backup `.bak-20261206-*`. Deployed.
