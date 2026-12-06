@@ -178,27 +178,27 @@ body:has(.sbar.show) .fab{bottom:92px}
 @media (prefers-reduced-motion:reduce){.nf *{animation:none!important;transition:none!important}}
 
 /* international phone field (components/PhoneMask.tsx): country button inside the field + searchable country list */
-.ph{position:relative;display:block;width:100%}
-.ph>input{width:100%;padding-left:92px!important}
-.ph-cc{position:absolute;left:5px;top:50%;transform:translateY(-50%);height:calc(100% - 10px);min-height:30px;display:flex;align-items:center;gap:5px;
+.tel-f{position:relative;display:block;width:100%}
+.tel-f>input{width:100%;padding-left:100px!important}
+.tel-cc{position:absolute;left:5px;top:50%;transform:translateY(-50%);height:calc(100% - 10px);min-height:30px;display:flex;align-items:center;gap:5px;
   padding:0 8px 0 10px;border:0;border-right:1px solid #E3E9F1;border-radius:8px 0 0 8px;background:#F3F7FA;color:#0E1A2E;font:inherit;font-size:13px;cursor:pointer;z-index:1}
-.ph-cc:hover{background:#EAF2FE;color:#1468DC}
-.ph-cc b{font-weight:700;letter-spacing:.02em}
-.ph-cc span{color:#5b6b80}
-.ph-cc i{width:7px;height:7px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(45deg) translate(-2px,-2px);opacity:.6}
-.ph-menu{position:fixed;z-index:1000;background:#fff;border:1px solid #E3E9F1;border-radius:14px;box-shadow:0 18px 50px rgba(14,26,46,.18);padding:8px;
+.tel-cc:hover{background:#EAF2FE;color:#1468DC}
+.tel-cc b{font-weight:700;letter-spacing:.02em}
+.tel-cc span{color:#5b6b80}
+.tel-cc i{width:7px;height:7px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(45deg) translate(-2px,-2px);opacity:.6}
+.tel-menu{position:fixed;z-index:1000;background:#fff;border:1px solid #E3E9F1;border-radius:14px;box-shadow:0 18px 50px rgba(14,26,46,.18);padding:8px;
   display:flex;flex-direction:column;max-height:320px;animation:phIn .14s ease-out}
-.ph-menu input{height:40px;border:1px solid #E3E9F1;border-radius:10px;padding:0 12px;font:inherit;font-size:16px;outline:none;margin-bottom:6px}
-.ph-menu input:focus{border-color:#2F7FEA;box-shadow:0 0 0 3px rgba(47,127,234,.15)}
-.ph-menu ul{position:relative;list-style:none;margin:0;padding:0;overflow:auto;overscroll-behavior:contain}
-.ph-menu li{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:14px}
-.ph-menu li b{font-size:12px;color:#5b6b80}
-.ph-menu li em{font-style:normal;color:#5b6b80;font-variant-numeric:tabular-nums}
-.ph-menu li.act,.ph-menu li:hover{background:#EEF5FF}
-.ph-menu li.sel span{font-weight:700;color:#1468DC}
-.ph-menu li.none{display:block;color:#5b6b80;cursor:default}
-.ph-menu li.tl{border-bottom:1px solid #E3E9F1;border-radius:8px 8px 0 0;margin-bottom:4px}
-.ph>input.tel-bad,.ph>input.bad{border-color:#e5484d!important;box-shadow:0 0 0 3px rgba(229,72,77,.12)!important}
+.tel-menu input{height:40px;border:1px solid #E3E9F1;border-radius:10px;padding:0 12px;font:inherit;font-size:16px;outline:none;margin-bottom:6px}
+.tel-menu input:focus{border-color:#2F7FEA;box-shadow:0 0 0 3px rgba(47,127,234,.15)}
+.tel-menu ul{position:relative;list-style:none;margin:0;padding:0;overflow:auto;overscroll-behavior:contain}
+.tel-menu li{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:14px}
+.tel-menu li b{font-size:12px;color:#5b6b80}
+.tel-menu li em{font-style:normal;color:#5b6b80;font-variant-numeric:tabular-nums}
+.tel-menu li.act,.tel-menu li:hover{background:#EEF5FF}
+.tel-menu li.sel span{font-weight:700;color:#1468DC}
+.tel-menu li.none{display:block;color:#5b6b80;cursor:default}
+.tel-menu li.tl{border-bottom:1px solid #E3E9F1;border-radius:8px 8px 0 0;margin-bottom:4px}
+.tel-f>input.tel-bad,.tel-f>input.bad{border-color:#e5484d!important;box-shadow:0 0 0 3px rgba(229,72,77,.12)!important}
 @keyframes phIn{from{opacity:0;transform:translateY(-4px)}}
 
 /* registration: phone + password + repeat in one row (wide screens) */

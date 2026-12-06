@@ -6,7 +6,7 @@
  *    a pasted "+7…", "00 33…" switches the country by itself; a local "091 123456" is read for the chosen country;
  *  - a form with an invalid number does not submit (field marked .tel-bad), except forms with data-own-check
  *    (they call phoneValid() themselves and show all errors).
- * Markup: React-rendered inputs sit in <span className="ph"> (the button is added inside it, React never re-orders that span);
+ * Markup: React-rendered inputs sit in <span className="tel-f"> (the button is added inside it, React never re-orders that span);
  * inputs from content HTML are wrapped into such a span here. Logic: lib/phone.ts; backend checks the same (backend/src/phone.ts).
  */
 import { useEffect } from 'react';
@@ -32,7 +32,7 @@ function write(el: HTMLInputElement, v: string) {
 const ccOf = (el: HTMLInputElement) => el.dataset.cc || DEFAULT_CC;
 function setCc(el: HTMLInputElement, cc: string) {
   el.dataset.cc = cc;
-  const b = el.parentElement?.querySelector<HTMLButtonElement>(':scope>.ph-cc');
+  const b = el.parentElement?.querySelector<HTMLButtonElement>(':scope>.tel-cc');
   const lib = phoneLib();
   if (b && lib) b.innerHTML = `<b>${cc}</b><span>+${lib.getCountryCallingCode(cc as never)}</span><i></i>`;
 }
@@ -41,12 +41,12 @@ function attach(el: HTMLInputElement) {
   if (el.dataset.ph) return;
   el.dataset.ph = '1';
   let host = el.parentElement!;
-  if (!host.classList.contains('ph')) { // content HTML (not React): wrap it
-    host = document.createElement('span'); host.className = 'ph';
+  if (!host.classList.contains('tel-f')) { // content HTML (not React): wrap it
+    host = document.createElement('span'); host.className = 'tel-f';
     el.replaceWith(host); host.appendChild(el);
   }
   const b = document.createElement('button');
-  b.type = 'button'; b.className = 'ph-cc'; b.tabIndex = -1;
+  b.type = 'button'; b.className = 'tel-cc'; b.tabIndex = -1;
   b.setAttribute('aria-label', 'Country code');
   host.insertBefore(b, el);
   el.autocomplete = 'tel'; el.maxLength = 22;
@@ -64,7 +64,7 @@ function openMenu(el: HTMLInputElement) {
   const host = el.parentElement!;
   const r = host.getBoundingClientRect();
   const m = document.createElement('div');
-  m.className = 'ph-menu'; menu = m; menuFor = el;
+  m.className = 'tel-menu'; menu = m; menuFor = el;
   const up = window.innerHeight - r.bottom < 320 && r.top > 320;
   Object.assign(m.style, { left: `${Math.max(8, Math.min(r.left, window.innerWidth - 328))}px`, width: `${Math.min(320, window.innerWidth - 16)}px`,
     ...(up ? { bottom: `${window.innerHeight - r.top + 6}px` } : { top: `${r.bottom + 6}px` }) });
@@ -133,7 +133,7 @@ export function PhoneMask() {
       if (el.classList.contains('tel-bad') && phoneValid(el.value)) el.classList.remove('tel-bad');
     };
     const click = (e: MouseEvent) => {
-      const b = (e.target as HTMLElement).closest?.('.ph-cc');
+      const b = (e.target as HTMLElement).closest?.('.tel-cc');
       if (b) { const el = b.parentElement!.querySelector<HTMLInputElement>(SEL); if (el) (menuFor === el ? closeMenu() : openMenu(el)); return; }
       if (menu && !menu.contains(e.target as Node)) closeMenu();
     };

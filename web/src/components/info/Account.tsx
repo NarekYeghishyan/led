@@ -285,7 +285,7 @@ function ProfileForm({ lang, u, ti, t, tt, onSaved }: { lang: Lang; u: Me; ti: n
   const F = (n: string, l: string, v: string | null, o: { w?: boolean; ty?: string; req?: boolean; min?: number; ac?: string; hint?: string } = {}) => (
     <label className={o.w ? 'w' : undefined}>{l}{o.req ? ' *' : ''}
       {o.ty === 'tel'
-        ? <span className="ph"><input name={n} type="tel" defaultValue={v || ''} required={o.req} inputMode="tel" autoComplete="tel" className={bad.has(n) ? 'bad' : undefined} /></span>
+        ? <span className="tel-f"><input name={n} type="tel" defaultValue={v || ''} required={o.req} inputMode="tel" autoComplete="tel" className={bad.has(n) ? 'bad' : undefined} /></span>
         : <input name={n} type={o.ty || 'text'} defaultValue={v || ''} required={o.req} minLength={o.req ? o.min || 2 : undefined}
           autoComplete={o.ac} className={bad.has(n) ? 'bad' : undefined} />}
       {o.hint ? <small className="ac-hint">{o.hint}</small> : null}

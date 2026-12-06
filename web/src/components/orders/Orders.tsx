@@ -273,7 +273,7 @@ export function CheckoutPage({ lang }: { lang: Lang }) {
             </div>
             <div className="co-g">
               <label className="w">{L('name')} *<input {...field('name')} autoComplete="name" required /></label>
-              <label>{L('phone')} *<span className="ph"><input {...field('phone')} type="tel" inputMode="tel" autoComplete="tel" required /></span></label>
+              <label>{L('phone')} *<span className="tel-f"><input {...field('phone')} type="tel" inputMode="tel" autoComplete="tel" required /></span></label>
               <label>{L('email')}<input {...field('email')} type="email" autoComplete="email" /></label>
               {co.who === 'company' ? <>
                 <label>{L('cname')} *<input {...field('company')} autoComplete="organization" required /></label>
@@ -423,7 +423,7 @@ export function OneClick({ lang }: { lang: Lang }) {
             <div className="oc-tot"><span>{L('total')}</span><b>{money(tot)}</b></div>
             <form className="oc-f" noValidate data-own-check onSubmit={go}>
               <label>{L('ocName')}<input value={f.name} autoComplete="name" maxLength={120} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
-              <label>{L('phone')} *<span className="ph"><input type="tel" inputMode="tel" autoComplete="tel" className={bad ? 'bad' : undefined} value={f.phone}
+              <label>{L('phone')} *<span className="tel-f"><input type="tel" inputMode="tel" autoComplete="tel" className={bad ? 'bad' : undefined} value={f.phone}
                 onChange={(e) => { setF({ ...f, phone: e.target.value }); setBad(false); }} required /></span></label>
               <label>{L('ocCmt')}<textarea value={f.comment} maxLength={1000} onChange={(e) => setF({ ...f, comment: e.target.value })} /></label>
               <button className="oc-go" type="submit" disabled={busy}><Icon name="call" />{busy ? L('sending') : L('ocGo')}</button>
@@ -485,7 +485,7 @@ export function TrackOrder({ lang }: { lang: Lang }) {
       <div className="ip-card tr-qc">
         <form className="tr-q" noValidate data-own-check onSubmit={(e) => { e.preventDefault(); find(n, ph); }}>
           <label>{L('tn')}<input value={n} placeholder="LED-105001" className={bad.has('n') ? 'bad' : undefined} onChange={(e) => setN(e.target.value)} /></label>
-          <label>{L('phone')}<span className="ph"><input type="tel" inputMode="tel" value={ph} className={bad.has('ph') ? 'bad' : undefined} onChange={(e) => setPh(e.target.value)} /></span></label>
+          <label>{L('phone')}<span className="tel-f"><input type="tel" inputMode="tel" value={ph} className={bad.has('ph') ? 'bad' : undefined} onChange={(e) => setPh(e.target.value)} /></span></label>
           <button className="btn p" type="submit" disabled={state === 'load'}>{L('tgo')}</button>
         </form>
         <p className="tr-hint">{L('thint')}</p>
