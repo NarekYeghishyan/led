@@ -42,6 +42,13 @@ export function formatPhone(raw: string, cc: string): { value: string; cc: strin
     d = d.slice(0, -1);
     t = new lib.AsYouType(); value = t.input('+' + d);
   }
+  // extra digits after a complete number ("+7 912 345 67 89 99…"): cut back to the longest valid start
+  if (!lib.isValidPhoneNumber('+' + d)) {
+    const code = t.getCallingCode() || '';
+    for (let k = d.length - 1; code && k >= code.length + 4; k--) {
+      if (lib.isValidPhoneNumber('+' + d.slice(0, k))) { d = d.slice(0, k); t = new lib.AsYouType(); value = t.input('+' + d); break; }
+    }
+  }
   const found = t.getCountry() || (t.getCallingCode() === lib.getCountryCallingCode(cc as never) ? cc : '') || ccOfCode(t.getCallingCode() || '') || cc;
   return { value, cc: found };
 }
