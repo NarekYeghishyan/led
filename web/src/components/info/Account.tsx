@@ -281,7 +281,9 @@ function ProfileForm({ lang, u, ti, t, tt, onSaved }: { lang: Lang; u: Me; ti: n
   const [busy, setBusy] = useState(false);
   const [ok, flash] = useFlash();
   const [bad, setBad] = useState<Set<string>>(new Set());
-  const has = REGIONS.some((r) => r[0] === u.city);
+  // saved location → a key of the list (old led.am rows may hold the name in RU/HY/EN, or any junk text → empty choice)
+  const lc = (u.city || '').trim().toLowerCase();
+  const city = REGIONS.find((r) => r.some((x) => x.toLowerCase() === lc))?.[0] || '';
   const F = (n: string, l: string, v: string | null, o: { w?: boolean; ty?: string; req?: boolean; min?: number; ac?: string; hint?: string } = {}) => (
     <label className={o.w ? 'w' : undefined}>{l}{o.req ? ' *' : ''}
       {o.ty === 'tel'
@@ -309,8 +311,8 @@ function ProfileForm({ lang, u, ti, t, tt, onSaved }: { lang: Lang; u: Me; ti: n
       {F('phone', t('phone'), u.phone, { ty: 'tel', req: true, min: 8 })}
       {F('email', t('email'), u.email, { ty: 'email', ac: 'email', hint: t('emailH') })}
       <label>{t('loc')}
-        <select name="city" defaultValue={u.city || 'Yerevan'}>
-          {has || !u.city ? null : <option value={u.city}>{u.city}</option>}
+        <select name="city" defaultValue={u.city ? city : 'Yerevan'}>
+          {u.city && !city ? <option value="">—</option> : null}
           {REGIONS.map((r) => <option key={r[0]} value={r[0]}>{regionName(r[0], lang)}</option>)}
         </select>
       </label>

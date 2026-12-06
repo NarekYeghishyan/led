@@ -86,6 +86,10 @@ const SELF_EDIT: Record<string, string> = {
   bankinfo: 'bankinfo',
 };
 
+/** the site's location list (web/src/lib/auth.ts REGIONS): any other text from a form is dropped */
+const REGION_KEYS = ['Yerevan', 'Aragatsotn', 'Ararat', 'Armavir', 'Gegharkunik', 'Kotayk', 'Lori', 'Shirak', 'Syunik', 'Tavush', 'Vayots Dzor', 'Outside Armenia'];
+const region = (v: unknown) => { const s = String(v ?? '').trim(); return REGION_KEYS.includes(s) ? s : ''; };
+
 const checkPassword = (pw: string) => {
   if (pw.length < 6) throw fail(HttpStatus.BAD_REQUEST, 'weak_password', 'Password must be at least 6 characters');
   if (pw.length > 200) throw fail(HttpStatus.BAD_REQUEST, 'weak_password', 'Password is too long');
@@ -128,7 +132,7 @@ export class ShopController {
     if (!p8) throw fail(HttpStatus.BAD_REQUEST, 'bad_phone', 'Enter a valid phone number');
     const password = String(b?.password || '');
     checkPassword(password);
-    const city = String(b?.city || '').trim().slice(0, 120);
+    const city = region(b?.city);
     const [taken] = await this.ds.query(`SELECT id FROM customers c WHERE ${PHONE_KEY} = $1 LIMIT 1`, [p8]);
     if (taken) throw fail(HttpStatus.CONFLICT, 'phone_taken', 'This phone number is already registered');
     const [c] = await this.ds.query(`
@@ -260,6 +264,7 @@ export class ShopController {
       if (!(key in (body || {}))) continue;
       let v: string | null = body[key] === null || body[key] === undefined ? null : String(body[key]).trim().slice(0, 300) || null;
       if (col === 'name') v = v || '';
+      if (col === 'city') v = region(v) || null;
       if (col === 'phone') {
         const ph = parsePhone(v); const p8 = ph?.key || '';
         if (!p8) throw fail(HttpStatus.BAD_REQUEST, 'bad_phone', 'Enter a valid phone number');

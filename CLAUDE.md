@@ -658,3 +658,4 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
 - 2026-12-07 — Phone country list: search box 44px tall with a search icon (site input styles had squeezed it). Deployed.
 - 2026-12-07 — Phone field: no more digits than the country allows (AM 8, RU/US 10, FR/GE 9 after the code; `formatPhone` trims by `validatePhoneNumberLength`). Deployed.
 - 2026-12-07 — Phone fields checked on every page (checkout, 1-click, track order, contacts, registration HY/RU/EN): extra digits cut; +1 numbers drop a repeated trunk "1". Deployed.
+- 2026-12-07 — Account profile location: only the site region list (a saved name in RU/HY/EN maps to it; junk text from old rows shows "—" instead of becoming an option); API `/me` and register keep only region keys. Deployed.
