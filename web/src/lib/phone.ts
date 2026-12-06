@@ -29,8 +29,19 @@ export function formatPhone(raw: string, cc: string): { value: string; cc: strin
     if (d.startsWith(code) && d.length > code.length + 5) d = d.slice(code.length);
     d = code + d.replace(/^0+/, '');
   }
-  const t = new lib.AsYouType();
-  const value = t.input('+' + d.slice(0, 15));
+  d = d.slice(0, 15);
+  let t = new lib.AsYouType();
+  let value = t.input('+' + d);
+  // no more digits than the longest number of that country ("+374 15151515…" stops at 8 national digits)
+  for (;;) {
+    const c = t.getCountry() || (t.getCallingCode() === lib.getCountryCallingCode(cc as never) ? cc : ccOfCode(t.getCallingCode() || ''));
+    const nn = d.slice((t.getCallingCode() || '').length);
+    const st = c && nn ? lib.validatePhoneNumberLength(nn, c as never) : undefined;
+    // too long, or a length the country never has while a shorter number would fit (RU 11 digits → 10)
+    if (!(st === 'TOO_LONG' || (st === 'INVALID_LENGTH' && lib.validatePhoneNumberLength(nn.slice(0, -1), c as never) !== 'TOO_SHORT'))) break;
+    d = d.slice(0, -1);
+    t = new lib.AsYouType(); value = t.input('+' + d);
+  }
   const found = t.getCountry() || (t.getCallingCode() === lib.getCountryCallingCode(cc as never) ? cc : '') || ccOfCode(t.getCallingCode() || '') || cc;
   return { value, cc: found };
 }
