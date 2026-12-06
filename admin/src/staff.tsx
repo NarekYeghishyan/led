@@ -3,7 +3,7 @@
  * Super admin = everything; store worker = only "Заказы" (site orders: list, card, status, notes).
  * Disable / role or password change logs the person out within seconds.
  */
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { api, me } from './api';
 import { useI18n } from './i18n';
 
@@ -26,6 +26,8 @@ function useTx() {
   const { lang } = useI18n() as { lang: 'ru' | 'en' };
   return (k: keyof typeof TX) => TX[k][lang === 'ru' ? 0 : 1];
 }
+const fld: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 };
+const full: CSSProperties = { width: '100%', boxSizing: 'border-box' };
 const genPass = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 55]).join('');
 
 export function StaffPage() {
@@ -54,22 +56,24 @@ export function StaffPage() {
       {err && <div className="error">{err}</div>}
       {msg && <div className="card" style={{ padding: 10, marginBottom: 12 }}>{msg}</div>}
 
-      <form className="card" onSubmit={create} style={{ padding: 16, marginBottom: 16, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 10, alignItems: 'end' }}>
-        <h3 style={{ margin: 0, gridColumn: '1/-1' }}>{tx('add')}</h3>
-        <label>{tx('email')}<input type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
-        <label>{tx('name')}<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
-        <label>{tx('pass')}
-          <span style={{ display: 'flex', gap: 6 }}>
-            <input required minLength={8} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} autoComplete="new-password" style={{ flex: 1 }} />
-            <button type="button" onClick={() => setF({ ...f, password: genPass() })}>{tx('gen')}</button>
-          </span>
-        </label>
-        <label>{tx('role')}
-          <select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as U['role'] })}>
-            <option value="orders">{tx('orders')}</option><option value="admin">{tx('admin')}</option>
-          </select>
-        </label>
-        <button className="primary">{tx('create')}</button>
+      <form className="card" onSubmit={create} style={{ padding: 16, marginBottom: 16, maxWidth: 1100 }}>
+        <h3 style={{ margin: '0 0 12px' }}>{tx('add')}</h3>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 12, alignItems: 'end' }}>
+          <div style={fld}><span>{tx('email')}</span><input type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} style={full} /></div>
+          <div style={fld}><span>{tx('name')}</span><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} style={full} /></div>
+          <div style={fld}><span>{tx('pass')}</span>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <input required minLength={8} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} autoComplete="new-password" style={{ ...full, flex: 1, minWidth: 0 }} />
+              <button type="button" onClick={() => setF({ ...f, password: genPass() })}>{tx('gen')}</button>
+            </div>
+          </div>
+          <div style={fld}><span>{tx('role')}</span>
+            <select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as U['role'] })} style={full}>
+              <option value="orders">{tx('orders')}</option><option value="admin">{tx('admin')}</option>
+            </select>
+          </div>
+        </div>
+        <button className="primary" style={{ marginTop: 14 }}>{tx('create')}</button>
       </form>
 
       <div className="table-wrap responsive">
