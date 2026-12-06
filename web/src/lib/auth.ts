@@ -17,9 +17,9 @@ export const regionName = (v: string | null | undefined, lang: Lang) => { const 
 /** API error codes → message (may contain links to the login / reset pages). [ru, hy, en] */
 const E: Record<string, [string, string, string]> = {
   bad_login: ['Неверный логин или пароль', 'Սխալ մուտքանուն կամ գաղտնաբառ', 'Wrong login or password'],
-  reset_required: ['Для этого аккаунта нужно задать новый пароль — <a href="/forgot-password.html">восстановить пароль</a>', 'Այս հաշվի համար անհրաժեշտ է նոր գաղտնաբառ՝ <a href="/forgot-password.html">վերականգնել գաղտնաբառը</a>', 'This account needs a new password — <a href="/forgot-password.html">reset your password</a>'],
+  reset_required: ['Для этого аккаунта нужно задать новый пароль — <a href="/forgot-password">восстановить пароль</a>', 'Այս հաշվի համար անհրաժեշտ է նոր գաղտնաբառ՝ <a href="/forgot-password">վերականգնել գաղտնաբառը</a>', 'This account needs a new password — <a href="/forgot-password">reset your password</a>'],
   blocked: ['Аккаунт заблокирован. Позвоните нам: 010 502-802', 'Հաշիվն արգելափակված է։ Զանգահարեք՝ 010 502‑802', 'The account is blocked. Call us: 010 502-802'],
-  phone_taken: ['Этот номер уже зарегистрирован. <a href="/login.html">Войдите</a> или <a href="/forgot-password.html">восстановите пароль</a>.', 'Այս համարն արդեն գրանցված է։ <a href="/login.html">Մուտք գործեք</a> կամ <a href="/forgot-password.html">վերականգնեք գաղտնաբառը</a>։', 'This number is already registered. <a href="/login.html">Log in</a> or <a href="/forgot-password.html">reset your password</a>.'],
+  phone_taken: ['Этот номер уже зарегистрирован. <a href="/login">Войдите</a> или <a href="/forgot-password">восстановите пароль</a>.', 'Այս համարն արդեն գրանցված է։ <a href="/login">Մուտք գործեք</a> կամ <a href="/forgot-password">վերականգնեք գաղտնաբառը</a>։', 'This number is already registered. <a href="/login">Log in</a> or <a href="/forgot-password">reset your password</a>.'],
   bad_phone: ['Введите номер в формате +374 XX XXX XXX', 'Մուտքագրեք համարը +374 XX XXX XXX ձևաչափով', 'Enter the number as +374 XX XXX XXX'],
   weak_password: ['Пароль — не менее 6 символов', 'Գաղտնաբառը՝ առնվազն 6 նիշ', 'Password: at least 6 characters'],
   no_login: ['Введите телефон или e-mail', 'Մուտքագրեք հեռախոսը կամ էլ. հասցեն', 'Enter your phone or email'],
@@ -28,7 +28,7 @@ const E: Record<string, [string, string, string]> = {
   bad_old_password: ['Текущий пароль неверен', 'Ընթացիկ գաղտնաբառը սխալ է', 'Current password is wrong'],
   email_taken: ['Этот e-mail уже используется другим аккаунтом', 'Այս էլ. հասցեն արդեն օգտագործվում է այլ հաշվում', 'This email is used by another account'],
   bad_email: ['Неверный e-mail', 'Սխալ էլ. հասցե', 'Invalid email'],
-  no_session: ['Сеанс закончился — <a href="/login.html">войдите снова</a>', 'Սեանսն ավարտվել է՝ <a href="/login.html">մուտք գործեք կրկին</a>', 'Session ended — <a href="/login.html">log in again</a>'],
+  no_session: ['Сеанс закончился — <a href="/login">войдите снова</a>', 'Սեանսն ավարտվել է՝ <a href="/login">մուտք գործեք կրկին</a>', 'Session ended — <a href="/login">log in again</a>'],
   server: ['Ошибка сервера, попробуйте ещё раз', 'Սերվերի սխալ, փորձեք կրկին', 'Server error, please try again'],
   sms_off: ['У этого аккаунта нет e-mail, а SMS пока не подключены. Позвоните нам: 010 502-802 — менеджер поможет сменить пароль.', 'Այս հաշիվը էլ. հասցե չունի, իսկ SMS-ները դեռ միացված չեն։ Զանգահարեք՝ 010 502‑802, մենեջերը կօգնի փոխել գաղտնաբառը։', 'This account has no email and SMS is not available yet. Call us: 010 502-802 — a manager will help you change the password.'],
 };

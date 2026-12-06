@@ -117,7 +117,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div class="ip-card"><h2><span class="ic">${ic('ix-info')}</span>${t('det')}</h2><div class="tr-info"><span>${t('dlv')}</span><b>${pick?t('pick'):t('cour')}</b><span>${t('pay')}</span><b>${tt(T.pays[o.pay||0])}</b></div>
         ${!pick&&o.s===1?`<div class="tr-cour"><span class="av">ԱՄ</span><div><b>${['Арман М.','Արման Մ.','Arman M.'][L()]}</b><small>${t('courier')} · ${t('hours')}</small></div><a href="tel:+37499502802" aria-label="${t('call')}">${ic('call')}</a></div>`:''}</div></div>
     <div class="ip-card"><h2><span class="ic">${ic('ix-box')}</span>${t('items')}</h2>${o.it.map(x=>`<div class="tr-it"><img src="${x[1]}" alt=""><div>${x[0]}<br><small>${x[2]} × ${fmt(x[3])}</small></div><b>${fmt(x[2]*x[3])}</b></div>`).join('')}
-      <div class="tr-tot"><span>${t('total')}</span><b>${fmt(tot)}</b></div>${user()?`<div class="tr-act"><a class="btn p" href="/account.html#orders">${t('acc')}</a></div>`:''}</div>`;
+      <div class="tr-tot"><span>${t('total')}</span><b>${fmt(tot)}</b></div>${user()?`<div class="tr-act"><a class="btn p" href="/account#orders">${t('acc')}</a></div>`:''}</div>`;
   }
   function render(){
     const my=mine().slice(0,4);

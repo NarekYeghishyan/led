@@ -290,9 +290,3 @@ export function specValue(lang: Lang, k: string, v: string) {
   return v;
 }
 
-/** Pages that are still static templates (Design/site) — they read the language from localStorage `led-lang`. */
-export const STATIC = {
-  credit: '/credit.html', about: '/about.html', buy: '/how-to-buy.html', order: '/how-to-order.html', track: '/track-order.html',
-  pay: '/how-to-pay.html', delivery: '/delivery.html', warranty: '/warranty.html', exchange: '/exchange.html',
-  contacts: '/contacts.html', login: '/login.html', account: '/account.html', checkout: '/checkout.html',
-} as const;

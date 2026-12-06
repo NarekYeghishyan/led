@@ -156,6 +156,6 @@ export class CustomersController {
     if (c.blocked) throw new BadRequestException('Customer is blocked — unblock first');
     const token = this.jwt.sign({ sub: id, kind: 'customer', v: c.token_version, imp: req.user.email || 'admin' }, { expiresIn: '2h' });
     res.cookie(COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: req.secure, path: COOKIE_PATH });
-    return { ok: true, url: '/account.html' };
+    return { ok: true, url: '/account' };
   }
 }

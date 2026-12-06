@@ -29,5 +29,8 @@ export function fixLinks(html: string, lang: Lang) {
   for (const k of Object.keys(NEXT) as InfoKey[]) {
     out = out.split(`"${STATIC_FILE[k]}`).join(`"${href(lang, NEXT[k]!)}`);
   }
-  return out.replace(/"\/(cart|favorites|compare)\.html/g, (_, p) => `"${href(lang, `/${p}`)}`);
+  out = out.replace(/"\/(cart|favorites|compare)\.html/g, (_, p) => `"${href(lang, `/${p}`)}`);
+  // clean paths in the content ("/credit", "/login?next=/account") → with the language prefix
+  const clean = Object.values(NEXT).map((p) => p!.slice(1)).join('|');
+  return out.replace(new RegExp(`"/(${clean})(?=["#?])`, 'g'), (_, p) => `"${href(lang, `/${p}`)}`);
 }

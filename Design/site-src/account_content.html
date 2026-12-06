@@ -161,10 +161,10 @@ document.addEventListener('DOMContentLoaded',function(){
     document.querySelectorAll('.ac-app').forEach(app=>{
       if(state!=='ok'){
         nav.classList.remove('ac-nav');
-        nav.innerHTML=`<div class="ip-menu"><a href="/login.html">${ic('user')}<span>${t('login')}</span></a><a href="/registration.html">${ic('doc')}<span>${t('reg')}</span></a></div>`;
+        nav.innerHTML=`<div class="ip-menu"><a href="/login">${ic('user')}<span>${t('login')}</span></a><a href="/registration">${ic('doc')}<span>${t('reg')}</span></a></div>`;
         app.innerHTML=state==='load'?`<div class="ip-card ac-gate"><p>${t('load')}</p></div>`:
           `<div class="ip-card ac-gate"><span class="ic">${ic('shield')}</span><h2 style="justify-content:center">${t('gate')}</h2><p>${state==='err'&&A?A.msg('server'):t('gated')}</p>
-          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><a class="btn p" href="/login.html?next=/account.html">${t('login')}</a><a class="btn" href="/registration.html">${t('reg')}</a></div></div>`;
+          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><a class="btn p" href="/login?next=/account">${t('login')}</a><a class="btn" href="/registration">${t('reg')}</a></div></div>`;
         return;
       }
       const who=u.name||u.phone||u.email||u.login||'';
