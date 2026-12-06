@@ -633,3 +633,6 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   importer rerun). Keep the singular in new texts. Web image before: `/root/led-web-image-before-20261206.txt`. Deployed.
   Full search after that (web, site-src, backend, templates): only the static `product.html` store-stock heading was still plural → "Наличие в магазине" /
   "Առկայությունը խանութում" / "Availability in store". Backup `led-static-backup-20261206a.tgz`. Published.
+- 2026-12-06 — Product gallery on phones: ‹ › on the main photo didn't react to a tap (hover-only arrows, `opacity:0` until `:hover` → iOS
+  takes the first tap as hover and drops the click). Now always visible on touch screens (`app.css`) and the step runs on touchend
+  (`Gallery.tsx` `tap()`, preventDefault stops the following click → one step per tap). **Don't make tap targets hover-only.** Deployed.
