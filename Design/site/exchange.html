@@ -689,7 +689,7 @@ nav.cats a.hot{background:#FFF3EA;padding:8px 14px!important}
   <ol class="ip-steps">
     <li>Նախ համոզվեք, որ ամբողջությամբ ծանոթացել եք շահագործման հրահանգներին. դրանց վերջին բաժնում սովորաբար նկարագրված են բնորոշ խնդիրները և դրանց լուծումները։</li>
     <li>Փոխանակման համար անհրաժեշտ է «LED COMPUTERS» սպասարկման կենտրոնի եզրակացությունը։ Թերությունը վերացնելու անհնարինության դեպքում կփոխանակենք ապրանքը նույնատիպով կամ կվերադարձնենք վճարված գումարը։</li>
-    <li>Այցելեք մեր խանութներից որևէ մեկը կամ սպասարկման կենտրոնը՝ ապրանքով և գնման ու առաքման բոլոր փաստաթղթերով։</li>
+    <li>Այցելեք մեր խանութ կամ սպասարկման կենտրոն՝ ապրանքով և գնման ու առաքման բոլոր փաստաթղթերով։</li>
   </ol>
   <h3>Փոխանակում կամ վերադարձ չի կատարվում, եթե</h3>
   <ul class="ip-list x">
@@ -720,7 +720,7 @@ nav.cats a.hot{background:#FFF3EA;padding:8px 14px!important}
   <ol class="ip-steps">
     <li>Сначала убедитесь, что полностью ознакомились с инструкцией: обычно в её конце описаны типичные проблемы и способы их решения.</li>
     <li>Для обмена нужно заключение сервис‑центра «LED COMPUTERS». Если дефект нельзя устранить ремонтом, мы обменяем товар на аналогичный или вернём деньги в срок, указанный в гарантийном талоне.</li>
-    <li>Посетите любой наш магазин или сервис‑центр с товаром и всеми документами о покупке и доставке.</li>
+    <li>Посетите наш магазин или сервис‑центр с товаром и всеми документами о покупке и доставке.</li>
   </ol>
   <h3>Обмен или возврат не производится, если</h3>
   <ul class="ip-list x">
@@ -751,7 +751,7 @@ nav.cats a.hot{background:#FFF3EA;padding:8px 14px!important}
   <ol class="ip-steps">
     <li>First make sure you've read the whole user manual — its last section usually lists typical problems and how to fix them yourself.</li>
     <li>An exchange requires a report from the "LED COMPUTERS" service centre. If the defect can't be repaired, we'll exchange the product for a similar one or refund the money you paid.</li>
-    <li>Visit any of our stores or the service centre with the product and all purchase and delivery documents.</li>
+    <li>Visit our store or the service centre with the product and all purchase and delivery documents.</li>
   </ol>
   <h3>No exchange or return if</h3>
   <ul class="ip-list x">
@@ -1023,7 +1023,7 @@ const count=k=>get(k).reduce((s,x)=>s+(k==='cart'?(x.q||1):1),0);
 const NX=p=>{const x={ru:'/ru',en:'/en'}[localStorage.getItem('led-lang')]||'';return x?x+(p==='/'?'':p):p};
 const NX_PAGES=/^\/((cart|favorites|compare|search)(\?|#|$)|$)/;
 /* moved .html pages → their Next.js path (the account pages; info pages follow) */
-const NX_HTML={'/login.html':'/login','/registration.html':'/registration','/forgot-password.html':'/forgot-password','/account.html':'/account','/about.html':'/about','/contacts.html':'/contacts','/credit.html':'/credit','/exchange.html':'/exchange','/delivery.html':'/delivery','/how-to-buy.html':'/how-to-buy','/how-to-order.html':'/how-to-order','/how-to-pay.html':'/how-to-pay','/warranty.html':'/warranty','/assembly.html':'/assembly'};
+const NX_HTML={'/login.html':'/login','/registration.html':'/registration','/forgot-password.html':'/forgot-password','/account.html':'/account','/about.html':'/about','/contacts.html':'/contacts','/credit.html':'/credit','/exchange.html':'/exchange','/delivery.html':'/delivery','/how-to-buy.html':'/how-to-buy','/how-to-order.html':'/how-to-order','/how-to-pay.html':'/how-to-pay','/warranty.html':'/warranty','/assembly.html':'/assembly','/checkout.html':'/checkout','/track-order.html':'/track-order'};
 const fixLinks=()=>document.querySelectorAll('a[href]').forEach(a=>{let h=a.dataset.nx||a.getAttribute('href');const m=/^(\/[\w-]+\.html)(.*)$/.exec(h);if(m&&NX_HTML[m[1]])h=NX_HTML[m[1]]+m[2];if(!NX_PAGES.test(h)&&!(m&&NX_HTML[m[1]]))return;a.dataset.nx=h;a.setAttribute('href',NX(h))});
 document.addEventListener('DOMContentLoaded',fixLinks);
 new MutationObserver(fixLinks).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});

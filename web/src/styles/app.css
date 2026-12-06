@@ -111,3 +111,14 @@ body:has(.sbar.show) .fab{bottom:92px}
 .ip-pill.ip-wa{background:#25D366}.ip-pill.ip-vb{background:#7360F2}
 .ip-pill.ip-wa .i,.ip-pill.ip-vb .i{width:20px;height:20px;fill:currentColor}
 .ip-pill.ip-wa:hover,.ip-pill.ip-vb:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.15)}
+
+/* compare: the remove ✕ sat under the photo box (.im is position:relative and comes later) */
+.sp-pc>.x{z-index:3;display:grid;place-items:center}
+
+/* product cards on touch / phones, every grid (home, search, brand, similar — not only the category .cgrid3):
+   compare + details = two full-width 38px buttons (they were flex:1 in a column → thin strips) */
+@media (hover:none),(max-width:760px){
+ :not(.list)>.prod .mi-act{flex-direction:column;gap:6px;margin-top:12px}
+ :not(.list)>.prod .mi-act>.cmpb,:not(.list)>.prod .mi-act>.det{flex:none;width:100%;height:38px;box-sizing:border-box;padding:0 8px;font-size:13px;white-space:nowrap;overflow:hidden}
+ :not(.list)>.prod .mi-act span{overflow:hidden;text-overflow:ellipsis}
+}
