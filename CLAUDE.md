@@ -653,3 +653,4 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   info.json, admin "Страницы сайта" defaults), auth error links and "log in as customer" now use real URLs (`/credit`, `/login`…);
   `fixLinks` adds `/ru`/`/en` to them. **Use real URLs in content, never `.html`.** `Design/site` stays in git as a reference only —
   don't publish it again. nginx backup `.bak-20261206-*`. Deployed.
+- 2026-12-06 — New 404 page (`web/src/components/NotFoundBody.tsx`, `.nf*` in `app.css`): "4 [unplugged monitor] 4" — click the plug or the hint and the screen lights up with a glowing "0"; search box + links (home, catalog, configurator, contacts); HY/RU/EN; still status 404 + noindex. Deployed.
