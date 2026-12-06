@@ -619,3 +619,10 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
 - 2026-11-25 — Admin "Заказы": tab "Старые заказы led.am" (`?src=legacy`) lists the 2 457 imported old orders (number `led.am #<id>`, statuses Получен / В обработке / Выполнен, search, card with items); read-only — PATCH refuses them. Deployed.
 - 2026-11-26 — Home slider: the front product photo opens the product reliably (click handled on `.sl-stage`: the 3D tilt moved the card between press and release, so clicks after moving the mouse were lost). Deployed.
 - 2026-11-26 — Home slider: side photos also open their product (before: brought it to the front). Deployed.
+- 2026-11-26 — **Product photos picked by Claude Code by hand** (no OpenAI/Gemini tokens): 240 in-stock products without photos checked,
+  newest first, via Open Icecat (free; tried name codes, barcode, barcode with a leading "9" — Access has ASUS GPU codes without it);
+  every candidate viewed before saving through `POST /api/admin/products/:id/images` (normal cleaning to 1200 px WebP).
+  Then the rest: all 1 136 in-stock products without photos checked, 418 got photos (718 left: no Icecat data) (1–4 each, ads/lifestyle pictures skipped). Icecat has nothing for Orico, CoolMate, XYZ, Lightwave, Ugreen (mostly), WD, Toshiba, Sven,
+  Thermaltake, Crucial, tray CPUs — those need a browser (brand sites block the server). Access names to check: Thermaltake
+  "Toughpower XT" PS-TPX-… (only GT / PS-TPT-… exists?), Ugreen 80404 is 3 m not 2 m, D-Link DGS-1100-24V2 is 24-port not 16.
+  10 products in the AI batch queue's "review" list still have no photo (Icecat has nothing) — handle them in the batch page.
