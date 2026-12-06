@@ -193,7 +193,7 @@ body:has(.sbar.show) .fab{bottom:92px}
 .tel-menu ul{position:relative;list-style:none;margin:0;padding:0;overflow:auto;overscroll-behavior:contain}
 .tel-menu li{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:14px}
 .tel-menu li b{font-size:12px;color:#5b6b80}
-.tel-menu li em{font-style:normal;color:#5b6b80;font-variant-numeric:tabular-nums}
+.tel-menu li em{all:unset;font-style:normal;color:#5b6b80;font-size:13px;font-variant-numeric:tabular-nums}
 .tel-menu li.act,.tel-menu li:hover{background:#EEF5FF}
 .tel-menu li.sel span{font-weight:700;color:#1468DC}
 .tel-menu li.none{display:block;color:#5b6b80;cursor:default}
