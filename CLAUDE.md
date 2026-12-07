@@ -659,3 +659,14 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
 - 2026-12-07 — Phone field: no more digits than the country allows (AM 8, RU/US 10, FR/GE 9 after the code; `formatPhone` trims by `validatePhoneNumberLength`). Deployed.
 - 2026-12-07 — Phone fields checked on every page (checkout, 1-click, track order, contacts, registration HY/RU/EN): extra digits cut; +1 numbers drop a repeated trunk "1". Deployed.
 - 2026-12-07 — Account profile location: only the site region list (a saved name in RU/HY/EN maps to it; junk text from old rows shows "—" instead of becoming an option); API `/me` and register keep only region keys. Deployed.
+- 2026-12-07 — **Product photos by hand, round 2** (no AI tokens; every photo viewed before saving; saved with `POST /api/admin/products/:id/images`,
+  normal cleaning). In-stock without photos: 762 → 714 (photo-batch page 749 → 701). (1) Open Icecat again on all 762: 28 hits, **25 saved**
+  (80 photos: Lenovo/Acer laptops, TP-Link, APC BV UPS, ASUS B760M, Canon MF3010, BenQ MS560, FSP Hydro K Pro…); skipped 3 where the Access
+  data disagrees — **check in Access**: Dell KB216 (13315, code 570-AAIR = MS116 mouse), Lanberg patch cord 14143 (name PCU5 Cat5e, code
+  PCU6 Cat6), Lanberg shelf 13664 (name AK-1003-B, code AK-1002-B). (2) Trial from manufacturer sites via Chrome (pages found in the browser,
+  the server downloads the official image files itself — ugreen.com/cdn and resource.logitech.com are not blocked): **23 saved** (72 photos):
+  Ugreen 15384 + 22 Logitech (R500s, M650 L, Zone Vibe 100, H570e, Z150 ×2, Z623, Z533, C920e, Brio 105, C270, C310, M720, M705, M185,
+  M330, M171 ×2, M235, H390, H540, R400). Findings: **Ugreen's own sites don't list old catalogue numbers** (1 of 17 found); Logitech works
+  when the store code is the exact part number (page URL `…/shop/p/<slug>.<part>` picks the colour); skipped models with no colour in the
+  name (M196, M241), M100 Gray (site shows black only), EOL models (M90, M170, B100, H110, M220/M190 EU…). logitechg.com (G-series) is not
+  allowed in the Chrome extension yet. ~2–3 min per found product.
