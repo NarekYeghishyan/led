@@ -670,3 +670,17 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   when the store code is the exact part number (page URL `…/shop/p/<slug>.<part>` picks the colour); skipped models with no colour in the
   name (M196, M241), M100 Gray (site shows black only), EOL models (M90, M170, B100, H110, M220/M190 EU…). logitechg.com (G-series) is not
   allowed in the Chrome extension yet. ~2–3 min per found product.
+- 2026-12-07 — **Product photos by hand, round 3: Thermaltake, Patriot, Crucial** (same method: page found in Chrome, server downloads the
+  official files, every photo viewed on a contact sheet first). **52 products, 163 photos saved.** Thermaltake 26 of 32 (100 photos; new
+  Shopify site `thermaltake.com/products/<handle>`, files `thermaltake.com/cdn/shop/files/…`; P/N checked on each page; photos of other
+  wattages, boxes, lifestyle and other-model accessories left out). Not found: Versa J26 (CA-1W1), Versa H330, TH420 (ours CL-W369, site
+  W367/W376), UX200 CL-P065, GF A3 1200W (site has only the USA -L version), Berlin W0750RE. Patriot 26 of 66 (63 photos;
+  `patriotmemory.com/products/<series>` lists the part numbers, files `patriot-cms-media.sgp1.cdn.digitaloceanspaces.com`; module labels
+  are generic, kit photos only for kits). **Waiting for the owner: 21 Patriot SSDs / flash drives / microSD whose only official photos
+  print another capacity** (P300, P210, P220, Burst Elite, P310, P400 Lite, P400 V4 photos show 2 TB / 4 TB / 1.92 TB; Xporter 3 and Rage
+  Lite 256 GB; EP 1 TB; LX 128 GB for our 64 GB) — say yes and they're saved. No photo possible: 15 SODIMMs (Patriot shows desktop modules
+  only), Transporter PTP512GPEC and LX PSF256GLX11MCX (not on the site), VPN110 (its page shows VPN100 files). **Crucial 0 of 17:**
+  eu./uk.crucial.com show a "verify you are human" page (not passed), www.crucial.com opens in the browser but `assets.micron.com` answers
+  our server "Request Rejected" (not bypassed), and the admin adds photos only by URL. **Check in Access:** 11693 (name Viper Black
+  PVB416G400C9K DDR4, code PVV516G560C40K = Viper Venom DDR5), 15574 code typo CL-W432-PL12S-W-A (real P/N CL-W432-PL12SW-A).
+  Saved list (rollback = clear their images): `/root/led-photos-round3-20261207.json`. In stock without photos: 714 → 662 (photo-batch page 701 → 649).
