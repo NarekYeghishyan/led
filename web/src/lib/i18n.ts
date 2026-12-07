@@ -61,6 +61,7 @@ const T = {
   address: ['Երևան, Կիևյան փ. 11‑34', 'Ереван, ул. Киевяна 11‑34', '11‑34 Kievyan St, Yerevan'],
   hours: ['Երկ–Շբթ 10:00–19:00', 'Пн–Сб 10:00–19:00', 'Mon–Sat 10:00–19:00'],
   legal: ['© 2026 LED Computers։ Բոլոր գները ներառում են ԱԱՀ։', '© 2026 LED Computers. Все цены указаны с НДС.', '© 2026 LED Computers. All prices include VAT.'],
+  madeBy: ['Կայքը ստեղծել է', 'Разработка сайта', 'Website by'],
   home: ['Գլխավոր', 'Главная', 'Home'],
   products: ['ապրանք', 'товаров', 'products'],
   inStock: ['առկա է', 'в наличии', 'in stock'],

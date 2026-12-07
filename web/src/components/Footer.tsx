@@ -3,6 +3,7 @@ import { href, pick, t, type Lang } from '@/lib/i18n';
 import { Icon } from './Icon';
 import { pageUrl } from '@/lib/pages';
 import { FooterFx } from './Effects';
+import creativeWeb from '@/assets/creativeweb.png';
 
 export function Footer({ lang, cats }: { lang: Lang; cats: CatNode[] }) {
   const help = [['order', pageUrl(lang, 'order')], ['deliveryPay', pageUrl(lang, 'delivery')], ['credit', pageUrl(lang, 'credit')], ['warrantyRet', pageUrl(lang, 'warranty')],
@@ -37,7 +38,15 @@ export function Footer({ lang, cats }: { lang: Lang; cats: CatNode[] }) {
             <li className="ci"><Icon name="clock" /><span>{t(lang, 'hours')}</span></li>
           </ul></div>
         </div>
-        <div className="legal"><span>{t(lang, 'legal')}</span><div className="pay"><span>ArCa</span><span>VISA</span><span>Mastercard</span><span>Idram</span></div></div>
+        <div className="legal"><span>{t(lang, 'legal')}</span>
+          <div className="legal-r">
+            <div className="pay"><span>ArCa</span><span>VISA</span><span>Mastercard</span><span>Idram</span></div>
+            {/* studio credit: the site was made by Creative Web */}
+            <a className="madeby" href="https://creativeweb.am/" target="_blank" rel="noopener">
+              <span>{t(lang, 'madeBy')}</span><img src={creativeWeb.src} alt="Creative Web" width={90} height={26} loading="lazy" />
+            </a>
+          </div>
+        </div>
       </div>
     </footer>
   );
