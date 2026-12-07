@@ -43,7 +43,7 @@ export function Footer({ lang, cats }: { lang: Lang; cats: CatNode[] }) {
             <div className="pay"><span>ArCa</span><span>VISA</span><span>Mastercard</span><span>Idram</span></div>
             {/* studio credit: the site was made by Creative Web */}
             <a className="madeby" href="https://creativeweb.am/" target="_blank" rel="noopener">
-              <span>{t(lang, 'madeBy')}</span><img src={creativeWeb.src} alt="Creative Web" width={90} height={26} loading="lazy" />
+              <span>{t(lang, 'madeBy')}</span><img src={creativeWeb.src} alt="Creative Web" width={105} height={30} loading="lazy" />
             </a>
           </div>
         </div>

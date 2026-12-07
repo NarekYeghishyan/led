@@ -712,3 +712,8 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   (URLs are cached immutable), old files deleted; every result viewed on before/after sheets first. Rollback: originals
   `/root/led-photos-before-square-20261208.tgz`, before/after image lists `/root/led-photos-square-20261208.json`, image ids
   `/root/led-api-web-image-before-square-*.txt`. Deployed.
+- 2026-12-08 — Footer studio credit: bottom line, right of the payment chips: "Կայքը ստեղծել է / Разработка сайта / Website by"
+  + the Creative Web logo (owner's studio, white + green, made for the dark footer), link `https://creativeweb.am/` in a new tab.
+  Logo `web/src/assets/creativeweb.png` (trimmed, 72 px tall; imported, so Next serves it hashed from `/_next/static/media`, not `/img/`
+  — nginx serves `/img/` only from the static folder). Text key `madeBy` (i18n.ts), CSS `.legal-r`/`.madeby` in app.css; on phones it
+  sits under the chips. Checked desktop + 390 px (no overflow). Web image before: `/root/led-web-image-before-credit-*.txt`. Deployed.

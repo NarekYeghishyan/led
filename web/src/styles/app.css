@@ -220,7 +220,7 @@ body:has(.sbar.show) .fab{bottom:92px}
 .legal{align-items:center;gap:12px 24px}
 .legal-r{display:flex;align-items:center;flex-wrap:wrap;gap:12px 22px}
 .madeby{display:inline-flex;align-items:center;gap:10px;color:#AAB7CB;text-decoration:none;padding-left:22px;border-left:1px solid rgba(255,255,255,.12)}
-.madeby img{display:block;height:26px;width:auto;opacity:.88;transition:opacity .25s,transform .25s}
+.madeby img{display:block;height:30px;width:auto;opacity:.88;transition:opacity .25s,transform .25s}
 .madeby:hover{color:#fff}
 .madeby:hover img{opacity:1;transform:translateY(-2px)}
 @media (max-width:1100px){.legal{align-items:flex-start}}
