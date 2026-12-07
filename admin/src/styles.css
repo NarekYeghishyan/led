@@ -297,7 +297,7 @@ button.danger { background: var(--bad, #c62828); color: #fff; }
 .link-btn.small{font-size:12px}
 
 /* product photos + AI finder (photos.tsx) */
-.ph { margin-top: 16px; }
+.ph { margin-top: 16px; position: relative; }
 .ph-cur { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
 .ph-cur figure { margin: 0; width: 150px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
 .ph-cur figure.main { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }
@@ -306,6 +306,11 @@ button.danger { background: var(--bad, #c62828); color: #fff; }
 .ph-cur .tag { margin-left: 0; }
 button.ghost { background: none; color: var(--accent); padding: 2px 4px; font-size: 12px; }
 button.ghost.bad { color: #c62828; }
+.ph-up { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.ph-up .small { flex: 1; min-width: 240px; }
+.ph-drop { outline: 2px dashed var(--accent); outline-offset: -8px; }
+.ph-drop::after { content: attr(data-drop); position: absolute; inset: 8px; display: grid; place-items: center; border-radius: 8px;
+  background: color-mix(in srgb, var(--panel) 82%, transparent); color: var(--accent); font-size: 18px; font-weight: 600; pointer-events: none; }
 .ph-find { display: flex; gap: 10px; flex-wrap: wrap; }
 .ph-find input { flex: 1; min-width: 240px; }
 .ph-res { margin-top: 10px; }

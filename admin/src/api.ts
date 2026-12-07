@@ -38,6 +38,20 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   return body as T;
 }
 
+/** Like api(), for a multipart upload (POST FormData): no Content-Type here, the browser adds it with the boundary. */
+export async function apiUpload<T>(path: string, form: FormData): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (auth.token) headers.Authorization = `Bearer ${auth.token}`;
+  const res = await fetch(`/api${path}`, { method: 'POST', body: form, headers });
+  if (res.status === 401) {
+    auth.set(null);
+    window.location.assign(`${import.meta.env.BASE_URL}login`);
+  }
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError(res.status, body?.message || res.statusText);
+  return body as T;
+}
+
 export interface ProductRow {
   id: number; externalId: number; barcode: string | null; name: string; brand: string | null;
   unit: string | null; price: number | null; quantity: number; discontinued: boolean;

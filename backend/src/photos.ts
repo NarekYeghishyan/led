@@ -11,6 +11,7 @@
  *     The server picks the main photo (match + quality + resolution) and marks good extra photos for the gallery.
  *  5. Saving: the photo is cleaned with sharp (white border trimmed, centred on a white square, max 1200 px, WebP)
  *     and stored in MEDIA_DIR, served at /api/media/...
+ *     Photos can also be uploaded from the admin's computer (POST images/upload) — same cleaning, no AI, works with AI_PHOTOS=off.
  *
  * AI_PHOTOS=off stops all photo searching (single + batch) so no AI tokens are spent — owner's decision 2026-11-25: our own
  * OpenAI/Gemini keys are not used for photos; turn it back on when the client gives its own API key (OPENAI_API_KEY).
@@ -20,8 +21,9 @@
  */
 import {
   BadRequestException, Body, Controller, Delete, HttpException, Logger, NotFoundException, Param, ParseIntPipe,
-  Post, Put, ServiceUnavailableException, UseGuards,
+  Post, Put, ServiceUnavailableException, UploadedFile, UseGuards, UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { createHash } from 'crypto';
@@ -148,10 +150,13 @@ const base = (b: Buffer) => sharp(b, { failOn: 'none', limitInputPixels: 80e6 })
 
 interface Inspected { width: number; height: number; thumb: Buffer; hash: bigint; whiteBg: boolean }
 
+/** Raster formats we take as product photos (sharp's names). No SVG. */
+const PHOTO_FORMATS = ['jpeg', 'png', 'webp', 'avif', 'gif', 'heif'];
+
 /** Real size, a 512 px JPEG thumbnail for the AI, a picture hash (dHash) and whether the background is white. */
 async function inspect(b: Buffer): Promise<Inspected | null> {
   const meta = await sharp(b, { failOn: 'none' }).metadata().catch(() => null);
-  if (!meta?.width || !meta.height || !['jpeg', 'png', 'webp', 'avif', 'gif', 'heif'].includes(meta.format || '')) return null;
+  if (!meta?.width || !meta.height || !PHOTO_FORMATS.includes(meta.format || '')) return null;
   const swap = (meta.orientation || 1) >= 5;
   const width = swap ? meta.height : meta.width, height = swap ? meta.width : meta.height;
   const [thumb, h, border] = await Promise.all([
@@ -694,6 +699,22 @@ export async function findPhotos(p: Product, manualUrl?: string): Promise<PhotoS
   return result(candidates, ranked.by || null);
 }
 
+/** Cleans one photo and writes it to MEDIA_DIR; returns its /api/media path. `from` is only for the log. */
+async function savePhoto(id: number, body: Buffer, from: string): Promise<string> {
+  let out: { body: Buffer; ext: string };
+  try { out = await cleanPhoto(body); } catch {
+    const info = sniffImage(body); // sharp could not read it: keep the original if it is a plain image
+    if (!info) throw new BadRequestException('Not a JPEG/PNG/WebP/GIF image');
+    out = { body, ext: info.ext };
+  }
+  const name = `${createHash('sha1').update(out.body).digest('hex').slice(0, 16)}.${out.ext}`;
+  const dir = join(MEDIA_DIR, 'products', String(id));
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, name), out.body);
+  log.log(`product ${id}: saved ${name} (${Math.round(out.body.length / 1024)} KB) from ${from}`);
+  return `${MEDIA_URL}/products/${id}/${name}`;
+}
+
 /** Downloads + cleans one photo, returns its /api/media path. */
 async function storePhoto(id: number, url: string): Promise<string> {
   let f: Fetched;
@@ -701,18 +722,26 @@ async function storePhoto(id: number, url: string): Promise<string> {
     if (e instanceof HttpException) throw e;
     throw new BadRequestException(`Download failed: ${(e as Error).message}`);
   }
-  let out: { body: Buffer; ext: string };
-  try { out = await cleanPhoto(f.body); } catch {
-    const info = sniffImage(f.body); // sharp could not read it: keep the original if it is a plain image
-    if (!info) throw new BadRequestException('Not a JPEG/PNG/WebP/GIF image');
-    out = { body: f.body, ext: info.ext };
-  }
-  const name = `${createHash('sha1').update(out.body).digest('hex').slice(0, 16)}.${out.ext}`;
-  const dir = join(MEDIA_DIR, 'products', String(id));
-  await mkdir(dir, { recursive: true });
-  await writeFile(join(dir, name), out.body);
-  log.log(`product ${id}: saved ${name} (${Math.round(out.body.length / 1024)} KB) from ${f.url}`);
-  return `${MEDIA_URL}/products/${id}/${name}`;
+  return savePhoto(id, f.body, f.url);
+}
+
+/** The product, or 404; 400 when n more photos would pass the limit. */
+async function productWithRoom(ds: DataSource, id: number, n: number): Promise<Product> {
+  const p = await ds.getRepository(Product).findOneBy({ id });
+  if (!p) throw new NotFoundException();
+  if ((p.images || []).length + n > MAX_IMAGES_PER_PRODUCT) throw new BadRequestException(`Max ${MAX_IMAGES_PER_PRODUCT} photos`);
+  return p;
+}
+
+/** Puts saved photo paths into the product's list: main = the first one becomes the main photo, else they go to the end. */
+async function attachPhotos(ds: DataSource, id: number, paths: string[], main: boolean): Promise<{ images: string[]; added: string[] }> {
+  const repo = ds.getRepository(Product);
+  const fresh = await repo.findOneBy({ id }); // the list may have changed while downloading
+  const added = [...new Set(paths)];
+  const rest = (fresh?.images || []).filter((x) => !added.includes(x));
+  const images = main ? [added[0], ...rest, ...added.slice(1)] : [...rest, ...added];
+  await repo.update({ id }, { images });
+  return { images, added };
 }
 
 /**
@@ -720,20 +749,25 @@ async function storePhoto(id: number, url: string): Promise<string> {
  * false = all go to the end. Returns the new image list and the added paths.
  */
 export async function addPhotos(ds: DataSource, id: number, rawUrls: string[], main = true): Promise<{ images: string[]; added: string[] }> {
-  const repo = ds.getRepository(Product);
-  const p = await repo.findOneBy({ id });
-  if (!p) throw new NotFoundException();
   const urls = [...new Set(rawUrls.map((u) => String(u || '').trim()).filter(Boolean))];
   if (!urls.length) throw new BadRequestException('No URL');
-  if ((p.images || []).length + urls.length > MAX_IMAGES_PER_PRODUCT) throw new BadRequestException(`Max ${MAX_IMAGES_PER_PRODUCT} photos`);
+  await productWithRoom(ds, id, urls.length);
   const paths: string[] = [];
   for (const u of urls) paths.push(await storePhoto(id, u)); // one by one: small server, big images
-  const fresh = await repo.findOneBy({ id }); // the list may have changed while downloading
-  const added = [...new Set(paths)];
-  const rest = (fresh?.images || []).filter((x) => !added.includes(x));
-  const images = main ? [added[0], ...rest, ...added.slice(1)] : [...rest, ...added];
-  await repo.update({ id }, { images });
-  return { images, added };
+  return attachPhotos(ds, id, paths, main);
+}
+
+/**
+ * Adds one photo uploaded from the admin's computer (same cleaning as a downloaded one). Only raster photos sharp can
+ * read: SVG, PDF, iPhone HEIC (no HEVC decoder in sharp) etc. are refused with a clear message.
+ */
+export async function addUploadedPhoto(ds: DataSource, id: number, body: Buffer, fileName: string, main = false): Promise<{ images: string[]; added: string[] }> {
+  await productWithRoom(ds, id, 1);
+  const meta = await sharp(body, { failOn: 'none' }).metadata().catch(() => null);
+  if (meta?.format === 'heif' && meta.compression !== 'av1') throw new BadRequestException('HEIC photos (iPhone) cannot be read here: save the photo as JPEG or PNG first');
+  if (!meta?.width || !meta.height || !PHOTO_FORMATS.includes(meta.format || '')) throw new BadRequestException('Not a photo: upload a JPEG, PNG, WebP, AVIF or GIF file');
+  const path = await savePhoto(id, body, `upload «${fileName.replace(/[\r\n]/g, ' ').slice(0, 80)}»`);
+  return attachPhotos(ds, id, [path], main);
 }
 
 /** Deletes saved photo files of a product (only our own hashed file names). */
@@ -772,6 +806,20 @@ export class PhotosController {
   @Post('images')
   async add(@Param('id', ParseIntPipe) id: number, @Body() body: { url?: string; urls?: string[]; main?: boolean }) {
     const { images } = await addPhotos(this.ds, id, Array.isArray(body?.urls) ? body.urls : [String(body?.url || '')], body?.main !== false);
+    return { images };
+  }
+
+  /**
+   * Uploads one photo from the admin's computer: multipart field "file" (max 16 MB), field main=true → it becomes the main
+   * photo, otherwise it goes to the end. The admin page sends several files one request at a time (small server, big photos).
+   * Not gated by AI_PHOTOS (no AI involved); admin role only (JwtGuard: not in WORKER_PATHS).
+   */
+  @Post('images/upload')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_IMAGE, files: 1 } }))
+  async upload(@Param('id', ParseIntPipe) id: number, @UploadedFile() file?: { buffer?: Buffer; originalname?: string }, @Body() body?: { main?: string }) {
+    if (!file?.buffer?.length) throw new BadRequestException('No file uploaded');
+    const main = body?.main === 'true' || body?.main === '1';
+    const { images } = await addUploadedPhoto(this.ds, id, file.buffer, String(file.originalname || ''), main);
     return { images };
   }
 

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { api } from './api';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { api, apiUpload } from './api';
 import { useT } from './pages';
 import type { TKey } from './i18n';
 
@@ -14,7 +14,9 @@ export interface SearchResult {
 }
 
 export const MAX_PHOTOS = 12;
-const host = (u: string | null) => { try { return u ? new URL(u).hostname.replace(/^www\./, '') : ''; } catch { return ''; } };
+const MAX_UPLOAD = 16 * 1024 * 1024; // = MAX_IMAGE on the server
+const UPLOAD_TYPES = 'image/jpeg,image/png,image/webp,image/avif,image/gif';
+const host =(u: string | null) => { try { return u ? new URL(u).hostname.replace(/^www\./, '') : ''; } catch { return ''; } };
 
 /** Search summary line: brand, query, time, which AI rated. */
 export function ResultInfo({ res }: { res: SearchResult }) {
@@ -108,16 +110,20 @@ export function CandidatePicker({ res, room, disabled, saved = [], onSave }: {
   );
 }
 
-/** Product photos card: current photos (make main / remove) + AI photo finder. */
+/** Product photos card: current photos (make main / remove), upload from the computer (button or drop) + AI photo finder. */
 export function ProductPhotos({ id, images: initial }: { id: number; images: string[] }) {
   const { t } = useT();
   const [images, setImages] = useState(initial);
   const [url, setUrl] = useState('');
-  const [busy, setBusy] = useState<'' | 'search' | 'edit'>('');
+  const [busy, setBusy] = useState<'' | 'search' | 'edit' | 'upload'>('');
   const [error, setError] = useState('');
   const [res, setRes] = useState<SearchResult | null>(null);
   const [saved, setSaved] = useState<string[]>([]);
   const [secs, setSecs] = useState(0);
+  const [up, setUp] = useState({ n: 0, of: 0 }); // upload progress: file n of `of`
+  const [drag, setDrag] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const room = MAX_PHOTOS - images.length;
 
   // the product page reloads every 15 s; only take the server list when we are not in the middle of something
   useEffect(() => { if (!busy) setImages(initial); }, [initial.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -150,8 +156,32 @@ export function ProductPhotos({ id, images: initial }: { id: number; images: str
     catch (e) { setError((e as Error).message); } finally { setBusy(''); }
   }
 
+  /** Uploads files one request each (the server cleans them like downloaded photos); they go after the current photos. */
+  async function upload(files: File[]) {
+    if (!files.length || busy) return;
+    if (files.length > room) { setError(`${t('photo.tooMany')} ${MAX_PHOTOS}`); return; }
+    const big = files.find((f) => f.size > MAX_UPLOAD);
+    if (big) { setError(`${big.name}: ${t('photo.tooBig')}`); return; }
+    setBusy('upload'); setError('');
+    const errors: string[] = [];
+    try {
+      for (let i = 0; i < files.length; i++) {
+        setUp({ n: i + 1, of: files.length });
+        const form = new FormData();
+        form.append('file', files[i]);
+        try { setImages((await apiUpload<{ images: string[] }>(`/admin/products/${id}/images/upload`, form)).images); }
+        catch (e) { errors.push(`${files[i].name}: ${(e as Error).message}`); }
+      }
+    } finally { setBusy(''); setError(errors.join(' · ')); }
+  }
+
+  const isFileDrag = (e: DragEvent) => Array.from(e.dataTransfer.types).includes('Files');
+
   return (
-    <section className="card ph">
+    <section className={`card ph${drag ? ' ph-drop' : ''}`} data-drop={t('photo.dropHere')}
+      onDragOver={(e) => { if (!isFileDrag(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = busy || room <= 0 ? 'none' : 'copy'; setDrag(true); }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrag(false); }}
+      onDrop={(e) => { if (!isFileDrag(e)) return; e.preventDefault(); setDrag(false); upload(Array.from(e.dataTransfer.files)); }}>
       <h2>{t('product.images')} <small className="muted">{images.length}</small></h2>
 
       {images.length > 0 ? (
@@ -168,6 +198,16 @@ export function ProductPhotos({ id, images: initial }: { id: number; images: str
           ))}
         </div>
       ) : <p className="muted small">{t('photo.none')}</p>}
+
+      <div className="ph-up">
+        <button type="button" onClick={() => fileRef.current?.click()} disabled={!!busy || room <= 0}
+          title={room <= 0 ? `${t('photo.tooMany')} ${MAX_PHOTOS}` : undefined}>
+          {busy === 'upload' ? `${t('photo.uploading')} ${up.n} / ${up.of}…` : `⬆ ${t('photo.upload')}`}
+        </button>
+        <input ref={fileRef} type="file" accept={UPLOAD_TYPES} multiple hidden
+          onChange={(e) => { const files = Array.from(e.target.files || []); e.target.value = ''; upload(files); }} />
+        <span className="muted small">{t('photo.uploadHint')}</span>
+      </div>
 
       <div className="ph-find">
         <button type="button" onClick={search} disabled={!!busy}>

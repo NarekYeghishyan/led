@@ -118,6 +118,13 @@ docker compose pull && docker compose up -d
    border is trimmed and the product centred on a white square (~90 % fill); max 1200 px; WebP — and stored in the `media`
    volume (`/data/media/products/<id>/<sha1>.webp`, served at `/api/media/...`). Max 12 photos per product.
 
+**Upload from the computer** (product card → "⬆ Загрузить с компьютера", or drop files onto the photos card; works while
+`AI_PHOTOS=off`, no AI): `POST /api/admin/products/:id/images/upload`, multipart field `file`, one photo per request (the page
+sends several one after another), ≤ 16 MB. Only raster photos sharp can read (JPEG, PNG, WebP, AVIF, GIF); SVG/PDF and iPhone
+HEIC (no HEVC decoder in sharp) are refused with a message. Same cleaning as step 7; new photos go to the end (`main=true` puts
+the photo first), on a product without photos the first one becomes main. Admin role only (not in `WORKER_PATHS`). Use it for
+brand sites that block the server (Crucial: `assets.micron.com` refuses server downloads).
+
 **Batch** (admin → "Фото товаров (AI)", `backend/src/photo-batch.ts`, `admin/src/photo-batch.tsx`, table `product_photo_jobs`):
 "Find photos for N products" queues in-stock products without photos that were never searched (newest first, max 300 per
 start); one background worker runs them one by one (1.5 s pause; a restart re-queues the running one). **Clear cases are saved by
