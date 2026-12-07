@@ -697,5 +697,6 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   UDIMM, DDR4 SODIMM, DDR5 UDIMM, DDR5 SODIMM (covers 11 of 17 products; no pages for BX500 ×3, X6, CB16GU3200/CB16GS3200). Only the
   E100 photo got through: Chrome then silently blocks further automatic downloads from assets.micron.com, and plain downloads get
   "Request Rejected" (not bypassed). E100 photo uploaded with the new upload endpoint to 16383, 16384, 16762 (list
-  `/root/led-photos-crucial-20261207.json`). Left for the owner to save + drop on the card: P310 (16761), DDR4 13086/13644, DDR5
+  `/root/led-photos-crucial-20261207.json`). Left for the owner to save + drop on the card: DDR4 13086/13644, DDR5
   UDIMM 16230/16231/16386/14669, DDR5 SODIMM 16232 — or allow "automatic downloads" for assets.micron.com in Chrome and ask Claude again.
+  Later: P310 photo also saved (16761). The 4 memory photos still blocked by Chrome automatic downloads.
