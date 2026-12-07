@@ -115,7 +115,9 @@ docker compose pull && docker compose up -d
 6. **The server picks**: main photo = match ≥ 85, kind "product", quality ≥ 50, best by match + quality + resolution + white
    background; other good product/lifestyle photos are marked "галерея".
 7. **Save** (several at once, first selected = main unless unticked): the photo is cleaned — on a white background the empty
-   border is trimmed and the product centred on a white square (~90 % fill); max 1200 px; WebP — and stored in the `media`
+   border is trimmed and the product centred on a white square (~90 % fill); any other photo is made square too, never
+   cropped (short sides extended with its own plain background colour, or centred on white — e.g. a cut-out M.2 SSD);
+   max 1200 px; WebP — and stored in the `media`
    volume (`/data/media/products/<id>/<sha1>.webp`, served at `/api/media/...`). Max 12 photos per product.
 
 **Upload from the computer** (product card → "⬆ Загрузить с компьютера", or drop files onto the photos card; works while

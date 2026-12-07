@@ -9,7 +9,8 @@
  *  4. The AI (Gemini or OpenAI, the other one if the first is busy) sees small thumbnails and rates each:
  *     exact-model match, photo quality, kind (product / box / infographic / lifestyle / logo / other).
  *     The server picks the main photo (match + quality + resolution) and marks good extra photos for the gallery.
- *  5. Saving: the photo is cleaned with sharp (white border trimmed, centred on a white square, max 1200 px, WebP)
+ *  5. Saving: the photo is cleaned with sharp (white border trimmed, centred on a white square; any photo ends up square,
+ *     never cropped; max 1200 px, WebP)
  *     and stored in MEDIA_DIR, served at /api/media/...
  *     Photos can also be uploaded from the admin's computer (POST images/upload) — same cleaning, no AI, works with AI_PHOTOS=off.
  *
@@ -180,9 +181,34 @@ function isWhiteBorder(g: Buffer, n: number): boolean {
 const host = (u: string | null) => { try { return u ? new URL(u).hostname : ''; } catch { return ''; } };
 const hamming = (a: bigint, b: bigint) => { let x = a ^ b, n = 0; while (x) { n += Number(x & 1n); x >>= 1n; } return n; };
 
+/** Centres a picture on a square of `bg`; `fill` = share of the square its longer side takes. */
+async function toSquare(b: Buffer, w: number, h: number, bg: { r: number; g: number; b: number }, fill: number): Promise<Buffer> {
+  const side = Math.round(Math.max(w, h) / fill);
+  const top = Math.floor((side - h) / 2), left = Math.floor((side - w) / 2);
+  return sharp(b).extend({ top, bottom: side - h - top, left, right: side - w - left, background: bg }).jpeg({ quality: 95 }).toBuffer();
+}
+
 /**
- * Shop-ready photo: on a white background the empty border is trimmed and the product is centred on a white square
- * (it fills ~90 %); other photos are only resized. Max 1200 px, WebP.
+ * Colour to extend a photo without a white border into a square: the colour of the two edges the padding touches (top +
+ * bottom of a wide photo, left + right of a tall one) when they are one plain colour, else null (→ white with a margin).
+ */
+async function edgeColour(flat: Buffer, wide: boolean): Promise<{ r: number; g: number; b: number } | null> {
+  const n = 64;
+  const { data, info } = await sharp(flat).resize(n, n, { fit: 'fill' }).raw().toBuffer({ resolveWithObject: true });
+  const ch = info.channels;
+  const px: number[][] = [];
+  for (let i = 0; i < n; i++) for (const k of wide ? [i, (n - 1) * n + i] : [i * n, i * n + n - 1]) px.push([data[k * ch], data[k * ch + 1], data[k * ch + 2]]);
+  const mean = [0, 1, 2].map((c) => px.reduce((s, p) => s + p[c], 0) / px.length);
+  const even = px.filter((p) => p.every((v, c) => Math.abs(v - mean[c]) <= 14)).length / px.length >= 0.95;
+  return even ? { r: Math.round(mean[0]), g: Math.round(mean[1]), b: Math.round(mean[2]) } : null;
+}
+
+/**
+ * Shop-ready photo, always a square (the site shows photos in square boxes, so a wide one would be cropped):
+ * on a white background the empty border is trimmed and the product is centred on a white square (it fills ~90 %);
+ * any other photo is never cropped — its short sides are extended with their own plain background colour, or it is
+ * centred on white with a small margin (a product cut out to its edges, e.g. a transparent PNG of an M.2 SSD).
+ * Max 1200 px, WebP.
  */
 export async function cleanPhoto(b: Buffer): Promise<{ body: Buffer; ext: string }> {
   const flat = await base(b).jpeg({ quality: 95 }).toBuffer();
@@ -191,10 +217,14 @@ export async function cleanPhoto(b: Buffer): Promise<{ body: Buffer; ext: string
   if (isWhiteBorder(g, 32)) {
     const t = await sharp(flat).trim({ background: WHITE, threshold: 20 }).jpeg({ quality: 95 }).toBuffer({ resolveWithObject: true }).catch(() => null);
     const src = t && t.info.width >= 40 && t.info.height >= 40 ? t : await sharp(flat).toBuffer({ resolveWithObject: true });
-    const { width: w, height: h } = src.info;
-    const side = Math.round(Math.max(w, h) / 0.9);
-    const top = Math.floor((side - h) / 2), left = Math.floor((side - w) / 2);
-    img = await sharp(src.data).extend({ top, bottom: side - h - top, left, right: side - w - left, background: WHITE }).jpeg({ quality: 95 }).toBuffer();
+    img = await toSquare(src.data, src.info.width, src.info.height, WHITE, 0.9);
+  } else {
+    const { width: w = 0, height: h = 0 } = await sharp(flat).metadata();
+    if (w && h && Math.abs(w / h - 1) > 0.02) {
+      const c = await edgeColour(flat, w > h);
+      const bg = c && !(c.r >= 238 && c.g >= 238 && c.b >= 238) ? c : null; // white edges: same look as a white-background photo
+      img = await toSquare(flat, w, h, bg || WHITE, bg ? 1 : 0.92);
+    }
   }
   const body = await sharp(img).resize(SAVE_SIDE, SAVE_SIDE, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 86 }).toBuffer();
   return { body, ext: 'webp' };
