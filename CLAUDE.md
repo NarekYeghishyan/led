@@ -702,3 +702,13 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   Later: P310 (16761) saved; after the owner allowed automatic downloads for assets.micron.com in Chrome, the 4 memory photos
   (generic labels, no capacity) saved to 13086, 13644, 14669, 16230, 16231, 16386, 16232 (`/root/led-photos-crucial-mem-20261207.json`).
   **Crucial: 11 of 17 done**; no official page for BX500 ×3, X6, CB16GU3200, CB16GS3200. Chrome still allows only one download per tab.
+- 2026-12-08 — **Product photos are always square now, never cropped.** The Crucial SSD/DIMM photos (cut out to their edges,
+  1024×282) were saved as wide pictures and the site crops photos to a square (`object-fit: cover`), so cards and the product page
+  showed only the middle of the drive. `cleanPhoto` (`backend/src/photos.ts`) now squares every photo: white-background ones as
+  before (trim + centre at 90 %); others get their short sides extended with their own plain edge colour, or are centred on white
+  with a margin. Site (`web/src/styles/app.css`): square photo boxes (gallery, thumbs, square cards, slider, sticky bar) use
+  `contain`; the 4:3 listing cards (`.cgrid3`) keep the template's `cover`. All 67 non-square saved photos (46 products: Crucial,
+  APC BV UPS, Samsung/LG/Dell/Gigabyte monitors, Canon MF237W, Genesis chairs, Manhattan bags…) re-cleaned to new file names
+  (URLs are cached immutable), old files deleted; every result viewed on before/after sheets first. Rollback: originals
+  `/root/led-photos-before-square-20261208.tgz`, before/after image lists `/root/led-photos-square-20261208.json`, image ids
+  `/root/led-api-web-image-before-square-*.txt`. Deployed.
