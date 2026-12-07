@@ -685,3 +685,11 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   PVB416G400C9K DDR4, code PVV516G560C40K = Viper Venom DDR5), 15574 code typo CL-W432-PL12S-W-A (real P/N CL-W432-PL12SW-A).
   Saved lists (rollback = clear their images): `/root/led-photos-round3-20261207.json` (52) and `/root/led-photos-round3b-20261207.json`
   (the 21 other-capacity ones). In stock without photos: 714 → 641 (photo-batch page 701 → 628).
+- 2026-12-07 — Admin product card: **photo upload from the computer** — "⬆ Загрузить с компьютера" button, or drop files onto the
+  photos card (`POST /api/admin/products/:id/images/upload`, multipart `file`, one photo per request, the page sends several in a row,
+  "Загружаю 1 / 3…"). ≤ 16 MB; JPEG/PNG/WebP/AVIF/GIF only — SVG, PDF, iPhone HEIC are refused with a message (shown per file).
+  Same cleaning as URL photos (white border trimmed, centred on white, WebP ≤ 1200 px); new photos go to the end (on a product
+  without photos the first becomes main; `main=true` puts one first). Admin role only (not in `WORKER_PATHS`), no AI, works with
+  `AI_PHOTOS=off` — meant for brand sites that block the server (Crucial). Tested live: no token 401, worker 403, no file / SVG /
+  text 400, 17 MB 413, unknown product 404, main=true order, same photo twice = no duplicate; in Chrome: drop overlay, progress, photo
+  shown, SVG error line. Test photos removed (product 90033). Image ids before: `/root/led-api-admin-image-before-upload-*.txt`. Deployed.
