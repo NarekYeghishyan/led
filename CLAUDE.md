@@ -707,7 +707,7 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   showed only the middle of the drive. `cleanPhoto` (`backend/src/photos.ts`) now squares every photo: white-background ones as
   before (trim + centre at 90 %); others get their short sides extended with their own plain edge colour, or are centred on white
   with a margin. Site (`web/src/styles/app.css`): square photo boxes (gallery, thumbs, square cards, slider, sticky bar) use
-  `contain`; the 4:3 listing cards (`.cgrid3`) keep the template's `cover`. All 67 non-square saved photos (46 products: Crucial,
+  `contain`; the 4:3 listing cards (`.cgrid3`) also use `contain` (since 2026-12-09: cover cut tall photos like the Logitech M720). All 67 non-square saved photos (46 products: Crucial,
   APC BV UPS, Samsung/LG/Dell/Gigabyte monitors, Canon MF237W, Genesis chairs, Manhattan bags…) re-cleaned to new file names
   (URLs are cached immutable), old files deleted; every result viewed on before/after sheets first. Rollback: originals
   `/root/led-photos-before-square-20261208.tgz`, before/after image lists `/root/led-photos-square-20261208.json`, image ids

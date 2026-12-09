@@ -48,9 +48,8 @@ body{font-family:var(--font-inter),var(--font-arm),Inter,"Noto Sans Armenian",sy
 .stage.ph img{object-fit:contain}
 .stage img,.thumbs img{background:#fff}
 /* product photos: saved square (backend cleanPhoto); "contain" in square boxes so an odd-shaped one is shown whole, never
-   cut (same look for square ones). The 4:3 listing cards (.cgrid3) keep the template's cover. */
+   cut (same look for square ones), also in the 4:3 listing cards (.cgrid3). */
 .stage img,.thumbs button img,.sbar img,.bi img,.sl-card img.cover,.prod .img img.cover{object-fit:contain}
-.cgrid3 .prod .img img.cover:not(.ph){object-fit:cover}
 @media (max-width:860px){.pdp,.cols{grid-template-columns:minmax(0,1fr)}.gal{grid-template-columns:minmax(0,1fr)}}
 .pinfo h1,.sbar .t b{overflow-wrap:anywhere}
 .specs dd{overflow-wrap:anywhere}
