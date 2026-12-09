@@ -284,10 +284,23 @@ export const t = (lang: Lang, key: TKey, vars?: Record<string, string | number>)
   vars ? T[key][IDX[lang]].replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? '')) : T[key][IDX[lang]];
 
 /** Spec value as shown: the API sends yes/no/integrated tokens and language-neutral values (backend/src/specs.ts). */
+/** Colour values come from the name in English (specs.ts COLORS): [ru, hy]. */
+const COLOR_NAMES: Record<string, [string, string]> = {
+  Black: ['Чёрный', 'Սև'], White: ['Белый', 'Սպիտակ'], Silver: ['Серебристый', 'Արծաթագույն'], Gray: ['Серый', 'Մոխրագույն'],
+  Blue: ['Синий', 'Կապույտ'], Red: ['Красный', 'Կարմիր'], Green: ['Зелёный', 'Կանաչ'], Pink: ['Розовый', 'Վարդագույն'],
+  Gold: ['Золотистый', 'Ոսկեգույն'], Purple: ['Фиолетовый', 'Մանուշակագույն'], Yellow: ['Жёлтый', 'Դեղին'],
+  Orange: ['Оранжевый', 'Նարնջագույն'], Graphite: ['Графитовый', 'Գրաֆիտագույն'], Beige: ['Бежевый', 'Բեժ'],
+  Brown: ['Коричневый', 'Շագանակագույն'],
+};
+
 export function specValue(lang: Lang, k: string, v: string) {
   if (v === 'yes') return t(lang, 'yes');
   if (v === 'no') return t(lang, k === 'os' ? 'noOs' : 'no');
   if (v === 'integrated') return t(lang, 'integrated');
+  if (k === 'color' && lang !== 'en') {
+    const c = COLOR_NAMES[v];
+    if (c) return lang === 'ru' ? c[0] : c[1];
+  }
   return v;
 }
 

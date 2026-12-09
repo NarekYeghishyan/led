@@ -717,3 +717,4 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   Logo `web/src/assets/creativeweb.png` (trimmed, 72 px tall; imported, so Next serves it hashed from `/_next/static/media`, not `/img/`
   — nginx serves `/img/` only from the static folder). Text key `madeBy` (i18n.ts), CSS `.legal-r`/`.madeby` in app.css; on phones it
   sits under the chips. Checked desktop + 390 px (no overflow). Web image before: `/root/led-web-image-before-credit-*.txt`. Deployed.
+- 2026-12-09 — Colour filter / spec values translated: HY/RU names for the English colours from the name parser (`COLOR_NAMES` in `web/src/lib/i18n.ts` `specValue`; filters, chips, cards, product page, compare). New colour in specs.ts `COLORS` → add it there too. Deployed.
