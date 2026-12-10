@@ -1,33 +1,46 @@
 /**
- * Phone numbers of any country (libphonenumber-js, "min" metadata, loaded on demand — ~40 KB, not in the first page load).
- * Values are kept in international form "+374 91 123456"; Armenia is the default country, so a local "091 123456" also works.
- * The backend checks the same way (backend/src/phone.ts) and stores E.164.
+ * Phone numbers of any country (libphonenumber-js, "min" metadata + mobile examples, loaded on demand — ~45 KB, not in the first
+ * page load). The field shows only the national part ("91 123456"); the country sits on the button in front of it ("AM +374"),
+ * kept in the input's data-cc / data-code. Values sent to the API are international: "+374 91 123456" (telFull()).
+ * Armenia is the default country, so a local "091 123456" also works. The backend checks the same way (backend/src/phone.ts), stores E.164.
  */
 type Lib = typeof import('libphonenumber-js/min');
+type Examples = typeof import('libphonenumber-js/mobile/examples').default;
 let lib: Lib | null = null;
+let examples: Examples | null = null;
 let loading: Promise<Lib> | null = null;
-export const loadPhoneLib = () => (lib ? Promise.resolve(lib) : (loading ??= import('libphonenumber-js/min').then((m) => (lib = m))));
+export const loadPhoneLib = () => (lib ? Promise.resolve(lib) : (loading ??= Promise.all([import('libphonenumber-js/min'), import('libphonenumber-js/mobile/examples')])
+  .then(([m, e]) => { examples = e.default; return (lib = m); })));
 export const phoneLib = () => lib;
 
 export const DEFAULT_CC = 'AM';
+const DEFAULT_CODE = '374';
 /** shown first in the country list */
 export const TOP = ['AM', 'RU', 'GE', 'US', 'FR', 'DE', 'UA', 'IR', 'AE', 'GB'];
 
 const digits = (s: string) => s.replace(/\D/g, '');
 
-/** Formats what the person typed / pasted. Returns the new value and the detected country. */
-export function formatPhone(raw: string, cc: string): { value: string; cc: string } {
+/** where the national number itself may start with 0 (Italy, San Marino, Vatican, Côte d'Ivoire): keep the 0 */
+const ZERO_OK = ['IT', 'SM', 'VA', 'CI'];
+
+/**
+ * Formats what the person typed / pasted: an international number ("+7…", "00 33…" — the country follows it) or a national one
+ * for the chosen country (trunk "0" / Russian "8" dropped). Returns the international value, its national part and the country.
+ */
+export function formatPhone(raw: string, cc: string): { value: string; national: string; cc: string } {
   const s = raw.trim();
-  if (!s) return { value: '', cc };
+  if (!s || !/\d/.test(s)) return { value: '', national: '', cc };
   let d = digits(s);
   const intl = s.startsWith('+') || d.startsWith('00');
   if (d.startsWith('00')) d = d.slice(2);
-  if (!lib) return { value: (intl ? '+' : '') + d, cc };
+  if (!lib) return { value: (intl ? '+' : '') + d, national: intl ? '' : d, cc };
   if (!intl) {
     // national input for the chosen country ("091 123456" → +374 91 123456)
     const code = lib.getCountryCallingCode(cc as never);
-    if (d.startsWith(code) && d.length > code.length + 5) d = d.slice(code.length);
-    d = code + d.replace(/^0+/, '');
+    if (d.startsWith(code) && d.length > code.length + 5) d = d.slice(code.length); // the code typed without "+"
+    if (!ZERO_OK.includes(cc)) d = d.replace(/^0+/, '');
+    if ((cc === 'RU' || cc === 'KZ') && d.length === 11 && d.startsWith('8')) d = d.slice(1); // 8 912 345-67-89
+    d = code + d;
   }
   // US / Canada (+1): area codes never start with 0 or 1 ("+1 1 515…" is the trunk "1" typed again)
   if (d.startsWith('1')) d = '1' + d.slice(1).replace(/^[01]+/, '');
@@ -52,7 +65,40 @@ export function formatPhone(raw: string, cc: string): { value: string; cc: strin
     }
   }
   const found = t.getCountry() || (t.getCallingCode() === lib.getCountryCallingCode(cc as never) ? cc : '') || ccOfCode(t.getCallingCode() || '') || cc;
-  return { value, cc: found };
+  return { value, national: nationalOf(value, d, t.getCallingCode() || ''), cc: found };
+}
+
+/** "+374 91 123456" → "91 123456" (the formatter always starts with "+<code>") */
+const nationalOf = (value: string, d: string, code: string) =>
+  !code ? '' : value.startsWith('+' + code) ? value.slice(code.length + 1).trim() : d.slice(code.length);
+
+/** What a field shows for a stored international value ("+374 91 123456" → "91 123456"). Before the library has loaded,
+ *  or for a value without "+", the value itself (the mask reads the country from it once loaded). */
+export function telShow(v: string) {
+  const s = (v || '').trim();
+  if (!s.startsWith('+') || !lib) return s;
+  const d = digits(s);
+  const t = new lib.AsYouType();
+  const f = t.input('+' + d);
+  const code = t.getCallingCode() || '';
+  return code ? nationalOf(f, d, code) : s;
+}
+
+/** The international number of a phone field: its country code + what it shows ("" when no digits). */
+export function telFull(el: HTMLInputElement) {
+  const s = el.value.trim();
+  if (!/\d/.test(s)) return '';
+  if (/^(\+|00)/.test(s)) return s; // pasted international, the mask reformats it next
+  return `+${el.dataset.code || DEFAULT_CODE} ${s}`;
+}
+
+/** Placeholder in the country's format: "XX XXXXXX" (AM), "XXX XXX XX XX" (RU) */
+export function telPlaceholder(cc: string) {
+  if (!lib || !examples) return '';
+  const n = lib.getExampleNumber(cc as never, examples);
+  if (!n) return '';
+  const t = new lib.AsYouType();
+  return nationalOf(t.input(n.number), digits(n.number), t.getCallingCode() || '').replace(/\d/g, 'X');
 }
 
 /** first country with this calling code (prefers the TOP list: 7 → RU, 1 → US) */

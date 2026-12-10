@@ -2,15 +2,17 @@
 /**
  * International phone fields — every input[type=tel] / [inputmode=tel] on the page, also ones added later.
  *  - a country button sits inside the field ("AM +374 ▾"); it opens a searchable list of all countries (names in the page language);
- *  - typing / pasting is formatted as you type for that country ("+374 91 123456", "+7 912 345-67-89", "+1 212-555-0123");
- *    a pasted "+7…", "00 33…" switches the country by itself; a local "091 123456" is read for the chosen country;
+ *  - the field shows only the national part, formatted as you type for that country ("91 123456", "912 345 67 89", "212 555 0123");
+ *    a pasted "+7…", "00 33…" switches the country by itself; a local "091 123456" drops the trunk 0;
+ *  - what is sent is international ("+374 91 123456"): React forms use <TelInput value onValue> (value = international);
+ *    plain forms read by FormData get it from the `formdata` event below;
  *  - a form with an invalid number does not submit (field marked .tel-bad), except forms with data-own-check
  *    (they call phoneValid() themselves and show all errors).
  * Markup: React-rendered inputs sit in <span className="tel-f"> (the button is added inside it, React never re-orders that span);
  * inputs from content HTML are wrapped into such a span here. Logic: lib/phone.ts; backend checks the same (backend/src/phone.ts).
  */
-import { useEffect } from 'react';
-import { countryList, DEFAULT_CC, TOP, formatPhone, loadPhoneLib, phoneLib, phoneValid } from '@/lib/phone';
+import { useEffect, useRef, type InputHTMLAttributes } from 'react';
+import { countryList, DEFAULT_CC, TOP, formatPhone, loadPhoneLib, phoneLib, phoneValid, telFull, telPlaceholder, telShow } from '@/lib/phone';
 
 const SEL = 'input[inputmode="tel"],input[type="tel"]';
 const isTel = (t: EventTarget | null): t is HTMLInputElement => t instanceof HTMLInputElement && t.matches(SEL);
@@ -21,8 +23,9 @@ const lang = () => document.documentElement.lang || 'hy';
 /** set the value so React's onChange sees it too */
 const setterOf = (el: HTMLInputElement) => Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.bind(el); // browser only
 let writing = false;
-function write(el: HTMLInputElement, v: string) {
-  if (el.value === v) return;
+/** `force`: send the input event even when the text stays (the country changed → React state must get the new code) */
+function write(el: HTMLInputElement, v: string, force = false) {
+  if (el.value === v && !force) return;
   writing = true;
   setterOf(el)(v);
   el.dispatchEvent(new Event('input', { bubbles: true }));
@@ -31,10 +34,15 @@ function write(el: HTMLInputElement, v: string) {
 
 const ccOf = (el: HTMLInputElement) => el.dataset.cc || DEFAULT_CC;
 function setCc(el: HTMLInputElement, cc: string) {
-  el.dataset.cc = cc;
-  const b = el.parentElement?.querySelector<HTMLButtonElement>(':scope>.tel-cc');
   const lib = phoneLib();
-  if (b && lib) b.innerHTML = `<b>${cc}</b><span>+${lib.getCountryCallingCode(cc as never)}</span><i></i>`;
+  el.dataset.cc = cc;
+  if (lib) el.dataset.code = lib.getCountryCallingCode(cc as never);
+  if (el.dataset.pa) el.placeholder = telPlaceholder(cc);
+  const b = el.parentElement?.querySelector<HTMLButtonElement>(':scope>.tel-cc');
+  if (b && lib) {
+    b.innerHTML = `<b>${cc}</b><span>+${el.dataset.code}</span><i></i>`;
+    if (b.offsetWidth) el.style.setProperty('padding-left', `${b.offsetLeft + b.offsetWidth + 8}px`, 'important'); // text right after the button
+  }
 }
 
 function attach(el: HTMLInputElement) {
@@ -49,10 +57,17 @@ function attach(el: HTMLInputElement) {
   b.type = 'button'; b.className = 'tel-cc'; b.tabIndex = -1;
   b.setAttribute('aria-label', 'Country code');
   host.insertBefore(b, el);
-  el.autocomplete = 'tel'; el.maxLength = 22;
-  if (!el.placeholder || el.placeholder.startsWith('+374')) el.placeholder = '+374 XX XXX XXX';
-  const lib = phoneLib();
-  if (lib && el.value) { const r = formatPhone(el.value, DEFAULT_CC); setCc(el, r.cc); write(el, r.value); } else setCc(el, DEFAULT_CC);
+  el.autocomplete = 'tel'; el.maxLength = 24;
+  if (!el.placeholder || /^\+\d/.test(el.placeholder)) el.dataset.pa = '1'; // our placeholder: follows the country
+  const raw = el.dataset.full ?? el.value; // <TelInput> keeps the international value in data-full
+  if (phoneLib() && raw.trim()) { const r = formatPhone(raw, DEFAULT_CC); setCc(el, r.cc); write(el, r.national, true); } else setCc(el, DEFAULT_CC);
+}
+
+/** <TelInput> got a new value from React (prefill, "my orders" button): put its country on the button */
+function telSync(el: HTMLInputElement, full: string) {
+  if (!phoneLib() || !el.dataset.ph || !full.trim().startsWith('+')) return;
+  const r = formatPhone(full, ccOf(el));
+  if (r.cc !== ccOf(el)) setCc(el, r.cc);
 }
 
 // ---------------------------------------------------------------- country list (one for the page)
@@ -82,11 +97,10 @@ function openMenu(el: HTMLInputElement) {
       : `<li class="none">${NONE[l] || NONE.en}</li>`;
   };
   const pick = (c: string) => {
-    const lib = phoneLib(); if (!lib) return;
-    const national = el.value.replace(/\D/g, '').slice(lib.getCountryCallingCode(ccOf(el) as never).length);
-    const code = lib.getCountryCallingCode(c as never);
+    if (!phoneLib()) return;
+    const national = el.value.replace(/\D/g, '');
     setCc(el, c);
-    write(el, national ? formatPhone(`+${code}${national}`, c).value : `+${code} `);
+    write(el, national ? formatPhone(national, c).national : '', true);
     closeMenu(); el.focus(); el.setSelectionRange(el.value.length, el.value.length);
   };
   q.addEventListener('input', () => { act = 0; paint(); });
@@ -113,24 +127,25 @@ export function PhoneMask() {
     const mo = new MutationObserver(() => { if (phoneLib()) scan(); });
     ready.then(() => alive && mo.observe(document.body, { childList: true, subtree: true }));
 
-    const focusin = (e: Event) => {
-      const el = e.target; if (!isTel(el)) return;
-      if (!el.value && phoneLib()) write(el, `+${phoneLib()!.getCountryCallingCode(ccOf(el) as never)} `);
-      setTimeout(() => el.setSelectionRange(el.value.length, el.value.length));
-    };
     const focusout = (e: Event) => {
       const el = e.target; if (!isTel(el)) return;
-      const lib = phoneLib();
-      if (lib && el.value.replace(/\D/g, '') === lib.getCountryCallingCode(ccOf(el) as never)) write(el, ''); // only the code left
+      if (el.value && !/\d/.test(el.value)) write(el, ''); // no digits left
     };
+    // capture on window: runs before React's onChange, so React only ever sees the formatted national text
     const input = (e: Event) => {
       const el = e.target; if (writing || !isTel(el) || !phoneLib()) return;
       const atEnd = (el.selectionStart ?? 0) >= el.value.length;
       const r = formatPhone(el.value, ccOf(el));
-      if (r.cc !== ccOf(el)) setCc(el, r.cc);
-      write(el, r.value);
+      const moved = r.cc !== ccOf(el);
+      if (moved) setCc(el, r.cc);
+      write(el, r.national, moved);
       if (atEnd) el.setSelectionRange(el.value.length, el.value.length);
-      if (el.classList.contains('tel-bad') && phoneValid(el.value)) el.classList.remove('tel-bad');
+      if (el.classList.contains('tel-bad') && phoneValid(telFull(el))) el.classList.remove('tel-bad');
+    };
+    // plain forms (content HTML, account profile) read FormData: give them the international number
+    const formdata = (e: Event) => {
+      const fd = (e as FormDataEvent).formData, f = e.target as HTMLFormElement;
+      f.querySelectorAll<HTMLInputElement>(SEL).forEach((el) => { if (el.name && !el.disabled && fd.has(el.name)) fd.set(el.name, telFull(el)); });
     };
     const click = (e: MouseEvent) => {
       const b = (e.target as HTMLElement).closest?.('.tel-cc');
@@ -141,23 +156,37 @@ export function PhoneMask() {
     const submit = (e: Event) => {
       const f = e.target as HTMLFormElement;
       if (f.hasAttribute('data-own-check')) return; // the form validates the phone itself (order forms) and shows all errors
-      const bad = [...f.querySelectorAll<HTMLInputElement>(SEL)].filter((el) => !el.disabled && (el.required || el.value.trim()) && !phoneValid(el.value));
+      const bad = [...f.querySelectorAll<HTMLInputElement>(SEL)].filter((el) => !el.disabled && (el.required || el.value.trim()) && !phoneValid(telFull(el)));
       if (bad.length) { e.preventDefault(); e.stopImmediatePropagation(); bad.forEach((el) => el.classList.add('tel-bad')); bad[0].focus(); }
     };
-    document.addEventListener('focusin', focusin);
     document.addEventListener('focusout', focusout);
-    document.addEventListener('input', input);
+    window.addEventListener('input', input, true);
+    document.addEventListener('formdata', formdata, true);
     document.addEventListener('click', click);
     document.addEventListener('submit', submit, true);
     window.addEventListener('resize', closeMenu);
     window.addEventListener('scroll', away, true);
     return () => {
       alive = false; mo.disconnect(); closeMenu();
-      document.removeEventListener('focusin', focusin); document.removeEventListener('focusout', focusout);
-      document.removeEventListener('input', input); document.removeEventListener('click', click);
+      document.removeEventListener('focusout', focusout); document.removeEventListener('formdata', formdata, true);
+      window.removeEventListener('input', input, true); document.removeEventListener('click', click);
       document.removeEventListener('submit', submit, true);
       window.removeEventListener('resize', closeMenu); window.removeEventListener('scroll', away, true);
     };
   }, []);
   return null;
+}
+
+/**
+ * Phone field for React state: `value` / onValue() are international ("+374 91 123456"), the field shows the national part.
+ * The mask (above) adds the country button; data-full lets it read the country before it has formatted the field.
+ */
+export function TelInput({ value, onValue, ...p }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'> & { value: string; onValue: (v: string) => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (ref.current) telSync(ref.current, value); }, [value]);
+  return (
+    <span className="tel-f">
+      <input ref={ref} inputMode="tel" autoComplete="tel" {...p} type="tel" data-full={value} value={telShow(value)} onChange={(e) => onValue(telFull(e.currentTarget))} />
+    </span>
+  );
 }
