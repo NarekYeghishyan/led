@@ -29,10 +29,11 @@ const ZERO_OK = ['IT', 'SM', 'VA', 'CI'];
  */
 export function formatPhone(raw: string, cc: string): { value: string; national: string; cc: string } {
   const s = raw.trim();
-  if (!s || !/\d/.test(s)) return { value: '', national: '', cc };
+  if (!s) return { value: '', national: '', cc };
   let d = digits(s);
   const intl = s.startsWith('+') || d.startsWith('00');
   if (d.startsWith('00')) d = d.slice(2);
+  if (!d) return { value: '', national: intl ? '+' : '', cc }; // "+" typed: wait for the country code
   if (!lib) return { value: (intl ? '+' : '') + d, national: intl ? '' : d, cc };
   if (!intl) {
     // national input for the chosen country ("091 123456" → +374 91 123456)
@@ -65,7 +66,9 @@ export function formatPhone(raw: string, cc: string): { value: string; national:
     }
   }
   const found = t.getCountry() || (t.getCallingCode() === lib.getCountryCallingCode(cc as never) ? cc : '') || ccOfCode(t.getCallingCode() || '') || cc;
-  return { value, national: nationalOf(value, d, t.getCallingCode() || ''), cc: found };
+  const code = t.getCallingCode() || '';
+  // "+3", "+37": no country code yet → keep what was typed; "+374" → AM on the button, the field empties for the number
+  return { value, national: code ? nationalOf(value, d, code) : intl ? '+' + d : '', cc: found };
 }
 
 /** "+374 91 123456" → "91 123456" (the formatter always starts with "+<code>") */
