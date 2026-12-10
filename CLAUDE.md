@@ -752,3 +752,7 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   tracking (saved RU / old-format numbers), checkout + 1-click (order requests intercepted in the page — no orders made); no console
   errors. Account profile not opened (needs a customer login), same FormData path as registration. Web image before:
   `/root/led-web-image-before-phone-national-*.txt`. Deployed.
+- 2026-12-10 — Phone country list in Armenian on HY pages (Chrome has no Armenian region names, it showed English): names of all 245
+  countries generated from CLDR into `web/src/lib/countries-hy.ts` (loaded with the phone library). Search matches the Armenian, English
+  and Russian names + aliases (`ALIAS` in lib/phone.ts: ԱՄՆ, Անգլիա, UAE, США…) on every page language. Checked in Chrome (HY: "Ռուս",
+  "Անգլ"; RU: "germ", "Գերմ", "Герм", "ԱՄՆ"). Web image before: `/root/led-web-image-before-hy-countries-*.txt`. Deployed.
