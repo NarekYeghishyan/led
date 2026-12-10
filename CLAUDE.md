@@ -743,3 +743,12 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
 - 2026-12-10 — The payment bank is **ACBA Bank**: it moves vPOS from IPAY/EPG to its own WAY4 (the spec above); **ArCa stops IPAY on
   2026-12-31**. Old led.am pays by card through IPAY (87 card orders in 12 months, 58 paid online) → it loses online payment after
   Dec 31 unless the new site is live. Waiting for ACBA's test credentials (PROJECT_PLAN open question 3).
+- 2026-12-10 — **Phone fields show only the national number** ("15 122121"); the country code stays on the button ("AM +374") — it was
+  shown twice. What is sent stays international ("+374 15 122121"): React forms use `<TelInput value onValue>` (`components/PhoneMask.tsx`;
+  checkout, 1-click, tracking), FormData forms get it from the `formdata` event (registration, contacts, account profile). Placeholder
+  follows the country (`XX XXXXXX`, RU `XXX XXX XX XX`), text starts right after the button. Typing "+7…" / "+374…" or pasting
+  "+1 (212)…", "0033…" switches the country; a trunk "0" (AM) / "8" (RU) is dropped; Italian leading 0 kept. The mask runs in the capture
+  phase (before React's onChange). Checked live in Chrome: registration (AM, RU pick, RU 8-prefix, invalid number blocked), contacts,
+  tracking (saved RU / old-format numbers), checkout + 1-click (order requests intercepted in the page — no orders made); no console
+  errors. Account profile not opened (needs a customer login), same FormData path as registration. Web image before:
+  `/root/led-web-image-before-phone-national-*.txt`. Deployed.
