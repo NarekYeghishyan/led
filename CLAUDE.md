@@ -718,3 +718,11 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   — nginx serves `/img/` only from the static folder). Text key `madeBy` (i18n.ts), CSS `.legal-r`/`.madeby` in app.css; on phones it
   sits under the chips. Checked desktop + 390 px (no overflow). Web image before: `/root/led-web-image-before-credit-*.txt`. Deployed.
 - 2026-12-09 — Colour filter / spec values translated: HY/RU names for the English colours from the name parser (`COLOR_NAMES` in `web/src/lib/i18n.ts` `specValue`; filters, chips, cards, product page, compare). New colour in specs.ts `COLORS` → add it there too. Deployed.
+- 2026-12-10 — **Admin product card: every spec row of the product page is editable.** "Данные сайта" → "Характеристики" lists the
+  site's spec table in its groups and order: name specs + Brand, Feature (name parts no spec took), Weight, Part number (Access
+  barcode) — each with default value, correction and "hide"; Code shown read-only. Corrections of the extra rows are stored in
+  `spec_edit` under `_brand` / `_other` / `_barcode` / `_weight` (`EXTRA_KEYS` in specs.ts; `specsOf` ignores them); a brand
+  correction also applies to brand filters/pages (`brandOf`). Leftover "Feature" text is now computed in the API (`otherOf`,
+  product detail `other`). Name parser: SSD read / write speed (`read_mb`, `write_mb`, product page only), flash type (`nand`),
+  PCIe version / lanes (`pcie`), M.2 size (`m2_size`), PCI-E → interface NVMe, USB-C → USB; all 38 in-stock SSDs now parse with no
+  leftover text. Read speed is a key tile on SSD pages. Deployed.

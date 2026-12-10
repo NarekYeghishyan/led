@@ -11,6 +11,16 @@ type L3 = 'hy' | 'ru' | 'en';
 type Web = Partial<Record<'desc' | 'title' | 'meta', Partial<Record<L3, string>>>>;
 export interface WebFields { id: number; isVisible: boolean; slug: string | null; web: Web; oldPrice: number | null; specEdit: Record<string, string> }
 interface SpecKey { k: string; names: [string, string, string]; group: string }
+type Auto = Record<'_brand' | '_other' | '_barcode' | '_weight' | '_code', string>;
+interface SpecInfo { parsed: Record<string, string>; auto: Auto; keys: SpecKey[] }
+/** Groups and order of the site's spec table (web product page GROUPS); extra rows = product page rows that are not name specs. */
+const GROUPS: [string, string, string][] = [['main', 'Основные', 'General'], ['cpu', 'Процессор', 'Processor'], ['display', 'Экран', 'Display'],
+  ['memory', 'Память и накопитель', 'Memory and storage'], ['graphics', 'Графика', 'Graphics'], ['ports', 'Связь и разъёмы', 'Connectivity'],
+  ['power', 'Питание', 'Power'], ['body', 'Корпус и прочее', 'Body and other']];
+const EXTRA: Record<string, [string, string]> = {
+  _brand: ['Бренд', 'Brand'], _other: ['Характеристика (прочее из названия)', 'Feature (rest of the name)'],
+  _weight: ['Вес', 'Weight'], _barcode: ['Артикул (код модели)', 'Part number'], _code: ['Код', 'Code'],
+};
 
 const TX = {
   title: ['Данные сайта', 'Website data'],
@@ -19,7 +29,8 @@ const TX = {
   slug: ['URL (slug)', 'URL slug'], slugHint: ['пусто = из названия', 'empty = from the name'],
   old: ['Старая цена, ֏ (скидка)', 'Old price, ֏ (sale)'], oldHint: ['показывается зачёркнутой, только если больше текущей цены', 'shown crossed out only when above the current price'],
   desc: ['Описание', 'Description'], seoT: ['SEO заголовок', 'SEO title'], seoD: ['SEO описание', 'SEO description'],
-  specs: ['Характеристики', 'Specs'], specsNote: ['Слева — прочитано из названия. Введите значение, чтобы исправить; «скрыть» убирает характеристику с сайта.', 'Left: read from the name. Type a value to correct it; "hide" removes the spec from the site.'],
+  specs: ['Характеристики', 'Specs'], specsNote: ['Все строки таблицы «Характеристики» на странице товара, в том же порядке. Серым — значение по умолчанию (из названия или из Access). Введите значение, чтобы исправить; «скрыть» убирает строку с сайта.', 'Every row of the product page spec table, in the same order. Grey: the default value (from the name or Access). Type a value to correct it; "hide" removes the row from the site.'],
+  codeNote: ['код товара в магазине — не меняется', 'store product code — cannot be changed'],
   hide: ['скрыть', 'hide'], add: ['+ характеристика', '+ spec'], none: ['—', '—'],
   save: ['Сохранить', 'Save'], saving: ['Сохранение…', 'Saving…'], saved: ['Сохранено — сайт обновится через несколько секунд', 'Saved — the website updates in a few seconds'],
 } as const;
@@ -30,11 +41,11 @@ export function ProductWeb({ p, price, onSaved }: { p: WebFields; price: number 
   const tx = (k: keyof typeof TX) => TX[k][lang === 'ru' ? 0 : 1];
   const [f, setF] = useState(() => ({ isVisible: p.isVisible, slug: p.slug || '', oldPrice: p.oldPrice ? String(p.oldPrice) : '', web: p.web || {}, specEdit: p.specEdit || {} }));
   const [tab, setTab] = useState<L3>('hy');
-  const [specs, setSpecs] = useState<{ parsed: Record<string, string>; keys: SpecKey[] } | null>(null);
+  const [specs, setSpecs] = useState<SpecInfo | null>(null);
   const [extra, setExtra] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(''), [err, setErr] = useState('');
-  useEffect(() => { api<{ parsed: Record<string, string>; keys: SpecKey[] }>(`/admin/products/${p.id}/web/specs`).then(setSpecs).catch(() => {}); }, [p.id]);
+  useEffect(() => { api<SpecInfo>(`/admin/products/${p.id}/web/specs`).then(setSpecs).catch(() => {}); }, [p.id]);
 
   const setWeb = (k: 'desc' | 'title' | 'meta', v: string) => setF({ ...f, web: { ...f.web, [k]: { ...(f.web[k] || {}), [tab]: v } } });
   const save = async () => {
@@ -45,7 +56,25 @@ export function ProductWeb({ p, price, onSaved }: { p: WebFields; price: number 
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   const name = (k: SpecKey) => (lang === 'ru' ? k.names[0] : k.names[2]);
+  const L = lang === 'ru' ? 0 : 1;
   const shown = specs ? specs.keys.filter((k) => specs.parsed[k.k] !== undefined || f.specEdit[k.k] !== undefined) : [];
+  const setEdit = (k: string, v: string | undefined) => { const e = { ...f.specEdit }; if (v === undefined) delete e[k]; else e[k] = v; setF({ ...f, specEdit: e }); };
+  /** one editable row: default value | correction | hide */
+  const row = (k: string, label: string, auto: string) => {
+    const e = f.specEdit[k], hidden = e === '';
+    if (k === '_code') return (
+      <tr key={k}><td>{label}</td><td>{auto}</td><td className="muted small" colSpan={2}>{tx('codeNote')}</td></tr>);
+    return (
+      <tr key={k}>
+        <td>{label}</td>
+        <td className="muted">{auto || tx('none')}</td>
+        <td>{k === '_other'
+          ? <textarea rows={2} value={e ?? ''} disabled={hidden} placeholder={auto} onChange={(ev) => setEdit(k, ev.target.value || undefined)} />
+          : <input value={e ?? ''} disabled={hidden} placeholder={auto} onChange={(ev) => setEdit(k, ev.target.value || undefined)} />}</td>
+        <td><label className="check"><input type="checkbox" checked={hidden} onChange={(ev) => setEdit(k, ev.target.checked ? '' : undefined)} /> {tx('hide')}</label></td>
+      </tr>
+    );
+  };
   const old = Number(f.oldPrice.replace(/\s/g, ''));
 
   return (
@@ -77,18 +106,16 @@ export function ProductWeb({ p, price, onSaved }: { p: WebFields; price: number 
       {specs && (
         <table className="tbl">
           <tbody>
-            {shown.map((k) => {
-              const e = f.specEdit[k.k], hidden = e === '';
-              return (
-                <tr key={k.k}>
-                  <td>{name(k)}</td>
-                  <td className="muted">{specs.parsed[k.k] ?? tx('none')}</td>
-                  <td><input value={e ?? ''} disabled={hidden} placeholder={specs.parsed[k.k] ?? ''}
-                    onChange={(ev) => { const v = { ...f.specEdit }; if (ev.target.value) v[k.k] = ev.target.value; else delete v[k.k]; setF({ ...f, specEdit: v }); }} /></td>
-                  <td><label className="check"><input type="checkbox" checked={hidden}
-                    onChange={(ev) => { const v = { ...f.specEdit }; if (ev.target.checked) v[k.k] = ''; else delete v[k.k]; setF({ ...f, specEdit: v }); }} /> {tx('hide')}</label></td>
-                </tr>
-              );
+            {GROUPS.map(([g, ru, en]) => {
+              const extra = g === 'main' ? ['_brand', '_other'] : g === 'body' ? ['_weight', '_barcode', '_code'] : [];
+              const list = shown.filter((k) => k.group === g);
+              if (!list.length && !extra.length) return null;
+              return [
+                <tr key={`g-${g}`}><th colSpan={4} style={{ textAlign: 'left', paddingTop: 14 }}>{L ? en : ru}</th></tr>,
+                ...(g === 'main' ? extra.map((k) => row(k, EXTRA[k][L], specs.auto[k as keyof Auto])) : []),
+                ...list.map((k) => row(k.k, name(k), specs.parsed[k.k] ?? '')),
+                ...(g !== 'main' ? extra.map((k) => row(k, EXTRA[k][L], specs.auto[k as keyof Auto])) : []),
+              ];
             })}
           </tbody>
         </table>

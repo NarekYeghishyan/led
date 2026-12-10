@@ -52,6 +52,8 @@ export interface ProductDetail {
   code: number; slug: string; name: string; brand: string | null; price: number; currency: string; unit: string | null;
   stock: { qty: number; state: StockState }; images: string[]; barcode: string | null; description: string | null;
   seoTitle: string | null; seoDescription: string | null; weight: number | string | null; section: string | null;
+  /** "Feature" row: name parts no spec took, or the admin's text; null = no row (API since 2026-12-10) */
+  other?: string | null;
   breadcrumb: Crumb[]; similar: ProductCard[]; specs: Spec[];
   /** admin web texts per language: desc, title (SEO), meta (SEO description) */
   web?: Partial<Record<'desc' | 'title' | 'meta', Partial<Record<'hy' | 'ru' | 'en', string>>>>;

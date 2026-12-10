@@ -24,7 +24,7 @@ const PHONE = '+37410502802';
 const GROUPS: [string, TKey, string][] = [['main', 'gMain', 'doc'], ['cpu', 'gCpu', 'cpu'], ['display', 'gDisplay', 'monitor'],
   ['memory', 'gMemory', 'spark'], ['graphics', 'gGraphics', 'monitor'], ['ports', 'gPorts', 'wifi'], ['power', 'gPower', 'ups'], ['body', 'gBody', 'tool']];
 /** Key tiles under the title: first 4 specs in this order. */
-const KEY_ORDER = ['cpu_model', 'cpu', 'screen', 'ram', 'storage', 'gpu', 'capacity', 'mem_type', 'socket', 'power_w', 'hz', 'resolution', 'ports', 'wifi', 'wireless', 'form', 'length'];
+const KEY_ORDER = ['cpu_model', 'cpu', 'screen', 'ram', 'storage', 'gpu', 'capacity', 'mem_type', 'socket', 'power_w', 'hz', 'resolution', 'ports', 'wifi', 'wireless', 'form', 'read_mb', 'length'];
 const KEY_ICON: Record<string, string> = { main: 'doc', cpu: 'cpu', display: 'monitor', memory: 'spark', graphics: 'monitor', ports: 'wifi', power: 'ups', body: 'tool' };
 /** Bracket parts of the name the parser didn't turn into a spec ("Height, Pivot") → one "Features" row. */
 function leftovers(spec: string, values: string[]) {
@@ -75,7 +75,7 @@ export default async function ProductPage({ params }: P) {
   const placeholder = `/img/placeholder/${p.section || 'default'}.svg`;
   const keys = KEY_ORDER.map((k) => p.specs.find((x) => x.k === k)).filter((x): x is NonNullable<typeof x> => !!x)
     .filter((x, _, a) => !(x.k === 'cpu' && a.some((y) => y.k === 'cpu_model'))).slice(0, 4);
-  const other = leftovers(spec, p.specs.map((x) => x.v));
+  const other = p.other !== undefined ? (p.other ? [p.other] : []) : leftovers(spec, p.specs.map((x) => x.v));
   const abs = (u: string) => (u.startsWith('http') ? u : SITE + u);
   const leaf = p.breadcrumb[p.breadcrumb.length - 1];
 

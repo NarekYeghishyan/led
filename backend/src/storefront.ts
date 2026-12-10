@@ -15,8 +15,8 @@ import { BadRequestException, Controller, Get, Header, NotFoundException, Param,
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { identify } from './photos';
-import { SPECS, SPEC_KEYS, specNum, specsOf } from './specs';
-import { loadSpecEdits } from './spec-edits';
+import { otherOf, SPECS, SPEC_KEYS, specNum, specsOf } from './specs';
+import { loadSpecEdits, specEditsOf } from './spec-edits';
 import { norm, search } from './search';
 
 const LOW_STOCK = 3; // "last N" on the site
@@ -51,7 +51,10 @@ type Tree = { byId: Map<number, Cat>; kids: Map<number | null, Cat[]>; at: numbe
 type Rates = { map: Map<number, number>; at: number };
 
 const brandCache = new Map<string, string | null>();
+/** Brand read from the name; an admin correction (spec_edit._brand, '' = none) wins — also in brand filters and pages. */
 const brandOf = (name: string) => {
+  const e = specEditsOf(name)?._brand;
+  if (e !== undefined) return e || null;
   let b = brandCache.get(name);
   if (b === undefined) {
     b = identify({ name, brand: null, barcode: null }).brand;
@@ -550,12 +553,16 @@ export class StorefrontController {
       similar = await this.cards(ids.map((r) => r.id));
     }
 
+    const edit = specEditsOf(p.name) || {};
+    /** product page rows that are not name specs: admin value wins, '' hides the row */
+    const fix = (k: string, v: unknown) => (edit[k] !== undefined ? edit[k] || null : v ? String(v) : null);
     return {
       code: p.code, slug: slugOf(p), name: p.name, brand: brandOf(p.name), price: Number(p.price), currency: 'AMD', unit: p.unit,
-      stock: stockOf(p.quantity), images: p.images || [], barcode: p.barcode || null,
+      stock: stockOf(p.quantity), images: p.images || [], barcode: fix('_barcode', p.barcode),
+      other: fix('_other', otherOf(p.name, specsOf(p.name))),
       description: p.description || null, seoTitle: p.seoTitle || null, seoDescription: p.seoDescription || null,
       web: p.web || {}, oldPrice: oldOf(p.oldPrice, Number(p.price)),
-      weight: p.weight || null, section: best?.[0]?.slug ?? null,
+      weight: fix('_weight', p.weight), section: best?.[0]?.slug ?? null,
       specs: Object.entries(specsOf(p.name)).sort(([a], [b]) => SPEC_KEYS.indexOf(a) - SPEC_KEYS.indexOf(b)).map(([k, v]) => ({ k, v, names: SPECS[k].names, group: SPECS[k].group })), breadcrumb: best ? this.crumbs(best) : [], similar,
     };
   }

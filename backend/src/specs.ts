@@ -36,7 +36,12 @@ export const SPECS: Record<string, SpecDef> = {
   storage_type: { names: ['Тип накопителя', 'Կուտակիչի տեսակ', 'Storage type'], group: 'memory' },
   form: { names: ['Форм-фактор', 'Ձևաչափ', 'Form factor'], group: 'body' },
   iface: { names: ['Интерфейс', 'Ինտերֆեյս', 'Interface'], group: 'ports' },
+  pcie: { names: ['Шина PCIe', 'PCIe ինտերֆեյս', 'PCIe bus'], group: 'ports' },
+  m2_size: { names: ['Типоразмер M.2', 'M.2 չափս', 'M.2 size'], group: 'body' },
   rpm: { names: ['Скорость вращения', 'Պտտման արագություն', 'Spindle speed'], group: 'memory', num: true },
+  nand: { names: ['Тип флеш-памяти', 'Ֆլեշ հիշողության տեսակ', 'Flash type'], group: 'memory' },
+  read_mb: { names: ['Скорость чтения', 'Ընթերցման արագություն', 'Read speed'], group: 'memory', num: true, noFilter: true },
+  write_mb: { names: ['Скорость записи', 'Գրառման արագություն', 'Write speed'], group: 'memory', num: true, noFilter: true },
   gpu: { names: ['Видеокарта', 'Վիդեոքարտ', 'Graphics'], group: 'graphics' },
   gpu_model: { names: ['Модель графики', 'Գրաֆիկայի մոդել', 'Graphics model'], group: 'graphics', noFilter: true },
   os: { names: ['Операционная система', 'Օպերացիոն համակարգ', 'Operating system'], group: 'main' },
@@ -149,10 +154,25 @@ export function parseSpecs(name: string): Specs {
   if (kind === 'ssd' || kind === 'hdd' || kind === 'enclosure') {
     const ff = /\b(M\.2|2\.5"|3\.5"|mSATA)/i.exec(all);
     if (ff) s.form = ff[1].replace('"', '″');
-    const ifc = /\b(NVMe|SATA\s?III|SATA3|SATA|SAS|USB[ -]?\d(?:\.\d)?)/i.exec(all);
+    const ifc = /\b(NVMe|SATA\s?III|SATA3|SATA|SAS|USB[ -]?\d(?:\.\d)?|USB-?C)/i.exec(all);
     if (ifc && kind !== 'enclosure') s.iface = /NVMe/i.test(ifc[1]) ? 'NVMe' : /SAS/i.test(ifc[1]) ? 'SAS' : /USB/i.test(ifc[1]) ? 'USB' : 'SATA';
+    else if (kind === 'ssd' && /PCI-?E/i.test(all)) s.iface = 'NVMe';
     const rpm = /\b(\d{4,5})\s?rpm\b/i.exec(all);
     if (rpm) s.rpm = `${rpm[1]} rpm`;
+  }
+  if (kind === 'ssd') {
+    // "M.2 2280 PCI-E 4.0, Reading 7100 MB/s, Writing 6000 Mb/s" · "2.5", SATA3, TLC 3D, 550/500Mbps" · "1000Mbps, USB-C"
+    const m2 = /M\.2\s*(22\d{2})\b/i.exec(all);
+    if (m2) s.m2_size = m2[1];
+    const ver = /PCI-?E\s*(?:Gen\s*)?(\d)\.0/i.exec(all), lanes = /PCI-?E\s*x\s*(\d)\b/i.exec(all);
+    if (ver) s.pcie = `PCIe ${ver[1]}.0`; else if (lanes) s.pcie = `PCIe x${lanes[1]}`;
+    const rd = /Reading\s*(\d{3,5})\s*MB(?:ps|\/s)/i.exec(all), wr = /Writing\s*(\d{3,5})\s*MB(?:ps|\/s)/i.exec(all);
+    const pair = /\b(\d{3,5})\s*\/\s*(\d{3,5})\s*MB(?:ps|\/s)/i.exec(all), one = /(?:^|[\s(,])(\d{3,5})\s*MB(?:ps|\/s)/i.exec(all);
+    const r = rd?.[1] ?? pair?.[1] ?? one?.[1], w = wr?.[1] ?? pair?.[2];
+    if (r) s.read_mb = `${r} MB/s`;
+    if (w) s.write_mb = `${w} MB/s`;
+    const nand = /\b(TLC|QLC|MLC|SLC)\s*3D\b|\b3D\s*(TLC|QLC|MLC|SLC|NAND)\b|(?:^|[\s(,])3D(?=\s*[,)]|$)/i.exec(all);
+    if (nand) { const t = (nand[1] || nand[2] || 'NAND').toUpperCase(); s.nand = `3D ${t}`; }
   }
 
   // ---- graphics, OS
@@ -216,6 +236,24 @@ export function parseSpecs(name: string): Specs {
   return s;
 }
 
+/** Parts of the name's brackets that no spec took ("Height, Pivot") — shown as one "Feature" row on the product page. */
+const TAKEN: [RegExp, string][] = [
+  [/^\d{3,5}\s*(\/\s*\d{3,5})?\s*MB(ps|\/s)$/i, 'read_mb'], [/^(TLC|QLC|MLC|SLC)?\s*3D(\s*(TLC|QLC|MLC|SLC|NAND))?$/i, 'nand'],
+  [/^PCI-?E\b/i, 'iface'],
+];
+export function otherOf(name: string, specs: Specs = parseSpecs(name)): string {
+  const m = /^(.*?)\s*\(([^()]*)\)\s*$/.exec(name);
+  if (!m) return '';
+  const norm = (x: string) => x.toLowerCase().replace(/["″]/g, '').replace(/\s+/g, '');
+  const vals = Object.values(specs).map(norm).filter((v) => v && v !== 'yes' && v !== 'no');
+  return m[2].split(/\s*,\s*/).filter((p) => p && !/^win(dows)?\s?1[01]/i.test(p)
+    && !vals.some((v) => norm(p).includes(v) || v.includes(norm(p)))
+    && !TAKEN.some(([re, k]) => specs[k] && re.test(p))).join(', ');
+}
+
+/** Rows of the product page that are not name specs; admin edits are stored in spec_edit under these keys. */
+export const EXTRA_KEYS = ['_brand', '_other', '_barcode', '_weight'] as const;
+
 const cache = new Map<string, Specs>();
 /** Cached parseSpecs (names change rarely; the cache is dropped when it grows past 50 000). */
 export function specsOf(name: string): Specs {
@@ -228,6 +266,6 @@ export function specsOf(name: string): Specs {
   const e = specEditsOf(name); // admin corrections (spec-edits.ts): a value replaces, '' removes the key
   if (!e) return v;
   const out: Specs = { ...v };
-  for (const [k, x] of Object.entries(e)) { if (x) out[k] = x; else delete out[k]; }
+  for (const [k, x] of Object.entries(e)) { if (!SPECS[k]) continue; if (x) out[k] = x; else delete out[k]; }
   return out;
 }

@@ -2,13 +2,16 @@
  * Admin: a product's web fields (plan step 8) — PATCH /api/admin/products/:id/web
  *   { isVisible?, slug?, web?: { desc, title, meta: { hy, ru, en } }, oldPrice?: number|null (֏), specEdit?: { key: value|'' } }
  * Access fields are never touched (read-only). Every change → change_log (entity 'product_web'); the storefront is refreshed.
- * GET …/web/specs → what the name parser reads (the admin shows parsed vs corrected values) + the list of spec keys.
+ * GET …/web/specs → what the name parser reads (the admin shows parsed vs corrected values) + the list of spec keys, and the
+ *   automatic values of the product page's other rows (brand, leftover "feature" text, part number, weight, code).
+ *   Their corrections live in spec_edit too, under EXTRA_KEYS ('_brand', '_other', '_barcode', '_weight'; '' = hide).
  */
 import { BadRequestException, Body, Controller, Get, NotFoundException, Param, ParseIntPipe, Patch, Req, UseGuards } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { JwtGuard } from './auth';
-import { parseSpecs, SPECS, SPEC_KEYS } from './specs';
+import { EXTRA_KEYS, otherOf, parseSpecs, SPECS, SPEC_KEYS } from './specs';
+import { identify } from './photos';
 import { revalidateSite } from './revalidate';
 import { dropSpecEdits } from './spec-edits';
 
@@ -25,9 +28,12 @@ export class ProductWebController {
 
   @Get(':id/web/specs')
   async specs(@Param('id', ParseIntPipe) id: number) {
-    const [p] = await this.ds.query(`SELECT name FROM products WHERE id = $1`, [id]);
+    const [p] = await this.ds.query(`SELECT name, external_id, barcode, weight FROM products WHERE id = $1`, [id]);
     if (!p) throw new NotFoundException();
-    return { parsed: parseSpecs(p.name), keys: SPEC_KEYS.map((k) => ({ k, names: SPECS[k].names, group: SPECS[k].group })) };
+    const parsed = parseSpecs(p.name);
+    const auto = { _brand: identify({ name: p.name, brand: null, barcode: null }).brand || '', _other: otherOf(p.name, parsed),
+      _barcode: p.barcode || '', _weight: p.weight ? String(p.weight) : '', _code: String(p.external_id) };
+    return { parsed, auto, keys: SPEC_KEYS.map((k) => ({ k, names: SPECS[k].names, group: SPECS[k].group })) };
   }
 
   @Patch(':id/web')
@@ -62,7 +68,8 @@ export class ProductWebController {
     if (b.specEdit !== undefined) {
       const e = (b.specEdit || {}) as Record<string, unknown>;
       const out: Record<string, string> = {};
-      for (const [k, v] of Object.entries(e)) if (SPECS[k]) out[k] = String(v ?? '').trim().slice(0, 80);
+      const extra = new Set<string>(EXTRA_KEYS);
+      for (const [k, v] of Object.entries(e)) if (SPECS[k] || extra.has(k)) out[k] = String(v ?? '').trim().slice(0, k === '_other' ? 300 : 80);
       set.spec_edit = out;
     }
     const cols = Object.keys(set);
