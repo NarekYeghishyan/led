@@ -740,3 +740,6 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   server with a mock gateway (`tools/egw-test/`, 26 checks, private API instance; test orders 105007–105012 deleted). Compose has the
   `EGW_*` + `SITE_URL` lines. DB backup `/root/led-db-backup-20261210-1640-pre-payments.dump`, compose `led-compose-backup-20261210-1640.yml`,
   images `/root/led-images-before-payments-20261210-1640.txt`. Deployed. Open: bank details (PROJECT_PLAN open question 3).
+- 2026-12-10 — The payment bank is **ACBA Bank**: it moves vPOS from IPAY/EPG to its own WAY4 (the spec above); **ArCa stops IPAY on
+  2026-12-31**. Old led.am pays by card through IPAY (87 card orders in 12 months, 58 paid online) → it loses online payment after
+  Dec 31 unless the new site is live. Waiting for ACBA's test credentials (PROJECT_PLAN open question 3).
