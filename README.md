@@ -212,3 +212,51 @@ docker compose exec -T api node dist/legacy-cli.js /tmp/led_new.sql      # ~1.5 
 docker compose exec -T -u root api rm -f /tmp/led_new.sql
 ```
 Each run is recorded in `customer_import_log`; the Customers page shows the last one.
+
+## Online card payment (bank e-Commerce Gateway)
+
+The bank's gateway is OpenWay Way4 "e-Commerce Gateway, Merchant Interface" (CGI / form posting, spec v3.5.3 — the PDF is
+confidential, kept outside git at `docs/e-Gateway_Merchant_CGI.pdf`). Code: `backend/src/payments.ts`; site: `Orders.tsx`
+(checkout, `PayResult`, tracking); admin: order card. **Off until the bank's settings are in `/opt/led-computers/.env`.**
+
+How it works:
+1. Checkout with "Card online" creates the order (status `new`, `pay_status = pending`), then the browser posts a signed form
+   to the bank's card page. **The card is typed on the bank's page only** — the site never sees card data.
+2. The bank posts the result back through the browser to `<SITE_URL>/api/shop/pay/egw/back` (and, if the bank sets it up,
+   server-to-server to `/api/shop/pay/egw/notify`). It is accepted only with a valid `P_SIGN` (HMAC-SHA1) and when ORDER,
+   TERMINAL, TRTYPE, CURRENCY and AMOUNT match what we sent. The visitor lands on `/checkout/result?n=…&k=…`.
+3. Default `EGW_TRTYPE=0` (the spec's two-stage flow): the money is only **blocked**. It is **charged** (TRTYPE 21) by itself when
+   staff move the order to "Отправлен" or "Выполнен" — or with "Списать сейчас" on the order card. Moving it to "Отменён"
+   releases the block (TRTYPE 24). "Вернуть деньги" (refund of a charged payment) is a super-admin button.
+   `EGW_TRTYPE=1` = charge at once (then only the refund button applies).
+4. Declined → the customer can try again (each try = new gateway ORDER: order digits + `01`, `02`…), or pay on receipt.
+   Approved but not matching the order (e.g. less money) → `review`: staff check with the bank; the customer is told not to pay again.
+
+Tables: `order_payments` (one row per try: status started | authorized | paid | declined | error | reversed, RRN, approval code,
+INT_REF, masked card), `order_payment_events` (everything sent to / received from the gateway; card numbers masked, expiry/CVC
+never stored), `customer_orders.pay_status` (pending | authorized | paid | failed | review | reversed). Telegram gets a line on
+every payment change. Changes by staff go to `change_log` (entity `order`).
+
+**What to get from the bank** (then put it in `.env`, `docker compose up -d api`, and test with the bank's test card):
+
+| `.env` | Ask the bank for |
+|---|---|
+| `EGW_URL` | the gateway CGI URL — test and production |
+| `EGW_MERCHANT`, `EGW_TERMINAL` | merchant id (15) and terminal id (8) |
+| `EGW_KEY` | the MAC key in hex; ask for **HMAC_SHA1** (the only algorithm implemented) |
+| `EGW_TRTYPE` | does the terminal allow two-stage (0 + 21) or only purchase (1)? How long does a block last? |
+| `EGW_CURRENCY` | `AMD` or the ISO number `051`? |
+| `EGW_RESP_MAC` | only if their response P_SIGN uses another field order than spec table 5 (the code also accepts the common Way4 variant) |
+| — | give them: BACKREF `https://led.am/api/shop/pay/egw/back`, notification URL `https://led.am/api/shop/pay/egw/notify`, the site's IP for their allow list if they need it |
+
+Server clock must be right (the gateway refuses TIMESTAMP more than 1 hour off). Test without the bank: `tools/egw-test/`
+(`mock.js` = a gateway with its own MAC code, `drive.js` = 20+ checks: sign, result, forged result, retry, charge on "shipped",
+release on "cancelled", refund, bank refusal). Copy both to `/root/egwtest/` on the server, then:
+
+```bash
+cd /opt/led-computers && docker compose run --rm --no-deps -T -e PORT=3001 -e SITE_URL=http://127.0.0.1:3001 \
+  -e EGW_URL=http://127.0.0.1:3999/cgi-bin/cgi_link -e EGW_MERCHANT=123456789012345 -e EGW_TERMINAL=99999999 \
+  -e EGW_KEY=00112233445566778899AABBCCDDEEFF -e AI_CATEGORIES=off -e AI_PHOTOS=off -v /root/egwtest:/t --entrypoint sh api \
+  -c 'node /t/mock.js & node dist/main.js > /tmp/app.log 2>&1 & node /t/drive.js'
+```
+It creates test orders in a private API instance (nothing public changes) and deletes them at the end.

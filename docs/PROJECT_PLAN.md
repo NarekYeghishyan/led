@@ -293,6 +293,9 @@ Later: back-in-stock / price-drop alerts, real reviews with moderation, configur
 2. **Delivery prices (raised 2026-11-25, not decided).** The cart template had demo numbers (courier in Yerevan 1 000 ֏, free
    from 100 000 ֏; across Armenia 2 500 ֏). To decide: real courier / region prices, free-delivery threshold, pick-up points.
    **Until then:** the cart shows the three ways without a price ("the manager confirms the delivery cost"); pick-up is free.
+3. **Online card payment (code done 2026-12-10, waits for the bank).** The gateway is OpenWay Way4 e-Commerce Gateway (CGI). Needed from
+   the client's bank: gateway URL (test + live), merchant / terminal ids, HMAC_SHA1 key, two-stage (block + charge on shipping) or
+   one-stage, currency format, and a test card. See README "Online card payment". **Until then:** checkout offers no online payment.
 
 **Keeping the old led.am Google index (2026-11-25, owner's priority).** Old URLs: `/{am,ru,en}/products/category/<alias>.html` for
 categories and `/{lang}/products/category/<name>_<Access code>.html` for products (the suffix = Access КодТовара), plus `/{lang}/about.html`,

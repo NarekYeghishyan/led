@@ -199,11 +199,11 @@ export function CheckoutPage({ lang }: { lang: Lang }) {
   const [done, setDone] = useState<{ number: string; total: number; items: { name: string; price: number; qty: number }[]; email: string } | null>(null);
   const [u, setU] = useState<{ fname?: string; login?: string } | null>(null);
   const [adrs, setAdrs] = useState<{ l: string; city: string; a: string }[]>([]);
-  const [online, setOnline] = useState(false);
+  const [online, setOnline] = useState<boolean | null>(null); // null = config not loaded yet
   const [redir, setRedir] = useState(false);
 
   useEffect(() => {
-    fetch('/api/shop/pay/config').then((r) => r.json()).then((d) => setOnline(!!d?.online)).catch(() => { /* offline payment only */ });
+    fetch('/api/shop/pay/config').then((r) => r.json()).then((d) => setOnline(!!d?.online)).catch(() => setOnline(false));
     // back from the bank's page with the "back" button (also from the bfcache): the order exists, its cart is gone → its result page
     const toPay = (e?: PageTransitionEvent) => {
       if (e && !e.persisted) return;
@@ -216,7 +216,7 @@ export function CheckoutPage({ lang }: { lang: Lang }) {
     addEventListener('pageshow', toPay);
     return () => removeEventListener('pageshow', toPay);
   }, [lang]);
-  useEffect(() => { if (!online) setCo((c) => (c.pay === 'online' ? { ...c, pay: 'cash' } : c)); }, [online]);
+  useEffect(() => { if (online === false) setCo((c) => (c.pay === 'online' ? { ...c, pay: 'cash' } : c)); }, [online]);
 
   useEffect(() => {
     const r = () => setCart(get('cart').filter((x) => codeOf(x.id) !== null));
@@ -388,7 +388,7 @@ export function CheckoutPage({ lang }: { lang: Lang }) {
 
           <div className="sp-card co-s"><h3><i>3</i>{L('c3')}</h3>
             <div className="co-pay">
-              {PAYS.filter((k) => (k !== 'bank' || co.who === 'company') && (k !== 'online' || online)).map((k) =>
+              {PAYS.filter((k) => (k !== 'bank' || co.who === 'company') && (k !== 'online' || online === true)).map((k) =>
                 opt('pay', k, co.pay === k, { online: 'sp-shield', cash: 'ix-wallet', card: 'card', inst: 'doc', bank: 'store' }[k], L(k), L(`${k}S` as keyof typeof T), () => upd({ pay: k })))}
             </div>
           </div>
