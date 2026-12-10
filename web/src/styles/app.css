@@ -117,6 +117,12 @@ body:has(.sbar.show) .fab{bottom:92px}
 
 /* compare: the remove ✕ sat under the photo box (.im is position:relative and comes later) */
 .sp-pc>.x{z-index:3;display:grid;place-items:center}
+/* shop photo boxes (compare, favourites, cart, cart upsell): the photo fills the box and is shown whole, on white like the
+   product cards. max-height:% in these grid boxes did not resolve, so on compare the photo kept its full size and was cut.
+   .im.im: shop.css is loaded after this file, so equal selectors there would win. */
+.sp-row .im.im,.sp-mi .im.im,.sp-f .im.im,.sp-pc .im.im{position:relative;overflow:hidden;background:#fff;border:1px solid var(--line)}
+.sp-row .im.im img,.sp-mi .im.im img,.sp-f .im.im img,.sp-pc .im.im img{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;padding:8px}
+.sp-pc .im.im{height:180px}.sp-f .im.im img{padding:14px}
 
 /* product cards on touch / phones, every grid (home, search, brand, similar — not only the category .cgrid3):
    compare + details = two full-width 38px buttons (they were flex:1 in a column → thin strips) */
