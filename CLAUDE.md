@@ -756,3 +756,8 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   countries generated from CLDR into `web/src/lib/countries-hy.ts` (loaded with the phone library). Search matches the Armenian, English
   and Russian names + aliases (`ALIAS` in lib/phone.ts: ԱՄՆ, Անգլիա, UAE, США…) on every page language. Checked in Chrome (HY: "Ռուս",
   "Անգլ"; RU: "germ", "Գերմ", "Герм", "ԱՄՆ"). Web image before: `/root/led-web-image-before-hy-countries-*.txt`. Deployed.
+- 2026-12-10 — Compare / favourites / cart photo boxes: the compare head photo was cut (box 110 px tall, `max-height:%` didn't resolve
+  in the grid box, so the photo kept its full 281 px). Now every shop photo box (`.sp-pc`, `.sp-f`, `.sp-row`, `.sp-mi` `.im`) is white
+  with a thin border like the product cards, the photo fills it with `contain` (whole, never cut); compare box 180 px. Rules in
+  `app.css` with `.im.im` (shop.css loads after app.css). Checked live desktop + 390 px. Web image before:
+  `/root/led-web-image-before-photo-boxes-*.txt`. Deployed.
