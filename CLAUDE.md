@@ -726,3 +726,17 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   product detail `other`). Name parser: SSD read / write speed (`read_mb`, `write_mb`, product page only), flash type (`nand`),
   PCIe version / lanes (`pcie`), M.2 size (`m2_size`), PCI-E → interface NVMe, USB-C → USB; all 38 in-stock SSDs now parse with no
   leftover text. Read speed is a key tile on SSD pages. Deployed.
+- 2026-12-10 — **Online card payment (bank e-Commerce Gateway, OpenWay Way4 CGI; spec `docs/e-Gateway_Merchant_CGI.pdf`, confidential,
+  not in git).** `backend/src/payments.ts`, README "Online card payment". **Off until the bank's `EGW_URL` / `EGW_MERCHANT` /
+  `EGW_TERMINAL` / `EGW_KEY` are in `/opt/led-computers/.env`** (then `docker compose up -d api`); `/api/shop/pay/config` says
+  `online:false` now. Checkout "Card online" (Քարտով առցանց) creates the order, then the browser posts a signed (HMAC-SHA1, checked
+  against the spec's example) form to the bank's card page — **card data never touches our site**. Result: `/api/shop/pay/egw/back`
+  (browser) + `/egw/notify` (bank server) → accepted only with valid P_SIGN and matching ORDER/TERMINAL/TRTYPE/CURRENCY/AMOUNT →
+  `/checkout/result?n=&k=` (Next, `PayResult`). Default two-stage (`EGW_TRTYPE=0`): money blocked; **order → shipped/done charges it
+  (TRTYPE 21), → cancelled releases it (24)**; admin order card: attempts with RRN / approval / masked card, "Списать сейчас"
+  (workers too, `WORKER_PATHS`), "Снять блокировку / Вернуть деньги" (super admin), gateway log. Retry from the result page or
+  tracking (`/pay/start`, key or phone). Approved-but-mismatched → `review` (staff check, no retry). Telegram lines on payment changes.
+  Tables `order_payments`, `order_payment_events`, `customer_orders.pay_status` (migration `Payments1765400000000`). Tested on the
+  server with a mock gateway (`tools/egw-test/`, 26 checks, private API instance; test orders 105007–105012 deleted). Compose has the
+  `EGW_*` + `SITE_URL` lines. DB backup `/root/led-db-backup-20261210-1640-pre-payments.dump`, compose `led-compose-backup-20261210-1640.yml`,
+  images `/root/led-images-before-payments-20261210-1640.txt`. Deployed. Open: bank details (PROJECT_PLAN open question 3).
