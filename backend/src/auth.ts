@@ -27,10 +27,11 @@ export type AdminRole = 'admin' | 'orders';
 export interface AdminClaims { sub: number; email: string; role: AdminRole; name?: string | null; tv?: number }
 
 /**
- * What a store worker (role 'orders') may call: the site orders list, card and status change — nothing else.
+ * What a store worker (role 'orders') may call: the site orders list, card, status change and "charge a blocked card payment now"
+ * (what moving the order to shipped does anyway) — nothing else; refunds are super admin only.
  * Checked here, in the one guard every admin controller uses, so a new admin page is closed to workers by default.
  */
-const WORKER_PATHS = [/^\/api\/admin\/orders(\/\d+)?\/?$/, /^\/api\/auth\/me\/?$/];
+const WORKER_PATHS = [/^\/api\/admin\/orders(\/\d+)?\/?$/, /^\/api\/admin\/orders\/\d+\/payments\/\d+\/complete\/?$/, /^\/api\/auth\/me\/?$/];
 
 /** active / token_version of admin users, re-read at most every 10 s (a disabled worker is out within 10 s) */
 const userCache = new Map<number, { at: number; active: boolean; tv: number; role: string }>();

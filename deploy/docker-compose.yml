@@ -55,6 +55,22 @@ services:
       # storefront refresh after a sync / catalog change (backend/src/revalidate.ts → web /internal/revalidate)
       WEB_ORIGIN: http://web:3000
       REVALIDATE_SECRET: ${REVALIDATE_SECRET:-}
+      # public site address: links in alerts, the bank's BACKREF (payments.ts)
+      SITE_URL: ${SITE_URL:-https://led.creativeweb.am}
+      # online card payment, the bank's e-Commerce Gateway (backend/src/payments.ts); URL+MERCHANT+TERMINAL+KEY all set = offered at checkout
+      EGW_URL: ${EGW_URL:-}
+      EGW_MERCHANT: ${EGW_MERCHANT:-}
+      EGW_TERMINAL: ${EGW_TERMINAL:-}
+      EGW_KEY: ${EGW_KEY:-}
+      EGW_TRTYPE: ${EGW_TRTYPE:-}
+      EGW_CURRENCY: ${EGW_CURRENCY:-}
+      EGW_MERCH_NAME: ${EGW_MERCH_NAME:-}
+      EGW_MERCH_URL: ${EGW_MERCH_URL:-}
+      EGW_COUNTRY: ${EGW_COUNTRY:-}
+      EGW_MERCH_GMT: ${EGW_MERCH_GMT:-}
+      EGW_EMAIL: ${EGW_EMAIL:-}
+      EGW_RESP_MAC: ${EGW_RESP_MAC:-}
+      EGW_MINFO: ${EGW_MINFO:-}
     volumes:
       - media:/data/media   # product photos, served at /api/media/
     ports:

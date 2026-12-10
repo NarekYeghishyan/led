@@ -103,3 +103,10 @@ body.oc-lock{overflow:hidden}
 .tr-cour a{flex:none;color:#fff;transition:transform .2s,box-shadow .2s}
 .tr-cour a svg{display:block;fill:none;stroke:#fff;stroke-width:2;color:#fff}
 .tr-cour a:hover{transform:translateY(-2px) scale(1.05);box-shadow:0 8px 20px rgba(20,104,220,.35)}
+/* online card payment (Orders.tsx PayResult / TrackOrder): result states, tracking "pay now" */
+.co-done .art.pay-wait{background:var(--blue-50);color:var(--blue-600)}
+.co-done .art.pay-bad{background:#FDECEC;color:#C62828}
+.co-done .pay-p{max-width:520px;margin:4px auto 0;color:var(--muted);line-height:1.5}
+.co-done .co-err{display:block;margin-top:12px}
+.tr-pay{margin-top:14px;display:grid;gap:8px}.tr-pay .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.tr-pay .btn svg{width:18px;height:18px}

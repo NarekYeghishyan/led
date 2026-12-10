@@ -3,8 +3,10 @@
  * Real orders (plan step 10): checkout page, 1-click modal, order tracking. Orders go to POST /api/shop/orders, which re-prices
  * every line from the DB (the browser's cart prices are only shown). Layout and classes = the templates (shop_pages.html
  * checkout → styles/shop.css .co-*, oneclick.html .oc-*, track_content.html .tr-* → styles/orders.css), minus demo parts:
- * no delivery fees (the manager confirms them — open client question), no promo code, no instalment maths, no online payment
- * (no payment gateway yet: card = at pick-up / to the courier).
+ * no delivery fees (the manager confirms them — open client question), no promo code, no instalment maths.
+ * Online card payment (backend payments.ts, offered only while GET /api/shop/pay/config says so): the order is created first, then the
+ * browser posts the signed form to the bank's card page (goPay) — the card is never typed on our site. The bank sends the visitor
+ * back to /checkout/result?n=&k= (PayResult); sessionStorage `led-pay` brings a visitor who pressed "back" on the bank's page there too.
  * Numbers of the visitor's own orders are kept in localStorage `led-my-orders` ([{ n, phone }], last 10) for quick tracking.
  */
 import { phoneValid } from '@/lib/phone';
@@ -45,6 +47,32 @@ const T = {
   card: ['Քարտով ստանալիս', 'Картой при получении', 'Card on receipt'], cardS: ['ArCa, Visa, Mastercard', 'ArCa, Visa, Mastercard', 'ArCa, Visa, Mastercard'],
   inst: ['Ապառիկ', 'Рассрочка', 'Instalments'], instS: ['Պայմանները կներկայացնի մենեջերը', 'Условия сообщит менеджер', 'The manager explains the terms'],
   bank: ['Անկանխիկ փոխանցում', 'Безналичный расчёт', 'Bank transfer'], bankS: ['Հաշիվ-ապրանքագիր ԱԱՀ-ով', 'Счёт для юр. лиц с НДС', 'VAT invoice for companies'],
+  online: ['Քարտով առցանց', 'Картой онлайн', 'Card online'],
+  onlineS: ['ArCa, Visa, Mastercard · բանկի պաշտպանված էջում', 'ArCa, Visa, Mastercard · на защищённой странице банка', 'ArCa, Visa, Mastercard · on the bank’s secure page'],
+  payGo: ['Անցնել վճարման', 'Перейти к оплате', 'Go to payment'],
+  payRedir: ['Անցնում ենք բանկի վճարման էջ…', 'Переходим на страницу оплаты банка…', 'Taking you to the bank’s payment page…'],
+  payOk: ['Վճարումն ընդունված է', 'Оплата прошла', 'Payment received'],
+  payFail: ['Վճարումը չի կատարվել', 'Оплата не прошла', 'Payment did not go through'],
+  payFailP: ['Գումարը չի գանձվել։ Պատվերը պահպանված է․ կարող եք կրկին փորձել, վճարել այլ քարտով կամ ստանալիս՝ մենեջերը կզանգի։',
+    'Деньги не списаны. Заказ сохранён: попробуйте ещё раз, другой картой или оплатите при получении — менеджер позвонит.',
+    'No money was taken. Your order is saved: try again, use another card or pay on receipt — a manager will call you.'],
+  payWait: ['Ստուգում ենք վճարումը…', 'Проверяем оплату…', 'Checking the payment…'],
+  payWaitH: ['Վճարումը դեռ հաստատված չէ', 'Оплата ещё не подтверждена', 'Payment not confirmed yet'],
+  payWaitP: ['Եթե վճարումն ավարտել եք, կրկին մի՛ վճարեք․ բանկի պատասխանը կարող է ուշանալ, մենեջերը կստուգի և կզանգի։',
+    'Если вы завершили оплату, не платите повторно: ответ банка может задержаться, менеджер проверит и позвонит.',
+    'If you completed the payment, do not pay again: the bank’s answer may be late, a manager will check and call you.'],
+  payRevH: ['Վճարումը ստուգվում է', 'Проверяем оплату', 'We are checking the payment'],
+  payRevP: ['Բանկի պատասխանը պահանջում է ստուգում։ Կրկին մի՛ վճարեք․ մենեջերը կզանգի։', 'Ответ банка требует проверки. Не платите повторно — менеджер позвонит.',
+    'The bank’s answer needs a check. Please do not pay again — a manager will call you.'],
+  payBackH: ['Վճարումը չեղարկված է', 'Оплата отменена', 'Payment cancelled'],
+  payBackP: ['Գումարը վերադարձվել է քարտին։ Հարցերի դեպքում զանգահարեք 010 502-802։', 'Деньги возвращены на карту. Вопросы — по телефону 010 502-802.',
+    'The money was returned to your card. Questions: call 010 502-802.'],
+  payAgain: ['Կրկին վճարել', 'Оплатить ещё раз', 'Try again'], payNow: ['Վճարել առցանց', 'Оплатить онлайн', 'Pay online'],
+  payNa: ['Առցանց վճարումը հիմա հասանելի չէ։ Մենեջերը կզանգի՝ վճարման համար։', 'Онлайн-оплата сейчас недоступна. Менеджер позвонит и поможет с оплатой.',
+    'Online payment is unavailable right now. A manager will call you about payment.'],
+  payDone: ['Պատվերն արդեն վճարված է', 'Заказ уже оплачен', 'This order is already paid'],
+  payNf: ['Պատվերը չի գտնվել։ Ստուգեք այն «Հետևել պատվերին» էջում կամ զանգահարեք 010 502-802։', 'Заказ не найден. Проверьте его на странице «Отследить заказ» или позвоните 010 502-802.',
+    'Order not found. Check it on the "Track order" page or call 010 502-802.'],
   c4: ['Մեկնաբանություն', 'Комментарий к заказу', 'Order comment'],
   cmt: ['Օրինակ՝ զանգահարեք առաքումից մեկ ժամ առաջ', 'Например: позвоните за час до доставки', 'E.g. call an hour before delivery'],
   call: ['Զանգահարեք ինձ հաստատելու համար', 'Перезвоните мне для подтверждения', 'Call me to confirm'],
@@ -87,7 +115,13 @@ const S: Record<string, L3> = {
   done: ['Ստացված', 'Получен', 'Completed'], cancelled: ['Չեղարկված', 'Отменён', 'Cancelled'],
 };
 const STEPS = ['new', 'confirmed', 'shipped', 'done'];
-const PAYS = ['cash', 'card', 'inst', 'bank'] as const;
+const PAYS = ['online', 'cash', 'card', 'inst', 'bank'] as const;
+/** online payment state of an order (customer_orders.pay_status) */
+const PST: Record<string, L3> = {
+  pending: ['Սպասում է վճարման', 'Ожидает оплаты', 'Awaiting payment'], authorized: ['Վճարված է', 'Оплачен', 'Paid'], paid: ['Վճարված է', 'Оплачен', 'Paid'],
+  failed: ['Վճարումը չի կատարվել', 'Оплата не прошла', 'Payment failed'], review: ['Վճարումը ստուգվում է', 'Оплата проверяется', 'Payment being checked'],
+  reversed: ['Գումարը վերադարձվել է', 'Деньги возвращены', 'Refunded'],
+};
 const SLOTS = ['10:00–13:00', '13:00–16:00', '16:00–19:00'];
 const HYM = ['հնվ', 'փտվ', 'մրտ', 'ապր', 'մյս', 'հնս', 'հլս', 'օգս', 'սպտ', 'հկտ', 'նյմ', 'դկտ'];
 
@@ -122,9 +156,22 @@ async function dropGone(codes?: number[]) {
   if (!codes?.length) return;
   set('cart', get('cart').filter((x) => !codes.includes(codeOf(x.id) ?? -1)));
 }
+type PayForm = { url: string; fields: Record<string, string> };
+/** Browser data the bank's 3-D Secure check may use (payments.ts M_INFO). */
+const browserInfo = () => ({ lang: navigator.language, sw: screen.width, sh: screen.height, cd: screen.colorDepth, tz: new Date().getTimezoneOffset() });
+const resultUrl = (lang: Lang, n: string, k: string) => `${href(lang, '/checkout/result')}?n=${encodeURIComponent(n)}&k=${encodeURIComponent(k)}`;
+/** Posts the signed request to the bank's card page: the card is entered there, never on our site. */
+function goPay(p: PayForm, back?: { lang: Lang; n: string; k: string }) {
+  if (back) try { sessionStorage.setItem('led-pay', JSON.stringify(back)); } catch { /* private mode */ }
+  const f = document.createElement('form');
+  f.method = 'POST'; f.action = p.url; f.style.display = 'none';
+  for (const [k, v] of Object.entries(p.fields)) { const i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = v; f.appendChild(i); }
+  document.body.appendChild(f);
+  f.submit();
+}
 async function sendOrder(body: Record<string, unknown>) {
   try {
-    return await api<{ number: string; total: number; items: { code: number; name: string; price: number; qty: number }[] }>('/orders', { method: 'POST', body });
+    return await api<{ number: string; total: number; items: { code: number; name: string; price: number; qty: number }[]; k?: string; payment?: PayForm | null }>('/orders', { method: 'POST', body });
   } catch (e) {
     if (e instanceof ApiError && e.code === 'gone') {
       // the API lists the codes in `gone`; re-read them via by-ids would be another round trip — StoreSync removes them on reload
@@ -152,6 +199,24 @@ export function CheckoutPage({ lang }: { lang: Lang }) {
   const [done, setDone] = useState<{ number: string; total: number; items: { name: string; price: number; qty: number }[]; email: string } | null>(null);
   const [u, setU] = useState<{ fname?: string; login?: string } | null>(null);
   const [adrs, setAdrs] = useState<{ l: string; city: string; a: string }[]>([]);
+  const [online, setOnline] = useState(false);
+  const [redir, setRedir] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/shop/pay/config').then((r) => r.json()).then((d) => setOnline(!!d?.online)).catch(() => { /* offline payment only */ });
+    // back from the bank's page with the "back" button (also from the bfcache): the order exists, its cart is gone → its result page
+    const toPay = (e?: PageTransitionEvent) => {
+      if (e && !e.persisted) return;
+      try {
+        const p = JSON.parse(sessionStorage.getItem('led-pay') || 'null');
+        if (p?.n && p?.k && !get('cart').length) location.replace(resultUrl(p.lang || lang, p.n, p.k));
+      } catch { /* */ }
+    };
+    toPay();
+    addEventListener('pageshow', toPay);
+    return () => removeEventListener('pageshow', toPay);
+  }, [lang]);
+  useEffect(() => { if (!online) setCo((c) => (c.pay === 'online' ? { ...c, pay: 'cash' } : c)); }, [online]);
 
   useEffect(() => {
     const r = () => setCart(get('cart').filter((x) => codeOf(x.id) !== null));
@@ -203,6 +268,9 @@ export function CheckoutPage({ lang }: { lang: Lang }) {
       </>
     );
   }
+  if (redir) {
+    return <div className="sp-card co-done" style={{ marginTop: 20 }}><div className="art"><Icon name="sp-shield" /></div><h1>{L('payRedir')}</h1></div>;
+  }
   if (!cart) return <div style={{ minHeight: 400 }} />;
   if (!cart.length) {
     return (
@@ -235,14 +303,21 @@ export function CheckoutPage({ lang }: { lang: Lang }) {
     try {
       const r = await sendOrder({ kind: 'checkout', lang, items: cart.map((x) => ({ code: codeOf(x.id), q: x.q || 1 })), name: co.name, phone: co.phone,
         email: co.email, who: co.who, company: co.company, tax: co.tax, ship: co.ship, region: co.ship === 'reg' ? co.region : '', city: co.city,
-        address: co.address, day: co.ship === 'cour' ? co.day || dayVal(days[0]) : '', slot: co.slot, pay: co.pay, comment: co.comment, call: co.call });
+        address: co.address, day: co.ship === 'cour' ? co.day || dayVal(days[0]) : '', slot: co.slot, pay: co.pay, comment: co.comment, call: co.call,
+        ...(co.pay === 'online' ? { browser: browserInfo() } : {}) });
       remember(r.number, co.phone);
       set('cart', []);
       try { sessionStorage.removeItem('led-co'); } catch { /* */ }
+      if (co.pay === 'online' && r.k) {
+        if (r.payment) { setRedir(true); scrollTo({ top: 0 }); goPay(r.payment, { lang, n: r.number, k: r.k }); return; }
+        location.href = resultUrl(lang, r.number, r.k); // the bank couldn't be reached: the result page offers to try again
+        return;
+      }
       setDone({ ...r, email: co.email });
       scrollTo({ top: 0 });
     } catch (e2) {
-      setErr(e2 instanceof ApiError && e2.code === 'gone' ? L('gone') : errText(lang, e2));
+      setErr(e2 instanceof ApiError && e2.code === 'gone' ? L('gone') : e2 instanceof ApiError && e2.code === 'pay_off' ? L('payNa') : errText(lang, e2));
+      if (e2 instanceof ApiError && e2.code === 'pay_off') setOnline(false);
     } finally { setBusy(false); }
   };
 
@@ -313,8 +388,8 @@ export function CheckoutPage({ lang }: { lang: Lang }) {
 
           <div className="sp-card co-s"><h3><i>3</i>{L('c3')}</h3>
             <div className="co-pay">
-              {PAYS.filter((k) => k !== 'bank' || co.who === 'company').map((k) =>
-                opt('pay', k, co.pay === k, { cash: 'ix-wallet', card: 'card', inst: 'doc', bank: 'store' }[k], L(k), L(`${k}S` as keyof typeof T), () => upd({ pay: k })))}
+              {PAYS.filter((k) => (k !== 'bank' || co.who === 'company') && (k !== 'online' || online)).map((k) =>
+                opt('pay', k, co.pay === k, { online: 'sp-shield', cash: 'ix-wallet', card: 'card', inst: 'doc', bank: 'store' }[k], L(k), L(`${k}S` as keyof typeof T), () => upd({ pay: k })))}
             </div>
           </div>
 
@@ -336,7 +411,7 @@ export function CheckoutPage({ lang }: { lang: Lang }) {
             <input type="checkbox" checked={co.agree} onChange={(e) => { upd({ agree: e.target.checked }); if (e.target.checked && err === L('agreeReq')) setErr(''); }} />
             <span>{L('agree')} <a href={pageUrl(lang, 'exchange')} target="_blank" rel="noopener">{L('terms')}</a></span>
           </label>
-          <button className="sp-b p big" type="submit" disabled={busy}>{busy ? L('sending') : L('place')}</button>
+          <button className="sp-b p big" type="submit" disabled={busy}>{busy ? L('sending') : co.pay === 'online' ? L('payGo') : L('place')}</button>
           <small className="co-err" role="alert">{err}</small>
           <div className="sp-safe"><Icon name="sp-shield" />LED Computers · 010 502-802</div>
         </aside>
@@ -438,9 +513,94 @@ export function OneClick({ lang }: { lang: Lang }) {
   return createPortal(box, document.body);
 }
 
+// ---------------------------------------------------------------- online payment result
+
+type PayState = { number: string; status: string; pay: string; payStatus: string; total: number; canPay: boolean; tried: boolean;
+  items: { code: number; name: string; price: number; qty: number }[] };
+
+/** /checkout/result?n=&k=: where the bank's page sends the visitor back. Waits up to ~20 s for the bank's answer while "pending". */
+export function PayResult({ lang }: { lang: Lang }) {
+  const L = tr(lang);
+  const [d, setD] = useState<PayState | null>(null);
+  const [state, setState] = useState<'load' | 'wait' | 'nf' | ''>('load');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [nk, setNk] = useState({ n: '', k: '' });
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    const n = q.get('n') || '', k = q.get('k') || '';
+    setNk({ n, k });
+    let tries = 0, stop = false, t: ReturnType<typeof setTimeout> | undefined;
+    const load = async () => {
+      try {
+        const r = await api<PayState>(`/pay/status?n=${encodeURIComponent(n)}&k=${encodeURIComponent(k)}`);
+        if (stop) return;
+        setD(r);
+        if (r.payStatus === 'pending' && r.tried && ++tries < 8) { setState('wait'); t = setTimeout(load, 2500); return; }
+        setState('');
+        if (r.payStatus !== 'pending' && r.payStatus !== 'failed') try { sessionStorage.removeItem('led-pay'); } catch { /* */ }
+      } catch { if (!stop) { setState('nf'); try { sessionStorage.removeItem('led-pay'); } catch { /* */ } } }
+    };
+    load();
+    return () => { stop = true; clearTimeout(t); };
+  }, []);
+
+  const again = async () => {
+    if (busy) return;
+    setBusy(true); setErr('');
+    try {
+      const p = await api<PayForm>('/pay/start', { method: 'POST', body: { n: nk.n, k: nk.k, browser: browserInfo() } });
+      goPay(p, { lang, n: nk.n, k: nk.k });
+    } catch (e) {
+      setErr(e instanceof ApiError ? (e.code === 'paid' ? L('payDone') : e.code === 'pay_off' ? L('payNa') : e.code === 'too_many' ? L('many') : L('err')) : L('err'));
+      setBusy(false);
+    }
+  };
+  const crumbs = <nav className="crumbs" aria-label="breadcrumb"><a href={href(lang, '/')}>LED</a><span>/</span><b>{L('pay')}</b></nav>;
+  if (state === 'load' || (state === 'wait' && d?.payStatus === 'pending')) {
+    return <>{crumbs}<div className="sp-card co-done"><div className="art pay-wait"><Icon name="clock" /></div><h1>{L('payWait')}</h1></div></>;
+  }
+  if (state === 'nf' || !d) {
+    return <>{crumbs}<div className="sp-card co-done"><div className="art pay-bad"><Icon name="ix-alert" /></div><p>{L('payNf')}</p>
+      <div className="co-btns"><a className="sp-b p" href={href(lang, '/track-order')}>{L('track')}</a><a className="sp-b" href={`tel:${PHONE}`}>010 502-802</a></div></div></>;
+  }
+  const ok = d.payStatus === 'paid' || d.payStatus === 'authorized';
+  const [ico, cls, h, p] = ok ? ['check', '', L('payOk'), '']
+    : d.payStatus === 'failed' ? ['ix-alert', 'pay-bad', L('payFail'), L('payFailP')]
+    : d.payStatus === 'review' ? ['clock', 'pay-wait', L('payRevH'), L('payRevP')]
+    : d.payStatus === 'reversed' ? ['ix-ref', 'pay-wait', L('payBackH'), L('payBackP')]
+    : !d.tried ? ['sp-shield', 'pay-wait', PST.pending[LI[lang]], d.canPay ? '' : L('payNa')] // the bank's page never opened
+    : ['clock', 'pay-wait', L('payWaitH'), d.canPay ? L('payWaitP') : L('payNa')];
+  return (
+    <>
+      {crumbs}
+      <div className="sp-card co-done">
+        <div className={`art ${cls}`}><Icon name={ico} /></div>
+        <h1>{h}</h1>
+        <div className="co-num"><small>{L('num')}</small><b>№ {d.number}</b></div>
+        {p ? <p className="pay-p">{p}</p> : null}
+        {ok ? <div className="co-next"><h3>{L('next')}</h3><ol>
+          <li><Icon name="call" /><span>{L('n1')}</span></li><li><Icon name="ix-box" /><span>{L('n2')}</span></li><li><Icon name="truck" /><span>{L('n3')}</span></li>
+        </ol></div> : null}
+        <div className="co-sum2">
+          {d.items.map((x, i) => <div key={i}><span>{x.name} × {x.qty}</span><b>{money(x.price * x.qty)}</b></div>)}
+          <div className="tt"><span>{L('total')}</span><b>{money(d.total)}</b></div>
+        </div>
+        <div className="co-btns">
+          {d.canPay ? <button type="button" className="sp-b p" disabled={busy} onClick={again}>{busy ? L('payRedir') : d.payStatus === 'failed' ? L('payAgain') : L('payNow')}</button> : null}
+          <a className={`sp-b${d.canPay ? '' : ' p'}`} href={`${href(lang, '/track-order')}?n=${d.number}`}>{L('track')}</a>
+          {ok ? <a className="sp-b" href={href(lang, '/catalog')}>{L('cont')}</a> : <a className="sp-b" href={`tel:${PHONE}`}>010 502-802</a>}
+        </div>
+        {err ? <small className="co-err" role="alert">{err}</small> : null}
+      </div>
+    </>
+  );
+}
+
 // ---------------------------------------------------------------- tracking
 
 type Tracked = { number: string; status: string; orderedAt: string; updatedAt: string; kind: string; delivery: string | null; pay: string | null;
+  payStatus: string | null; canPay: boolean;
   day: string | null; slot: string | null; total: number; items: { code: number; name: string; price: number; qty: number }[]; history: { status: string; at: string }[] };
 
 export function TrackOrder({ lang }: { lang: Lang }) {
@@ -451,6 +611,14 @@ export function TrackOrder({ lang }: { lang: Lang }) {
   const [o, setO] = useState<Tracked | null>(null);
   const [state, setState] = useState<'' | 'load' | 'nf' | 'err'>('');
   const [bad, setBad] = useState<Set<string>>(new Set());
+  const [paying, setPaying] = useState(false);
+  const [payErr, setPayErr] = useState('');
+  const payNow = async () => {
+    if (!o || paying) return;
+    setPaying(true); setPayErr('');
+    try { goPay(await api<PayForm>('/pay/start', { method: 'POST', body: { n: o.number, phone: ph, browser: browserInfo() } })); }
+    catch (e) { setPayErr(e instanceof ApiError && e.code === 'paid' ? L('payDone') : e instanceof ApiError && e.code === 'pay_off' ? L('payNa') : L('err')); setPaying(false); }
+  };
   const find = async (num: string, phone: string) => {
     const b = new Set<string>();
     if (!/\d{4,}/.test(num)) b.add('n');
@@ -479,7 +647,7 @@ export function TrackOrder({ lang }: { lang: Lang }) {
   const sIdx = o ? (o.status === 'cancelled' ? -1 : STEPS.indexOf(o.status)) : 0;
   const sCls = o ? (o.status === 'cancelled' ? 4 : o.status === 'done' ? 2 : o.status === 'new' ? 0 : 1) : 0;
   const dl = o ? (o.kind === 'oneclick' ? L('oc') : o.delivery === 'cour' ? L('cour') : o.delivery === 'reg' ? L('reg') : L('pick')) : '';
-  const payL = o?.pay && (PAYS as readonly string[]).includes(o.pay) ? L(o.pay as 'cash') : '';
+  const payL = o?.pay && (PAYS as readonly string[]).includes(o.pay) ? `${L(o.pay as 'cash')}${o.payStatus && PST[o.payStatus] ? ` · ${PST[o.payStatus][LI[lang]]}` : ''}` : '';
   return (
     <div className="tr-app">
       <div className="ip-card tr-qc">
@@ -522,6 +690,8 @@ export function TrackOrder({ lang }: { lang: Lang }) {
                   {o.day ? <><span>{L('when')}</span><b>{dateL(lang, o.day)}{o.slot ? `, ${o.slot}` : ''}</b></> : null}
                   {payL ? <><span>{L('pay')}</span><b>{payL}</b></> : null}
                 </div>
+                {o.canPay ? <div className="tr-pay"><button type="button" className="btn p" disabled={paying} onClick={payNow}><Icon name="sp-shield" />{paying ? L('payRedir') : L('payNow')}</button>
+                  {payErr ? <small className="co-err" role="alert">{payErr}</small> : null}</div> : null}
                 <div className="tr-cour"><span className="av"><Icon name="call" /></span><div><b>LED Computers</b><small>010 502-802</small></div>
                   <a href={`tel:${PHONE}`} aria-label={L('callMgr')}><Icon name="call" /></a></div>
               </div>

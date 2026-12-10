@@ -46,7 +46,7 @@ const T = {
 const ST: [string, string, string][] = [['Принят', 'Ընդունված', 'Received'], ['В обработке', 'Մշակվում է', 'In progress'], ['Выполнен', 'Կատարված', 'Completed'], ['Отменён', 'Չեղարկված', 'Cancelled']];
 const TRK: [string, string, string] = ['Отследить заказ', 'Հետևել պատվերին', 'Track order'];
 const TYPES: [string, string, string][] = [['Частное лицо', 'Ֆիզիկական անձ', 'Private person'], ['Дилер', 'Դիլեր', 'Dealer'], ['Юридическое лицо', 'Իրավաբանական անձ', 'Corporation']];
-const PAY: Record<string, [string, string, string]> = { cash: ['Наличными', 'Կանխիկ', 'Cash'], card: ['Картой', 'Քարտով', 'Card'], bank: ['Перечислением', 'Փոխանցումով', 'Bank transfer'], credit: ['Рассрочка', 'Ապառիկ', 'Instalments'], inst: ['Рассрочка', 'Ապառիկ', 'Instalments'] };
+const PAY: Record<string, [string, string, string]> = { cash: ['Наличными', 'Կանխիկ', 'Cash'], card: ['Картой', 'Քարտով', 'Card'], online: ['Картой онлайн', 'Քարտով առցանց', 'Card online'], bank: ['Перечислением', 'Փոխանցումով', 'Bank transfer'], credit: ['Рассрочка', 'Ապառիկ', 'Instalments'], inst: ['Рассрочка', 'Ապառիկ', 'Instalments'] };
 // old led.am statuses + site orders (step 10): new 0, confirmed/shipped 1, done 2, cancelled 3
 const STATUS: Record<string, number> = { received: 0, process: 1, resolved: 2, new: 0, confirmed: 1, shipped: 1, done: 2, cancelled: 3 };
 const HYM = ['հունվարի', 'փետրվարի', 'մարտի', 'ապրիլի', 'մայիսի', 'հունիսի', 'հուլիսի', 'օգոստոսի', 'սեպտեմբերի', 'հոկտեմբերի', 'նոյեմբերի', 'դեկտեմբերի'];

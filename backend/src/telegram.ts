@@ -20,7 +20,12 @@ const ST: Record<string, [string, string]> = {
   new: ['🟡', 'Новый'], confirmed: ['🔵', 'Подтверждён'], shipped: ['🚚', 'Отправлен / готов к выдаче'], done: ['✅', 'Выполнен'], cancelled: ['❌', 'Отменён'],
 };
 const SHIP: Record<string, string> = { pick: 'Самовывоз', cour: 'Курьер по Еревану', reg: 'Доставка по Армении' };
-const PAY: Record<string, string> = { cash: 'Наличные', card: 'Карта при получении', idram: 'Idram / TelCell', inst: 'Рассрочка', bank: 'Безнал (счёт)' };
+const PAY: Record<string, string> = { cash: 'Наличные', card: 'Карта при получении', online: 'Картой онлайн', idram: 'Idram / TelCell', inst: 'Рассрочка', bank: 'Безнал (счёт)' };
+/** online payment state (payments.ts) */
+const PST: Record<string, string> = { pending: '⏳ ждёт оплаты', authorized: '🔒 сумма заблокирована, спишется при отправке', paid: '✅ оплачено',
+  failed: '⚠️ оплата не прошла', review: '🔎 банк одобрил, но ответ не совпал с заказом — проверьте в админке', reversed: '↩️ оплата отменена / возвращена' };
+const PREPLY: Record<string, string> = { authorized: '🔒 оплачено картой онлайн — сумма заблокирована, спишется при отправке', paid: '✅ оплачено картой онлайн',
+  declined: '⚠️ онлайн-оплата отклонена банком', error: '⚠️ ошибка онлайн-оплаты — проверьте в админке', reversed: '↩️ оплата отменена / деньги возвращены' };
 const esc = (s: unknown) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const fmt = (n: number) => `${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} ֏`;
 const when = (d: Date | string) => new Date(d).toLocaleString('ru-RU', { timeZone: 'Asia/Yerevan', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -62,14 +67,14 @@ export class TelegramService {
     const [o] = await this.ds.query(`
       SELECT o.id, o.number, o.status, o.kind, o.ordered_at AS "orderedAt", o.contact_person AS name, o.contact_phone AS phone,
              o.contact_email AS email, o.company, o.tax_code AS tax, o.delivery, o.region, o.city, o.address, o.delivery_day AS day,
-             o.delivery_slot AS slot, o.payment_type AS pay, o.comment, o.call_me AS "callMe", o.total::float AS total,
+             o.delivery_slot AS slot, o.payment_type AS pay, o.pay_status AS "payStatus", o.comment, o.call_me AS "callMe", o.total::float AS total,
              COALESCE((SELECT json_agg(json_build_object('code', i.product_external_id, 'name', i.name, 'price', i.price::float, 'qty', i.qty) ORDER BY i.id)
                FROM customer_order_items i WHERE i.order_id = o.id), '[]') AS items
       FROM customer_orders o WHERE o.id = $1 AND o.source = 'site'`, [id]);
     return o as {
       id: number; number: string; status: string; kind: string; orderedAt: string; name: string | null; phone: string; email: string | null;
       company: string | null; tax: string | null; delivery: string | null; region: string | null; city: string | null; address: string | null;
-      day: string | null; slot: string | null; pay: string | null; comment: string | null; callMe: boolean; total: number;
+      day: string | null; slot: string | null; pay: string | null; payStatus: string | null; comment: string | null; callMe: boolean; total: number;
       items: { code: number; name: string; price: number; qty: number }[];
     } | undefined;
   }
@@ -87,7 +92,7 @@ export class TelegramService {
       const day = o.day ? ` · ${new Date(o.day).toLocaleDateString('ru-RU', { timeZone: 'Asia/Yerevan' })}${o.slot ? ` ${o.slot}` : ''}` : '';
       L.push(`🚚 ${esc(SHIP[o.delivery] || o.delivery)}${addr && o.delivery !== 'pick' ? `: ${esc(addr)}` : ''}${day}`);
     }
-    if (o.pay) L.push(`💳 ${esc(PAY[o.pay] || o.pay)}`);
+    if (o.pay) L.push(`💳 ${esc(PAY[o.pay] || o.pay)}${o.payStatus ? ` · ${esc(PST[o.payStatus] || o.payStatus)}` : ''}`);
     if (o.comment) L.push(`💬 ${esc(o.comment)}`);
     if (o.callMe) L.push('📞 Просит перезвонить');
     L.push('');
@@ -118,19 +123,28 @@ export class TelegramService {
 
   /** Status changed → edit the order's message to the new status and reply under it. */
   async statusChanged(id: number, from: string, to: string, by: string, note: string) {
+    await this.push(id, (o) => `${(ST[to] || ['•'])[0]} <b>${esc(o.number)}</b>: ${esc((ST[from] || [, from])[1])} → <b>${esc((ST[to] || [, to])[1])}</b>\n👤 ${esc(by)}${note ? `\n💬 ${esc(note)}` : ''}`, by);
+  }
+
+  /** Online payment changed (payments.ts) → the order's message shows it + a reply line. by = staff (charge / refund), none = the customer paid. */
+  async paymentChanged(id: number, status: string, by?: string) {
+    const line = status === 'paid' && by ? '✅ деньги списаны' : PREPLY[status] || status;
+    await this.push(id, (o) => `💳 <b>${esc(o.number)}</b>: ${esc(line)}${by ? `\n👤 ${esc(by)}` : ''}`, by);
+  }
+
+  private async push(id: number, reply: (o: NonNullable<Awaited<ReturnType<TelegramService['order']>>>) => string, by?: string) {
     try {
       const s = await this.settings();
       if (!s.enabled || !s.token || !s.chats?.length) return;
       const o = await this.order(id);
       if (!o) return;
-      const text = this.text(o, { by, at: new Date() });
+      const text = this.text(o, by ? { by, at: new Date() } : undefined);
       const sent: { chat_id: string; message_id: string }[] = await this.ds.query(`SELECT chat_id, message_id FROM order_telegram WHERE order_id = $1`, [id]);
-      const reply = `${(ST[to] || ['•'])[0]} <b>${esc(o.number)}</b>: ${esc((ST[from] || [, from])[1])} → <b>${esc((ST[to] || [, to])[1])}</b>\n👤 ${esc(by)}${note ? `\n💬 ${esc(note)}` : ''}`;
       for (const c of s.chats) {
         const m = sent.find((x) => x.chat_id === c.id);
         try {
           if (m) await tg(s.token, 'editMessageText', { chat_id: c.id, message_id: Number(m.message_id), text, parse_mode: 'HTML', link_preview_options: { is_disabled: true } }).catch(() => null);
-          await tg(s.token, 'sendMessage', { chat_id: c.id, text: reply, parse_mode: 'HTML',
+          await tg(s.token, 'sendMessage', { chat_id: c.id, text: reply(o), parse_mode: 'HTML',
             ...(m ? { reply_parameters: { message_id: Number(m.message_id), allow_sending_without_reply: true } } : {}) });
         } catch (e) { this.fail(e); }
       }

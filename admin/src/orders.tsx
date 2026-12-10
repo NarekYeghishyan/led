@@ -3,6 +3,8 @@
  * List with status tabs and search (number, name, phone, e-mail, company); card with contact, delivery, payment, items
  * (link to the product card, current stock), history; status change with a note for the history, internal staff note.
  * Tab "Старые заказы led.am" (?src=legacy): orders imported from the old site, read-only (no status change).
+ * Online card payment (backend payments.ts): payment state tag in the list; on the card every payment attempt with the bank's codes,
+ * "charge now" (blocked → charged; workers too) and "release / refund" (super admin), and the raw gateway log.
  */
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -11,13 +13,17 @@ import { useI18n } from './i18n';
 
 type St = 'new' | 'confirmed' | 'shipped' | 'done' | 'cancelled' | 'received' | 'process' | 'resolved';
 interface Row { id: number; number: string; source: 'site' | 'legacy'; status: St; kind: string; orderedAt: string; name: string | null; phone: string; company: string | null;
-  total: number; shipping?: boolean; delivery: string | null; pay: string | null; customerId: number | null; qty: number }
+  total: number; shipping?: boolean; delivery: string | null; pay: string | null; payStatus: string | null; customerId: number | null; qty: number }
+interface Payment { id: number; gwOrder: string; trtype: string; amount: number; authAmount: number | null; currency: string; status: string; action: string | null;
+  rc: string | null; approval: string | null; rrn: string | null; intRef: string | null; card: string | null; error: string | null; at: string; updatedAt: string;
+  events: { at: string; kind: string; ok: boolean | null; mac: string | null; by: string | null; data: unknown }[] }
 interface Order extends Row {
   lang: string; updatedAt: string | null; customerName: string | null; email: string | null; customerType: string | null; tax: string | null;
   region: string | null; city: string | null; address: string | null; day: string | null; slot: string | null; comment: string | null; callMe: boolean;
   staffNote: string | null; shop: string | null; paid: boolean;
   items: { code: number; article: string | null; name: string; price: number; qty: number; total: number; productId: number | null; stock: number | null }[];
   history: { status: St; at: string; note: string | null; by: string | null }[];
+  payments: Payment[]; payOn: boolean; payMsg?: string;
 }
 
 const TX = {
@@ -45,11 +51,36 @@ const TX = {
   d_pick: ['Самовывоз', 'Pick-up'], d_cour: ['Курьер по Еревану', 'Courier, Yerevan'], d_reg: ['Доставка по Армении', 'Delivery in Armenia'],
   p_cash: ['Наличные', 'Cash'], p_card: ['Карта при получении', 'Card on receipt'], p_inst: ['Рассрочка', 'Instalments'], p_bank: ['Безнал (счёт)', 'Bank transfer'],
   shipNote: ['Стоимость доставки не рассчитана — сообщите покупателю по телефону.', 'Delivery cost is not calculated — tell the customer by phone.'],
+  p_online: ['Картой онлайн', 'Card online'],
+  ps_pending: ['ждёт оплаты', 'awaiting payment'], ps_authorized: ['заблокировано', 'blocked'], ps_paid: ['оплачен', 'paid'],
+  ps_failed: ['не прошла', 'failed'], ps_review: ['проверить!', 'check!'], ps_reversed: ['возврат', 'reversed'],
+  pp_started: ['начата', 'started'], pp_authorized: ['заблокировано', 'blocked'], pp_paid: ['оплачено', 'paid'], pp_declined: ['отклонено', 'declined'],
+  pp_error: ['ошибка', 'error'], pp_reversed: ['отменено / возврат', 'reversed'],
+  payH: ['Онлайн-оплата картой', 'Online card payment'],
+  hint_pending: ['Покупатель ещё не оплатил (или банк не ответил). Он может оплатить со страницы заказа; можно позвонить и предложить оплату при получении.',
+    'Not paid yet (or no answer from the bank). The customer can pay from the order page; you may call and offer to pay on receipt.'],
+  hint_authorized: ['Деньги заблокированы на карте покупателя. Они спишутся сами, когда заказ станет «Отправлен» или «Выполнен»; при «Отменён» блокировка снимется. Блокировка действует ограниченное время (обычно до 7–30 дней — уточните в банке).',
+    'The money is blocked on the customer\'s card. It is charged by itself when the order becomes "Shipped" or "Done"; "Cancelled" releases it. A block lasts a limited time (usually 7–30 days — ask the bank).'],
+  hint_paid: ['Деньги списаны.', 'The money is charged.'],
+  hint_failed: ['Оплата не прошла — деньги не списаны. Покупатель может попробовать ещё раз со страницы заказа.', 'The payment failed — no money taken. The customer can try again from the order page.'],
+  hint_review: ['Банк одобрил оплату, но ответ не совпал с заказом (сумма, валюта или терминал). Проверьте в банке; при необходимости отмените оплату.',
+    'The bank approved the payment, but its answer does not match the order (amount, currency or terminal). Check with the bank; reverse it if needed.'],
+  hint_reversed: ['Оплата отменена: блокировка снята или деньги возвращены.', 'Payment reversed: the block is released or the money is refunded.'],
+  payOff: ['Онлайн-оплата сейчас выключена на сервере (нет настроек банка EGW_* в .env) — кнопки списания и возврата не работают.',
+    'Online payment is off on the server (no EGW_* bank settings in .env) — charge and refund buttons do not work.'],
+  payNone: ['Покупатель ещё не открывал страницу оплаты банка.', 'The customer has not opened the bank\'s payment page yet.'],
+  gwOrder: ['Номер в банке', 'Bank order no.'], rrn: ['RRN', 'RRN'], approval: ['Код авторизации', 'Approval code'], card: ['Карта', 'Card'],
+  charge: ['Списать сейчас', 'Charge now'], release: ['Снять блокировку', 'Release block'], refund: ['Вернуть деньги', 'Refund'],
+  chargeSure: ['Списать заблокированную сумму с карты покупателя?', 'Charge the blocked amount from the customer\'s card?'],
+  releaseSure: ['Снять блокировку? Деньги вернутся покупателю, оплату нужно будет начать заново.', 'Release the block? The money goes back to the customer; they would have to pay again.'],
+  refundSure: ['Вернуть всю сумму на карту покупателя? Это необратимо.', 'Refund the whole amount to the customer\'s card? This cannot be undone.'],
+  payLog: ['Журнал обмена с банком', 'Gateway log'], done: ['Готово', 'Done'],
 } as const;
 const STS: St[] = ['new', 'confirmed', 'shipped', 'done', 'cancelled'];
 const OLD_STS: St[] = ['received', 'process', 'resolved'];
 const tone = (s: St) => (s === 'done' || s === 'resolved' ? 'ok' : s === 'cancelled' ? 'bad' : s === 'new' ? 'warn' : '');
 const money = (n: number | null | undefined) => (n == null ? '—' : `${Math.round(n).toLocaleString('ru-RU')} ֏`);
+const ptone = (s: string | null) => (s === 'paid' || s === 'authorized' ? 'ok' : s === 'failed' || s === 'review' || s === 'declined' || s === 'error' ? 'bad' : s === 'pending' || s === 'started' ? 'warn' : '');
 
 function useTx() {
   const { lang } = useI18n() as { lang: 'ru' | 'en' };
@@ -103,7 +134,7 @@ export function OrdersPage() {
                 <td data-label={tx('items')} className="num">{o.qty}</td>
                 <td data-label={tx('sum')} className="num">{money(o.total)}</td>
                 <td data-label={tx('dl')}>{o.delivery ? tx(`d_${o.delivery}`) : o.source === 'legacy' ? tx(o.shipping ? 'old_ship' : 'old_pick') : '—'}</td>
-                <td data-label={tx('pay')}>{o.pay ? tx(`p_${o.pay}`) : '—'}</td>
+                <td data-label={tx('pay')}>{o.pay ? tx(`p_${o.pay}`) : '—'}{o.payStatus ? <div><span className={`tag ${ptone(o.payStatus)}`}>{tx(`ps_${o.payStatus}`)}</span></div> : null}</td>
                 <td data-label={tx('status')}><span className={`tag ${tone(o.status)}`}>{tx(`s_${o.status}`)}</span></td>
               </tr>
             ))}
@@ -136,8 +167,16 @@ export function OrderPage() {
   if (!o) return err ? <div className="error">{err}</div> : <p className="muted">…</p>;
   const save = async (body: Record<string, string>) => {
     setBusy(true); setErr(''); setMsg('');
-    try { take(await api<Order>(`/admin/orders/${o.id}`, { method: 'PATCH', body: JSON.stringify(body) })); setMsg(tx('saved')); }
+    try { const x = await api<Order>(`/admin/orders/${o.id}`, { method: 'PATCH', body: JSON.stringify(body) }); take(x); setMsg([tx('saved'), x.payMsg].filter(Boolean).join(' · ')); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  const payOp = async (p: Payment, kind: 'complete' | 'reverse', sure: string) => {
+    if (!confirm(tx(sure))) return;
+    setBusy(true); setErr(''); setMsg('');
+    try { await api(`/admin/orders/${o.id}/payments/${p.id}/${kind}`, { method: 'POST' }); setMsg(tx('done')); }
+    catch (e) { setErr((e as Error).message); }
+    try { take(await api<Order>(`/admin/orders/${o.id}`)); } catch { /* keep the old view */ }
+    setBusy(false);
   };
   const row = (k: string, v: React.ReactNode) => (v ? <><dt className="muted">{tx(k)}</dt><dd style={{ margin: 0 }}>{v}</dd></> : null);
   const dl = { display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: '6px 16px', margin: 0 } as const;
@@ -168,12 +207,59 @@ export function OrderPage() {
             {row('shop', o.shop)}{row('paid', o.source === 'legacy' && o.paid ? '✓' : '')}
             {row('address', [o.region, o.city, o.address].filter(Boolean).join(', '))}
             {row('when', o.day ? `${new Date(o.day).toLocaleDateString()}${o.slot ? `, ${o.slot}` : ''}` : '')}
-            {row('pay', o.pay ? tx(`p_${o.pay}`) : '')}
+            {row('pay', o.pay ? <>{tx(`p_${o.pay}`)}{o.payStatus ? <> <span className={`tag ${ptone(o.payStatus)}`}>{tx(`ps_${o.payStatus}`)}</span></> : null}</> : '')}
             {row('comment', o.comment ? <span style={{ whiteSpace: 'pre-wrap' }}>{o.comment}</span> : '')}
           </dl>
           {o.delivery && o.delivery !== 'pick' ? <p className="muted small">{tx('shipNote')}</p> : null}
         </section>
       </div>
+
+      {o.pay === 'online' || o.payments?.length ? (
+        <section className="card" style={{ padding: 16, marginTop: 16 }}>
+          <h3 style={{ marginTop: 0 }}>{tx('payH')} {o.payStatus ? <span className={`tag ${ptone(o.payStatus)}`}>{tx(`ps_${o.payStatus}`)}</span> : null}</h3>
+          {o.payStatus ? <p className="muted small" style={{ marginTop: 0 }}>{tx(`hint_${o.payStatus}`)}</p> : null}
+          {!o.payOn ? <p className="small" style={{ color: 'var(--bad)' }}>{tx('payOff')}</p> : null}
+          {o.payments.length ? (
+            <div className="table-wrap responsive">
+              <table>
+                <thead><tr><th>{tx('gwOrder')}</th><th>{tx('date')}</th><th>{tx('status')}</th><th className="num">{tx('sum')}</th><th>{tx('rrn')}</th>
+                  <th>{tx('approval')}</th><th>{tx('card')}</th><th /></tr></thead>
+                <tbody>
+                  {o.payments.map((p) => (
+                    <tr key={p.id}>
+                      <td data-label={tx('gwOrder')} className="mono">{p.gwOrder}</td>
+                      <td data-label={tx('date')} className="muted">{new Date(p.at).toLocaleString()}</td>
+                      <td data-label={tx('status')}><span className={`tag ${ptone(p.status)}`}>{tx(`pp_${p.status}`)}</span>
+                        {p.error ? <div className="small" style={{ color: 'var(--bad)', maxWidth: 360 }}>{p.error}</div> : null}</td>
+                      <td data-label={tx('sum')} className="num">{money(p.authAmount ?? p.amount)}</td>
+                      <td data-label={tx('rrn')} className="mono">{p.rrn || '—'}</td>
+                      <td data-label={tx('approval')} className="mono">{p.approval || '—'}</td>
+                      <td data-label={tx('card')} className="mono">{p.card || '—'}</td>
+                      <td style={{ whiteSpace: 'nowrap' }}>
+                        {o.payOn && p.status === 'authorized' ? <button className="primary" disabled={busy} onClick={() => payOp(p, 'complete', 'chargeSure')}>{tx('charge')}</button> : null}{' '}
+                        {o.payOn && isAdmin() && (p.status === 'authorized' || p.status === 'paid' || (p.status === 'error' && p.intRef)) ?
+                          <button className="danger" disabled={busy} onClick={() => payOp(p, 'reverse', p.status === 'paid' ? 'refundSure' : 'releaseSure')}>
+                            {tx(p.status === 'paid' ? 'refund' : 'release')}</button> : null}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : <p className="muted small">{tx('payNone')}</p>}
+          {o.payments.some((p) => p.events.length) ? (
+            <details style={{ marginTop: 10 }}><summary className="small">{tx('payLog')}</summary>
+              {o.payments.map((p) => p.events.map((e, i) => (
+                <div key={`${p.id}-${i}`} className="small" style={{ borderTop: '1px solid var(--line)', padding: '6px 0' }}>
+                  <b>{p.gwOrder}</b> · {new Date(e.at).toLocaleString()} · {e.kind}{e.ok === true ? ' ✓' : e.ok === false ? ' ✗' : ''}
+                  {e.mac ? ` · P_SIGN ${e.mac}` : ''}{e.by ? ` · ${e.by}` : ''}
+                  <pre className="mono" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all', margin: '4px 0 0', fontSize: 12 }}>{JSON.stringify(e.data)}</pre>
+                </div>
+              )))}
+            </details>
+          ) : null}
+        </section>
+      ) : null}
 
       <div className="table-wrap" style={{ marginTop: 16 }}>
         <table>

@@ -38,6 +38,8 @@ import { StorefrontController } from './storefront';
 import { StaffTelegram1765300000000 } from './migrations/1765300000000-staff-telegram';
 import { StaffController } from './staff';
 import { TelegramController, TelegramService } from './telegram';
+import { Payments1765400000000 } from './migrations/1765400000000-payments';
+import { PaymentService, PaymentsAdminController, PaymentsPublicController } from './payments';
 
 for (const name of ['DATABASE_URL', 'JWT_SECRET', 'SYNC_API_KEY']) {
   if (!process.env[name]) throw new Error(`Missing env ${name}`);
@@ -54,21 +56,22 @@ class HealthController {
       type: 'postgres',
       url: process.env.DATABASE_URL,
       entities: ENTITIES,
-      migrations: [Init1763380000000, ChangeLog1763900000000, Mirror1764000000000, Customers1764100000000, ShopAccounts1764200000000, SiteCategories1764300000000, SiteIcons1764400000000, ProductSiteCategories1764500000000, PhotoJobs1764600000000, UrlRedirects1764700000000, Wishlist1764800000000, ProductWeb1764900000000, SiteBlocks1765000000000, CategoryFilters1765100000000, SiteOrders1765200000000, StaffTelegram1765300000000],
+      migrations: [Init1763380000000, ChangeLog1763900000000, Mirror1764000000000, Customers1764100000000, ShopAccounts1764200000000, SiteCategories1764300000000, SiteIcons1764400000000, ProductSiteCategories1764500000000, PhotoJobs1764600000000, UrlRedirects1764700000000, Wishlist1764800000000, ProductWeb1764900000000, SiteBlocks1765000000000, CategoryFilters1765100000000, SiteOrders1765200000000, StaffTelegram1765300000000, Payments1765400000000],
       migrationsRun: true,
       synchronize: false,
     }),
     TypeOrmModule.forFeature([AdminUser]),
     JwtModule.register({ secret: process.env.JWT_SECRET, signOptions: { expiresIn: '12h' } }),
   ],
-  controllers: [HealthController, AuthController, SyncController, AdminController, ImportController, CustomersController, ShopController, PhotosController, SiteCategoriesController, SiteCategoriesPublicController, SiteIconsController, ProductCategoriesController, PhotoBatchController, StorefrontController, ProductWebController, SiteBlocksController, SiteBlocksPublicController, OrdersPublicController, OrdersAdminController, StaffController, TelegramController],
-  providers: [AuthService, SyncService, ApiKeyGuard, JwtGuard, CustomerGuard, ProductCategoriesService, PhotoBatchService, StorefrontController, TelegramService],
+  controllers: [HealthController, AuthController, SyncController, AdminController, ImportController, CustomersController, ShopController, PhotosController, SiteCategoriesController, SiteCategoriesPublicController, SiteIconsController, ProductCategoriesController, PhotoBatchController, StorefrontController, ProductWebController, SiteBlocksController, SiteBlocksPublicController, OrdersPublicController, OrdersAdminController, StaffController, TelegramController, PaymentsPublicController, PaymentsAdminController],
+  providers: [AuthService, SyncService, ApiKeyGuard, JwtGuard, CustomerGuard, ProductCategoriesService, PhotoBatchService, StorefrontController, TelegramService, PaymentService],
 })
 class AppModule {}
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
   app.useBodyParser('json', { limit: '20mb' });
+  app.useBodyParser('urlencoded', { extended: false, limit: '200kb' }); // card payment results posted by the bank's gateway (payments.ts)
   app.set('trust proxy', 1); // host nginx is the only client (port bound to 127.0.0.1)
   app.setGlobalPrefix('api');
   // product photos saved by the admin (photos.ts); public, file names are content hashes

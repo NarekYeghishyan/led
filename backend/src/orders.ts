@@ -9,6 +9,9 @@
  *                                       change_log entity 'order' and in customer_order_events).
  * Staff alert: e-mail to ORDER_NOTIFY_EMAIL (comma list) once SMTP is set; the customer gets a confirmation e-mail when they
  * gave one. Statuses: new → confirmed → shipped → done | cancelled.
+ * pay = 'online' (card on the bank's page, payments.ts): only while the gateway is configured; the answer then carries the signed
+ * form for the browser (`payment`) and the result-page key `k`. Staff moving such an order to shipped / done charges a blocked
+ * payment, cancelling releases it (PaymentService.onStatus).
  */
 import { Body, Controller, Get, Header, HttpStatus, NotFoundException, Param, Patch, Post, Query, Req, UseGuards, BadRequestException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -21,12 +24,13 @@ import { parsePhone } from './phone';
 import { StorefrontController } from './storefront';
 import { sendMail } from './mailer';
 import { TelegramService } from './telegram';
+import { PaymentService, egwConfig } from './payments';
 
 export const ORDER_STATUSES = ['new', 'confirmed', 'shipped', 'done', 'cancelled'] as const;
 const LEGACY_STATUSES = ['received', 'process', 'resolved'] as const;
 type Status = (typeof ORDER_STATUSES)[number];
 const SHIP = ['pick', 'cour', 'reg'] as const;
-const PAY = ['cash', 'card', 'idram', 'inst', 'bank'] as const;
+const PAY = ['cash', 'card', 'online', 'idram', 'inst', 'bank'] as const;
 const SLOTS = ['10:00–13:00', '13:00–16:00', '16:00–19:00'];
 
 const str = (v: unknown, max: number) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
@@ -37,7 +41,8 @@ type Line = { code: number; name: string; price: number; qty: number };
 
 @Controller('shop/orders')
 export class OrdersPublicController {
-  constructor(@InjectDataSource() private ds: DataSource, private jwt: JwtService, private shop: StorefrontController, private tg: TelegramService) {}
+  constructor(@InjectDataSource() private ds: DataSource, private jwt: JwtService, private shop: StorefrontController, private tg: TelegramService,
+    private pay: PaymentService) {}
 
   @Post()
   @Header('Cache-Control', 'no-store')
@@ -90,6 +95,7 @@ export class OrdersPublicController {
       }
       pay = oneOf(b?.pay, PAY, 'cash');
       if (pay === 'bank' && who !== 'company') pay = 'cash';
+      if (pay === 'online' && !egwConfig()) throw fail(HttpStatus.BAD_REQUEST, 'pay_off', 'Online payment is not available');
     }
     const comment = str(b?.comment, 1000);
     const callMe = b?.call !== false;
@@ -101,12 +107,12 @@ export class OrdersPublicController {
       const [o] = await m.query(`
         INSERT INTO customer_orders (customer_id, source, ordered_at, contact_person, contact_phone, contact_email, country, city, address,
           total, shipping, currency, payment_type, shop_address, status, number, kind, lang, customer_type, company, tax_code, delivery, region,
-          delivery_day, delivery_slot, comment, call_me, updated_at, client_ip)
+          delivery_day, delivery_slot, comment, call_me, updated_at, client_ip, pay_status)
         VALUES ($1, 'site', now(), $2, $3, $4, 'Armenia', $5, $6, $7, $8, 'AMD', $9, $10, 'new', $11, $12, $13, $14, $15, $16, $17, $18,
-          $19, $20, $21, $22, now(), $23) RETURNING id`,
+          $19, $20, $21, $22, now(), $23, $24) RETURNING id`,
         [customerId, name || null, ph!.e164, email || null, city || null, address || null, total, ship !== 'pick', pay,
           ship === 'pick' ? 'Կիևյան 11' : null, n, kind, lang, who, company || null, tax || null, ship, region || null, day, slot || null,
-          comment || null, callMe, ip(req)]);
+          comment || null, callMe, ip(req), pay === 'online' ? 'pending' : null]);
       for (const x of lines) {
         await m.query(`INSERT INTO customer_order_items (order_id, article, product_external_id, name, price, qty, total, currency)
           VALUES ($1, $2, $3, $4, $5, $6, $7, 'AMD')`, [o.id, String(x.code), x.code, x.name, x.price, x.qty, x.price * x.qty]);
@@ -118,7 +124,10 @@ export class OrdersPublicController {
     this.notify(number, { kind, name, phone: ph!.e164, email, ship, address: [region, city, address].filter(Boolean).join(', '), pay, comment, lines, total, company, tax, lang })
       .catch(() => { /* mail problems never fail the order */ });
     void this.tg.orderCreated(orderId); // Telegram alert, never fails the order
-    return { number, total, items: lines.map((x) => ({ code: x.code, name: x.name, price: x.price, qty: x.qty })) };
+    // online: the signed form for the bank's card page; if the gateway fails now, the order stays and can be paid from the result page
+    const payment = pay === 'online' ? await this.pay.start(orderId, req, b?.browser).catch(() => null) : undefined;
+    return { number, total, items: lines.map((x) => ({ code: x.code, name: x.name, price: x.price, qty: x.qty })),
+      ...(pay === 'online' ? { k: PaymentService.key(number), payment } : {}) };
   }
 
   private async notify(number: string, o: { kind: string; name: string; phone: string; email: string; ship: string; address: string; pay: string;
@@ -144,7 +153,7 @@ export class OrdersPublicController {
     const ph = parsePhone(phone); const p8 = ph?.key || '';
     if (!/^LED-\d{4,9}$/.test(num) || !p8) throw fail(HttpStatus.BAD_REQUEST, 'bad_query', 'Order number and phone are required');
     const [o] = await this.ds.query(`
-      SELECT o.id, o.number, o.status, o.ordered_at AS "orderedAt", o.updated_at AS "updatedAt", o.kind, o.delivery, o.payment_type AS pay,
+      SELECT o.id, o.number, o.status, o.ordered_at AS "orderedAt", o.updated_at AS "updatedAt", o.kind, o.delivery, o.payment_type AS pay, o.pay_status AS "payStatus",
              o.delivery_day AS "day", o.delivery_slot AS slot, o.total::float AS total, o.contact_phone AS phone,
              COALESCE((SELECT json_agg(json_build_object('code', i.product_external_id, 'name', i.name, 'price', i.price::float, 'qty', i.qty) ORDER BY i.id)
                FROM customer_order_items i WHERE i.order_id = o.id), '[]') AS items,
@@ -152,6 +161,7 @@ export class OrdersPublicController {
       FROM customer_orders o WHERE o.source = 'site' AND o.number = $1`, [num]);
     if (!o || parsePhone(o.phone)?.key !== p8) throw new NotFoundException({ statusCode: 404, code: 'not_found', message: 'Order not found' });
     delete o.phone; delete o.id;
+    o.canPay = o.pay === 'online' && ['pending', 'failed'].includes(o.payStatus) && ['new', 'confirmed'].includes(o.status) && !!egwConfig();
     return o;
   }
 }
@@ -159,7 +169,7 @@ export class OrdersPublicController {
 @Controller('admin/orders')
 @UseGuards(JwtGuard)
 export class OrdersAdminController {
-  constructor(@InjectDataSource() private ds: DataSource, private tg: TelegramService) {}
+  constructor(@InjectDataSource() private ds: DataSource, private tg: TelegramService, private pay: PaymentService) {}
 
   @Get()
   async list(@Query() q: { status?: string; q?: string; page?: string; src?: string }, @Req() req: { user?: { role?: string } }) {
@@ -180,7 +190,7 @@ export class OrdersAdminController {
     const W = where.join(' AND ');
     const items = await this.ds.query(`
       SELECT o.id, COALESCE(o.number, 'led.am #' || o.legacy_id) AS number, o.source, o.shipping, o.status, o.kind, o.ordered_at AS "orderedAt", o.contact_person AS name, o.contact_phone AS phone, o.company,
-             o.total::float AS total, o.delivery, o.payment_type AS pay, o.customer_id AS "customerId",
+             o.total::float AS total, o.delivery, o.payment_type AS pay, o.pay_status AS "payStatus", o.customer_id AS "customerId",
              (SELECT COALESCE(SUM(qty), 0)::int FROM customer_order_items i WHERE i.order_id = o.id) AS qty
       FROM customer_orders o WHERE ${W} ORDER BY o.ordered_at DESC, o.id DESC LIMIT ${per} OFFSET ${(page - 1) * per}`, args);
     const [{ total }] = await this.ds.query(`SELECT COUNT(*)::int AS total FROM customer_orders o WHERE ${W}`, args);
@@ -196,14 +206,21 @@ export class OrdersAdminController {
       SELECT o.id, COALESCE(o.number, 'led.am #' || o.legacy_id) AS number, o.source, o.shipping, o.status, o.kind, o.lang, o.shop_address AS shop, o.paid, o.ordered_at AS "orderedAt", o.updated_at AS "updatedAt", o.customer_id AS "customerId",
              c.name AS "customerName", o.contact_person AS name, o.contact_phone AS phone, o.contact_email AS email, o.customer_type AS "customerType",
              o.company, o.tax_code AS tax, o.delivery, o.region, o.city, o.address, o.delivery_day AS "day", o.delivery_slot AS slot,
-             o.payment_type AS pay, o.comment, o.call_me AS "callMe", o.staff_note AS "staffNote", o.total::float AS total,
+             o.payment_type AS pay, o.pay_status AS "payStatus", o.comment, o.call_me AS "callMe", o.staff_note AS "staffNote", o.total::float AS total,
              COALESCE((SELECT json_agg(json_build_object('code', i.product_external_id, 'name', i.name, 'price', i.price::float, 'qty', i.qty,
                'total', i.total::float, 'article', i.article, 'productId', p.id, 'stock', p.quantity::float) ORDER BY i.id)
                FROM customer_order_items i LEFT JOIN products p ON p.external_id = i.product_external_id WHERE i.order_id = o.id), '[]') AS items,
              COALESCE((SELECT json_agg(json_build_object('status', e.status, 'at', e.at, 'note', e.note, 'by', e.by) ORDER BY e.at)
-               FROM customer_order_events e WHERE e.order_id = o.id), '[]') AS history
+               FROM customer_order_events e WHERE e.order_id = o.id), '[]') AS history,
+             COALESCE((SELECT json_agg(json_build_object('id', p.id, 'gwOrder', p.gw_order, 'trtype', p.trtype, 'amount', p.amount::float,
+               'authAmount', p.auth_amount::float, 'currency', p.currency, 'status', p.status, 'action', p.action, 'rc', p.rc, 'approval', p.approval,
+               'rrn', p.rrn, 'intRef', p.int_ref, 'card', p.card, 'error', p.error, 'at', p.created_at, 'updatedAt', p.updated_at,
+               'events', COALESCE((SELECT json_agg(json_build_object('at', e.at, 'kind', e.kind, 'ok', e.ok, 'mac', e.mac, 'by', e.by, 'data', e.data) ORDER BY e.at, e.id)
+                 FROM order_payment_events e WHERE e.payment_id = p.id), '[]')) ORDER BY p.id)
+               FROM order_payments p WHERE p.order_id = o.id), '[]') AS payments
       FROM customer_orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE o.id = $1 AND o.source IN ${sources}`, [parseInt(id, 10) || 0]);
     if (!o) throw new NotFoundException();
+    o.payOn = !!egwConfig();
     return o;
   }
 
@@ -214,12 +231,14 @@ export class OrdersAdminController {
     if (o.source !== 'site') throw new BadRequestException('Old led.am orders are read-only');
     const who = req.user?.name ? `${req.user.name} (${req.user.email})` : req.user?.email ?? 'admin';
     const changes: Record<string, [unknown, unknown]> = {};
+    let payMsg = '';
     if (b?.status !== undefined && b.status !== o.status) {
       if (!(ORDER_STATUSES as readonly string[]).includes(String(b.status))) throw new BadRequestException('Unknown status');
       await this.ds.query(`UPDATE customer_orders SET status = $2, updated_at = now(), paid = CASE WHEN $2 = 'done' THEN true ELSE paid END WHERE id = $1`, [o.id, b.status as Status]);
       await this.ds.query(`INSERT INTO customer_order_events (order_id, status, note, by) VALUES ($1, $2, $3, $4)`, [o.id, b.status, str(b.note, 500) || null, who]);
       changes.status = [o.status, b.status];
       void this.tg.statusChanged(o.id, o.status, String(b.status), who, str(b.note, 500));
+      payMsg = await this.pay.onStatus(o.id, String(b.status), who); // shipped / done → charge a blocked payment; cancelled → release it
     }
     if (b?.staffNote !== undefined && str(b.staffNote, 2000) !== (o.staffNote || '')) {
       await this.ds.query(`UPDATE customer_orders SET staff_note = $2, updated_at = now() WHERE id = $1`, [o.id, str(b.staffNote, 2000) || null]);
@@ -229,6 +248,6 @@ export class OrdersAdminController {
       await this.ds.query(`INSERT INTO change_log (entity, action, name, changes) VALUES ('order', 'updated', $1, $2)`,
         [o.number, JSON.stringify({ ...changes, by: [null, who] })]);
     }
-    return this.one(id, req);
+    return { ...(await this.one(id, req)), payMsg };
   }
 }
