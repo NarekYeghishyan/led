@@ -90,8 +90,8 @@ export function telShow(v: string) {
 /** The international number of a phone field: its country code + what it shows ("" when no digits). */
 export function telFull(el: HTMLInputElement) {
   const s = el.value.trim();
-  if (!/\d/.test(s)) return '';
-  if (/^(\+|00)/.test(s)) return s; // pasted international, the mask reformats it next
+  if (!/\d/.test(s)) return s.startsWith('+') ? '+' : ''; // a lone "+" stays while the country code is typed
+  if (/^(\+|00)/.test(s)) return s; // "+3…" (code not complete yet) or pasted international, the mask reformats it
   return `+${el.dataset.code || DEFAULT_CODE} ${s}`;
 }
 
