@@ -8,9 +8,10 @@ type Lib = typeof import('libphonenumber-js/min');
 type Examples = typeof import('libphonenumber-js/mobile/examples').default;
 let lib: Lib | null = null;
 let examples: Examples | null = null;
+let hyNames: Record<string, string> = {};
 let loading: Promise<Lib> | null = null;
-export const loadPhoneLib = () => (lib ? Promise.resolve(lib) : (loading ??= Promise.all([import('libphonenumber-js/min'), import('libphonenumber-js/mobile/examples')])
-  .then(([m, e]) => { examples = e.default; return (lib = m); })));
+export const loadPhoneLib = () => (lib ? Promise.resolve(lib) : (loading ??= Promise.all([import('libphonenumber-js/min'), import('libphonenumber-js/mobile/examples'), import('./countries-hy')])
+  .then(([m, e, h]) => { examples = e.default; hyNames = h.default; return (lib = m); })));
 export const phoneLib = () => lib;
 
 export const DEFAULT_CC = 'AM';
@@ -120,12 +121,24 @@ export function phoneValid(v: string) {
   return lib.isValidPhoneNumber(val, DEFAULT_CC as never);
 }
 
-/** Country list for the picker: [code, name, dial] in the page language, TOP first. */
-export function countryList(lang: string): [string, string, string][] {
+/** extra search words: what people type besides the official name */
+const ALIAS: Record<string, string> = {
+  US: 'ԱՄՆ Ամերիկա USA America США Америка', GB: 'Անգլիա Մեծ Բրիտանիա UK England Britain Англия Великобритания',
+  AE: 'ԱՄԷ Էմիրություններ Դուբայ UAE Emirates Dubai ОАЭ Эмираты Дубай', RU: 'ՌԴ РФ', KR: 'Կորեա Korea Корея', CZ: 'Czech Чехия',
+  NL: 'Հոլանդիա Holland Голландия', TR: 'Turkey Турция',
+};
+const nameIn = (lang: string) => { try { return new Intl.DisplayNames([lang], { type: 'region' }); } catch { return null; } }; // old browser
+
+/** Country list for the picker: [code, name in the page language, dial, search text], TOP first.
+ *  Armenian names come from countries-hy.ts (browsers lack them); search also matches English and Russian names. */
+export function countryList(lang: string): [string, string, string, string][] {
   if (!lib) return [];
-  let names: Intl.DisplayNames | null = null;
-  try { names = new Intl.DisplayNames([lang === 'hy' ? 'hy' : lang], { type: 'region' }); } catch { /* old browser */ }
-  const rows = lib.getCountries().map((c) => [c, names?.of(c) || c, '+' + lib!.getCountryCallingCode(c)] as [string, string, string]);
+  const own = lang === 'hy' ? null : nameIn(lang), en = nameIn('en'), ru = nameIn('ru');
+  const rows = lib.getCountries().map((c) => {
+    const n = (lang === 'hy' ? hyNames[c] : own?.of(c)) || en?.of(c) || c;
+    const k = [n, hyNames[c], en?.of(c), ru?.of(c), ALIAS[c]].filter(Boolean).join(' ').toLowerCase();
+    return [c, n, '+' + lib!.getCountryCallingCode(c), k] as [string, string, string, string];
+  });
   const top = TOP.map((c) => rows.find((r) => r[0] === c)!).filter(Boolean);
   const rest = rows.filter((r) => !TOP.includes(r[0])).sort((a, b) => a[1].localeCompare(b[1], lang));
   return [...top, ...rest];

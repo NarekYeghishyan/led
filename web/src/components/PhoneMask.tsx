@@ -90,7 +90,7 @@ function openMenu(el: HTMLInputElement) {
   let act = 0, rows: typeof all = [];
   const paint = () => {
     const s = q.value.trim().toLowerCase().replace(/^\+/, '');
-    rows = !s ? all : all.filter(([c, n, d]) => n.toLowerCase().includes(s) || c.toLowerCase() === s || d.slice(1).startsWith(s));
+    rows = !s ? all : all.filter(([c, , d, k]) => k.includes(s) || c.toLowerCase() === s || d.slice(1).startsWith(s));
     act = Math.min(act, Math.max(0, rows.length - 1));
     ul.innerHTML = rows.length ? rows.map(([c, n, d], i) =>
       `<li role="option" data-c="${c}" class="${i === act ? 'act' : ''}${c === ccOf(el) ? ' sel' : ''}${!s && i === TOP.length - 1 ? ' tl' : ''}"><b>${c}</b><span>${n.replace(/</g, '&lt;')}</span><em>${d}</em></li>`).join('')
