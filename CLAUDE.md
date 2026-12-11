@@ -761,3 +761,4 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   with a thin border like the product cards, the photo fills it with `contain` (whole, never cut); compare box 180 px. Rules in
   `app.css` with `.im.im` (shop.css loads after app.css). Checked live desktop + 390 px. Web image before:
   `/root/led-web-image-before-photo-boxes-*.txt`. Deployed.
+- 2026-12-11 — **Client's OpenAI key set** (from access.txt "Client API Key") in server `.env` `OPENAI_API_KEY`; AI back on, OpenAI only: `AI_PROVIDER=openai`, `AI_SEARCH=openai`, `AI_CATEGORIES=openai`, `AI_PHOTOS` empty (= on). Our own Gemini key no longer used. Key checked from the api container (models 200, test call 200). Backup `/root/led-env-backup-20261211-openai`.
