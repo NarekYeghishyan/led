@@ -290,6 +290,7 @@ export function ProductPage() {
       </div>
       <ProductSiteCats id={p.id} />
       <ProductPhotos id={p.id} images={p.images || []} />
+      <ProductHistory id={p.id} code={p.externalId} />
     </>
   );
 }
@@ -526,6 +527,62 @@ export function LogsPage() {
         <button disabled={page >= pages} onClick={() => set({ page: String(page + 1) })}>{t('syncp.older')}</button>
       </div>
     </>
+  );
+}
+
+/** Product card: everything logged about this product (GET /admin/products/:id/history), loaded when opened. */
+function ProductHistory({ id, code }: { id: number; code: number }) {
+  const { t, fmt } = useT();
+  const [open, setOpen] = useState(false);
+  const [items, setItems] = useState<{ id: number; at: string; entity: string; action: string; changes: Record<string, unknown> }[] | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (!open) return;
+    setError('');
+    api<{ items: NonNullable<typeof items> }>(`/admin/products/${id}/history`).then((r) => setItems(r.items)).catch((e) => setError((e as Error).message));
+  }, [open, id]);
+  const short = (v: unknown) => { const s = v === null || v === undefined || v === '' ? '—' : v === true ? t('common.yes') : v === false ? t('common.no') : num2(v); return s.length > 160 ? `${s.slice(0, 160)}…` : s; };
+  return (
+    <section className="card hist">
+      <button type="button" className="hist-head" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <h2>{t('product.history')} {items && <small className="muted">{items.length}</small>}</h2>
+        <span className="hist-tg">{open ? t('product.historyHide') : t('product.historyShow')} <span className={`hist-ch${open ? ' up' : ''}`}>▾</span></span>
+      </button>
+      {open && <>
+        <p className="muted small">{t('product.historyHint')} <Link to={`/logs?src=all&search=${code}`}>{t('product.historyAll')}</Link></p>
+        {error && <div className="error">{error}</div>}
+        {!items && !error && <p className="muted">…</p>}
+        {items && !items.length && <p className="muted">{t('product.historyEmpty')}</p>}
+        {items && items.length > 0 && (
+          <ol className="hist-list">
+            {items.map((r) => {
+              const by = r.changes?.by;
+              const who = Array.isArray(by) ? by[1] : null;
+              return (
+                <li key={r.id} className={`hist-${r.entity.startsWith('t:') || r.entity === 'products' ? 'access' : 'site'}`}>
+                  <div className="hist-meta">
+                    <span className="nowrap">{fmt.date(r.at)}</span>
+                    <span className="tag">{r.entity.startsWith('t:') ? `Access · ${r.entity.slice(2)}` : entityLabel(r.entity, t)}</span>
+                    {r.action !== 'updated' && <span className={`act act-${r.action}`}>{t(`act.${r.action}` as TKey)}</span>}
+                    {who ? <span className="muted small">{String(who)}</span> : null}
+                  </div>
+                  <div className="hist-chg">
+                    {Object.entries(r.changes || {}).filter(([f]) => f !== 'by').map(([f, v]) => (
+                      <div key={f} className="chg">
+                        <span className="muted">{FIELD_LABEL[f] ? t(FIELD_LABEL[f]) : f}:</span>{' '}
+                        {Array.isArray(v) && v.length === 2
+                          ? (v[0] === null ? <b>{short(v[1])}</b> : <><s>{short(v[0])}</s> → <b>{short(v[1])}</b></>)
+                          : <span>{short(v)}</span>}
+                      </div>
+                    ))}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </>}
+    </section>
   );
 }
 

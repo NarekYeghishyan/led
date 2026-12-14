@@ -21,8 +21,8 @@
  *      GOOGLE_CSE_KEY + GOOGLE_CSE_CX, BRAVE_SEARCH_KEY, GEMINI_SEARCH=1 (needs a paid Gemini plan), MEDIA_DIR.
  */
 import {
-  BadRequestException, Body, Controller, Delete, HttpException, Logger, NotFoundException, Param, ParseIntPipe,
-  Post, Put, ServiceUnavailableException, UploadedFile, UseGuards, UseInterceptors,
+  BadRequestException, Body, Controller, Delete, Get, HttpException, Logger, NotFoundException, Param, ParseIntPipe,
+  Post, Put, Req, ServiceUnavailableException, UploadedFile, UseGuards, UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -823,6 +823,38 @@ export class PhotosController {
     return p;
   }
 
+  /** Photo changes → change_log (entity 'product_photos'), shown in the product card's history and the journal. */
+  private async logPhotos(id: number, before: string[], after: string[], how: string, req?: { user?: { email?: string } }) {
+    if (JSON.stringify(before) === JSON.stringify(after)) return;
+    const [p] = await this.ds.query(`SELECT external_id, name FROM products WHERE id = $1`, [id]);
+    if (!p) return;
+    const added = after.filter((x) => !before.includes(x)).length, removed = before.filter((x) => !after.includes(x)).length;
+    const changes: Record<string, [unknown, unknown]> = { photos: [before.length, after.length], how: [null, how], by: [null, req?.user?.email ?? 'admin'] };
+    if (added) changes.added = [null, added];
+    if (removed) changes.removed = [null, removed];
+    if (!added && !removed) changes.order = [null, 'изменён порядок'];
+    else if (before[0] !== after[0]) changes.main = [null, 'новое главное фото'];
+    await this.ds.query(`INSERT INTO change_log (entity, action, external_id, name, changes) VALUES ('product_photos', 'updated', $1, $2, $3)`,
+      [p.external_id, p.name, JSON.stringify(changes)]).catch(() => undefined);
+  }
+
+  /**
+   * Everything logged about one product, newest first: Access sync (products, the Товары row), site data, site
+   * categories, photos. ?limit= (default 200, max 500).
+   */
+  @Get('history')
+  async history(@Param('id', ParseIntPipe) id: number, @Req() req: { query?: Record<string, string> }) {
+    const p = await this.product(id);
+    const limit = Math.min(500, Math.max(1, Number(req.query?.limit) || 200));
+    const items = await this.ds.query(
+      `SELECT id, at, entity, action, changes FROM change_log
+       WHERE (external_id = $1 AND entity IN ('product_web', 'product_site_category', 'product_photos'))
+          OR (external_id = $1 AND entity = 'products' AND action <> 'updated') -- updates are also in the Товары row, with all columns
+          OR (entity = 't:Товары' AND row_key = $2)
+       ORDER BY id DESC LIMIT $3`, [p.externalId, String(p.externalId), limit]);
+    return { items };
+  }
+
   /** Finds candidate photos, the AI rates them, the server picks the main one + gallery ones. Body: { url? }. Nothing is saved. */
   @Post('photo-search')
   async search(@Param('id', ParseIntPipe) id: number, @Body() body: { url?: string }) {
@@ -834,8 +866,10 @@ export class PhotosController {
 
   /** Adds photos. Body: { url } or { urls: [...] }, main?: true (default) = the first one becomes the main photo. */
   @Post('images')
-  async add(@Param('id', ParseIntPipe) id: number, @Body() body: { url?: string; urls?: string[]; main?: boolean }) {
+  async add(@Param('id', ParseIntPipe) id: number, @Body() body: { url?: string; urls?: string[]; main?: boolean }, @Req() req: { user?: { email?: string } }) {
+    const before = (await this.product(id)).images || [];
     const { images } = await addPhotos(this.ds, id, Array.isArray(body?.urls) ? body.urls : [String(body?.url || '')], body?.main !== false);
+    await this.logPhotos(id, before, images, 'по ссылке', req);
     return { images };
   }
 
@@ -846,30 +880,34 @@ export class PhotosController {
    */
   @Post('images/upload')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_IMAGE, files: 1 } }))
-  async upload(@Param('id', ParseIntPipe) id: number, @UploadedFile() file?: { buffer?: Buffer; originalname?: string }, @Body() body?: { main?: string }) {
+  async upload(@Param('id', ParseIntPipe) id: number, @UploadedFile() file?: { buffer?: Buffer; originalname?: string }, @Body() body?: { main?: string }, @Req() req?: { user?: { email?: string } }) {
     if (!file?.buffer?.length) throw new BadRequestException('No file uploaded');
     const main = body?.main === 'true' || body?.main === '1';
+    const before = (await this.product(id)).images || [];
     const { images } = await addUploadedPhoto(this.ds, id, file.buffer, String(file.originalname || ''), main);
+    await this.logPhotos(id, before, images, 'загрузка с компьютера', req);
     return { images };
   }
 
   /** Reorder / remove. Body: { images: string[] } — must be a subset of the current list. */
   @Put('images')
-  async set(@Param('id', ParseIntPipe) id: number, @Body() body: { images?: string[] }) {
+  async set(@Param('id', ParseIntPipe) id: number, @Body() body: { images?: string[] }, @Req() req: { user?: { email?: string } }) {
     const p = await this.product(id);
     const cur = p.images || [];
     const next = Array.isArray(body?.images) ? [...new Set(body.images.map(String))] : null;
     if (!next || next.some((x) => !cur.includes(x))) throw new BadRequestException('images must be a subset of the current list');
     await this.ds.getRepository(Product).update({ id }, { images: next });
     await removePhotoFiles(id, cur.filter((x) => !next.includes(x)));
+    await this.logPhotos(id, cur, next, 'в карточке товара', req);
     return { images: next };
   }
 
   @Delete('images')
-  async clear(@Param('id', ParseIntPipe) id: number) {
+  async clear(@Param('id', ParseIntPipe) id: number, @Req() req: { user?: { email?: string } }) {
     const p = await this.product(id);
     await this.ds.getRepository(Product).update({ id }, { images: [] });
     await removePhotoFiles(id, p.images || []);
+    await this.logPhotos(id, p.images || [], [], 'удалены все', req);
     return { images: [] };
   }
 }
