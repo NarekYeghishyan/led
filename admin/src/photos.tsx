@@ -179,6 +179,17 @@ export function ProductPhotos({ id, images: initial }: { id: number; images: str
 
   const isFileDrag = (e: DragEvent) => Array.from(e.dataTransfer.types).includes('Files');
 
+  // reordering: drag a photo onto another (it takes that place) or ‹ › — saved with the same PUT
+  const [dragFrom, setDragFrom] = useState<number | null>(null);
+  const [dragOver, setDragOver] = useState<number | null>(null);
+  function move(from: number, to: number) {
+    if (from === to || to < 0 || to >= images.length) return;
+    const next = [...images];
+    const [x] = next.splice(from, 1);
+    next.splice(to, 0, x);
+    update(next);
+  }
+
   return (
     <section className={`card ph${drag ? ' ph-drop' : ''}`} data-drop={t('photo.dropHere')}
       onDragOver={(e) => { if (!isFileDrag(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = busy || room <= 0 ? 'none' : 'copy'; setDrag(true); }}
@@ -189,17 +200,30 @@ export function ProductPhotos({ id, images: initial }: { id: number; images: str
       {images.length > 0 ? (
         <div className="ph-cur">
           {images.map((src, i) => (
-            <figure key={src} className={i === 0 ? 'main' : ''}>
-              <a href={src} onClick={(e) => { e.preventDefault(); setView(i); }}><img src={src} alt="" loading="lazy" /></a>
+            <figure key={src}
+              className={[i === 0 ? 'main' : '', dragFrom === i ? 'ph-dragging' : '', dragOver === i && dragFrom !== null && dragFrom !== i ? 'ph-over' : ''].join(' ').trim() || undefined}
+              draggable={!busy && images.length > 1}
+              onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-led-photo', String(i)); setDragFrom(i); }}
+              onDragEnd={() => { setDragFrom(null); setDragOver(null); }}
+              onDragOver={(e) => { if (dragFrom === null) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setDragOver(i); }}
+              onDrop={(e) => { if (dragFrom === null) return; e.preventDefault(); e.stopPropagation(); const f = dragFrom; setDragFrom(null); setDragOver(null); move(f, i); }}>
+              <a href={src} draggable={false} onClick={(e) => { e.preventDefault(); setView(i); }}><img src={src} alt="" loading="lazy" draggable={false} /></a>
               <figcaption>
                 {i === 0 ? <span className="tag ok">{t('photo.main')}</span>
                   : <button type="button" className="ghost" disabled={!!busy} onClick={() => update([src, ...images.filter((x) => x !== src)])}>{t('photo.makeMain')}</button>}
-                <button type="button" className="ghost bad" disabled={!!busy} title={t('photo.remove')} onClick={() => update(images.filter((x) => x !== src))}>✕</button>
+                <span className="ph-act">
+                  {images.length > 1 && <>
+                    <button type="button" className="ghost" disabled={!!busy || i === 0} title={t('photo.left')} onClick={() => move(i, i - 1)}>‹</button>
+                    <button type="button" className="ghost" disabled={!!busy || i === images.length - 1} title={t('photo.right')} onClick={() => move(i, i + 1)}>›</button>
+                  </>}
+                  <button type="button" className="ghost bad" disabled={!!busy} title={t('photo.remove')} onClick={() => update(images.filter((x) => x !== src))}>✕</button>
+                </span>
               </figcaption>
             </figure>
           ))}
         </div>
       ) : <p className="muted small">{t('photo.none')}</p>}
+      {images.length > 1 && <p className="muted small ph-order">{t('photo.dragHint')}</p>}
       {view !== null && images[view] && <Lightbox images={images} start={view} onClose={() => setView(null)} />}
 
       <div className="ph-up">

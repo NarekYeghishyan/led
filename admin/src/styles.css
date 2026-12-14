@@ -304,6 +304,14 @@ button.danger { background: var(--bad, #c62828); color: #fff; }
 .ph-cur img { display: block; width: 100%; height: 130px; object-fit: contain; }
 .ph-cur figcaption { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 6px 8px; background: var(--panel); border-top: 1px solid var(--line); }
 .ph-cur .tag { margin-left: 0; }
+.ph-cur figure { width: 170px; cursor: grab; transition: opacity .15s, box-shadow .15s, transform .15s; }
+.ph-cur figure.ph-dragging { opacity: .4; }
+.ph-cur figure.ph-over { box-shadow: 0 0 0 3px var(--accent); transform: translateY(-2px); }
+.ph-cur figcaption { padding: 6px; gap: 4px; }
+.ph-cur figcaption > button { padding: 4px 4px; font-size: 12px; white-space: nowrap; }
+.ph-cur .ph-act { display: flex; gap: 2px; margin-left: auto; }
+.ph-cur .ph-act button { padding: 3px 7px; min-width: 0; }
+.ph-order { margin: -6px 0 12px; }
 button.ghost { background: none; color: var(--accent); padding: 2px 4px; font-size: 12px; }
 button.ghost.bad { color: #c62828; }
 .ph-up { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
