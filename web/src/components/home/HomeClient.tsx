@@ -160,6 +160,11 @@ export function CreditCalc({ lang, price }: { lang: Lang; price: number }) {
   );
 }
 
+/** Part name without the Russian type words and the bracket specs: "Видеокарта 16GB Gigabyte RTX… (GDDR6X…)" → "16GB Gigabyte RTX…";
+ *  the localized role label is shown in front of it. */
+const partModel = (n: string) => n.replace(/\s*\(.*$/, '')
+  .replace(/^(?:[А-ЯЁа-яё.]+\s+)+/, '').trim() || n;
+
 /** "Top ready builds" (template index.html #topBuilds): tabs auto-rotate every 7 s (pause on hover), animated PC tower,
  *  4 spec chips, real parts (lib/builds.ts) with their links, total = sum of real prices, cart adds every part. */
 const TB: Record<string, [string, string, string]> = {
@@ -167,6 +172,9 @@ const TB: Record<string, [string, string, string]> = {
   office: ['Գրասենյակ', 'Офис', 'Office'], gamer: ['Խաղային', 'Игровой', 'Gaming'], pro: ['Ուլտրա', 'Ультра', 'Ultra'],
   kOffice: ['Աշխատանքի և ուսման համար', 'Для работы и учёбы', 'For work & study'],
   kGamer: ['Խաղերի համար', 'Для игр', 'For gaming'], kPro: ['Սթրիմի և 3D‑ի համար', 'Для стрима и 3D', 'For streaming & 3D'],
+  r_cpu: ['Պրոցեսոր', 'Процессор', 'Processor'], r_mb: ['Մայրական սալիկ', 'Мат. плата', 'Motherboard'],
+  r_ram: ['Հիշողություն', 'Память', 'Memory'], r_ssd: ['Կուտակիչ', 'Накопитель', 'Storage'], r_gpu: ['Վիդեոքարտ', 'Видеокарта', 'Graphics'],
+  r_cool: ['Հովացում', 'Охлаждение', 'Cooler'], r_psu: ['Սնուցման բլոկ', 'Блок питания', 'Power supply'], r_case: ['Իրան', 'Корпус', 'Case'],
   badge: ['Առկա է', 'В наличии', 'In stock'], parts: ['Մասերը', 'Комплектующие', 'Parts'],
   cart: ['Զամբյուղ', 'В корзину', 'Add to cart'], cfg: ['Կարգավորել', 'Настроить', 'Configure'],
   add: ['Հավաքման մասերը ավելացվեցին զամբյուղ', 'Комплектующие сборки добавлены в корзину', 'Build parts added to cart'],
@@ -217,7 +225,7 @@ export function TopBuilds({ lang, builds, cfgUrl }: { lang: Lang; builds: Build[
           <ul className="tb-spec">{b.spec.map((s, i) => <li key={i}><Icon name={TBI[i]} /><span>{s}</span></li>)}</ul>
           <details className="tb-parts" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
             <summary>{tx('parts')} ({b.parts.length})</summary>
-            <ul>{b.parts.map((p) => <li key={p.code}><a href={href(lang, `/product/${p.slug}`)}>{p.name}</a><b>{money(p.price)}</b></li>)}</ul>
+            <ul>{b.parts.map((p) => <li key={p.code}><a href={href(lang, `/product/${p.slug}`)} title={p.name}><i>{TB['r_' + p.role]?.[L] || ''}</i>{partModel(p.name)}</a><b>{money(p.price)}</b></li>)}</ul>
           </details>
           <div className="tb-buy">
             <div className="tb-pr"><b>{money(b.price)}</b><small>{tx('sum')}</small></div>
