@@ -111,6 +111,11 @@ export class AdminController {
     const page = Math.max(1, Number(q.page) || 1);
     const limit = 100;
     const qb = this.ds.getRepository(ChangeLog).createQueryBuilder('c').orderBy('c.id', 'DESC');
+    // Source: Access sync (default) / site + admin edits / all.
+    const ACCESS = "(c.entity IN ('products','categories','currencies') OR c.entity LIKE 't:%')";
+    const src = q.src || 'access';
+    if (src === 'access') qb.andWhere(ACCESS);
+    else if (src === 'site') qb.andWhere(`NOT ${ACCESS}`);
     if (q.entity && q.entity !== 'tables') qb.andWhere('c.entity = :entity', { entity: q.entity });
     if (q.action) qb.andWhere('c.action = :action', { action: q.action });
     if (q.from) qb.andWhere('c.at >= :from', { from: q.from });

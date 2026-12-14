@@ -468,7 +468,12 @@ export function LogsPage() {
       <p className="muted">{t('logs.note')}</p>
       <div className="filters">
         <input placeholder={t('logs.search')} value={search} onChange={(e) => setSearch(e.target.value)} />
-        <select value={params.get('entity') || ''} onChange={(e) => set({ entity: e.target.value })}>
+        <select value={params.get('src') || 'access'} onChange={(e) => set({ src: e.target.value === 'access' ? '' : e.target.value, entity: '' })}>
+          <option value="access">{t('logs.srcAccess')}</option>
+          <option value="site">{t('logs.srcSite')}</option>
+          <option value="all">{t('logs.srcAll')}</option>
+        </select>
+        <select value={params.get('entity') || ''} onChange={(e) => { const v = e.target.value; set(v && !/^(products|categories|currencies|tables|t:)/.test(v) ? { entity: v, src: 'all' } : { entity: v }); }}>
           <option value="">{t('logs.allEntities')}</option>
           {['products', 'categories', 'currencies', 'site_category', 'site_icon', 'product_site_category'].map((e) => <option key={e} value={e}>{t(`entity.${e}` as TKey)}</option>)}
           {tables && tables.length > 0 && <option value="tables">{t('logs.allTables')}</option>}
