@@ -236,3 +236,5 @@ html{scroll-behavior:smooth}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 [id]{scroll-margin-top:calc(var(--hdr,130px) + 16px)}
 .allspec svg.i.i{transform:rotate(90deg)}
+/* Card hover panel (.more-info) of the last grid row hangs below main: keep the footer under main so it is not cut */
+footer{z-index:0}
