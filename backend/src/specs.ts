@@ -22,16 +22,28 @@ export const SPECS: Record<string, SpecDef> = {
   cpu_ghz: { names: ['Частота', 'Հաճախականություն', 'Clock'], group: 'cpu', num: true },
   cache_mb: { names: ['Кэш', 'Քեշ', 'Cache'], group: 'cpu', num: true },
   pack: { names: ['Комплектация', 'Կոմպլեկտացիա', 'Packaging'], group: 'cpu' },
+  igpu: { names: ['Встроенная графика', 'Ներկառուցված գրաֆիկա', 'Integrated graphics'], group: 'cpu' },
+  bus_gts: { names: ['Шина', 'Անվադող', 'Bus'], group: 'cpu', noFilter: true },
+  cooler_socket: { names: ['Совместимость с сокетами', 'Սոկետների համատեղելիություն', 'Socket support'], group: 'cpu' },
+  tdp: { names: ['Отвод тепла (TDP)', 'Ջերմահեռացում (TDP)', 'Heat dissipation (TDP)'], group: 'cpu', num: true },
   screen: { names: ['Диагональ', 'Անկյունագիծ', 'Screen size'], group: 'display', num: true },
   resolution: { names: ['Разрешение', 'Լուծաչափ', 'Resolution'], group: 'display' },
   panel: { names: ['Матрица', 'Մատրիցա', 'Panel'], group: 'display' },
   hz: { names: ['Частота обновления', 'Թարմացման հաճախականություն', 'Refresh rate'], group: 'display', num: true },
   response: { names: ['Время отклика', 'Արձագանքման ժամանակ', 'Response time'], group: 'display', num: true },
   touch: { names: ['Сенсорный экран', 'Սենսորային էկրան', 'Touch screen'], group: 'display' },
+  aspect: { names: ['Соотношение сторон', 'Կողմերի հարաբերակցություն', 'Aspect ratio'], group: 'display' },
+  contrast: { names: ['Контрастность', 'Կոնտրաստ', 'Contrast'], group: 'display', noFilter: true },
+  hdr: { names: ['HDR', 'HDR', 'HDR'], group: 'display' },
+  speakers: { names: ['Встроенные динамики', 'Ներկառուցված բարձրախոսներ', 'Built-in speakers'], group: 'display' },
   ram: { names: ['Оперативная память', 'Օպերատիվ հիշողություն', 'Memory (RAM)'], group: 'memory', num: true },
   capacity: { names: ['Объём', 'Ծավալ', 'Capacity'], group: 'memory', num: true },
   mem_type: { names: ['Тип памяти', 'Հիշողության տեսակ', 'Memory type'], group: 'memory' },
   mhz: { names: ['Частота памяти', 'Հիշողության հաճախականություն', 'Memory speed'], group: 'memory', num: true },
+  kit: { names: ['Комплект модулей', 'Մոդուլների հավաքածու', 'Kit'], group: 'memory' },
+  ram_slots: { names: ['Слоты памяти', 'Հիշողության սլոտներ', 'Memory slots'], group: 'memory', num: true },
+  m2_slots: { names: ['Слоты M.2', 'M.2 սլոտներ', 'M.2 slots'], group: 'memory', num: true },
+  max_capacity: { names: ['Макс. объём диска', 'Սկավառակի առավ. ծավալ', 'Max drive capacity'], group: 'memory', num: true },
   storage: { names: ['Накопитель', 'Կուտակիչ', 'Storage'], group: 'memory', num: true },
   storage_type: { names: ['Тип накопителя', 'Կուտակիչի տեսակ', 'Storage type'], group: 'memory' },
   form: { names: ['Форм-фактор', 'Ձևաչափ', 'Form factor'], group: 'body' },
@@ -44,20 +56,37 @@ export const SPECS: Record<string, SpecDef> = {
   write_mb: { names: ['Скорость записи', 'Գրառման արագություն', 'Write speed'], group: 'memory', num: true, noFilter: true },
   gpu: { names: ['Видеокарта', 'Վիդեոքարտ', 'Graphics'], group: 'graphics' },
   gpu_model: { names: ['Модель графики', 'Գրաֆիկայի մոդել', 'Graphics model'], group: 'graphics', noFilter: true },
+  vram: { names: ['Видеопамять', 'Վիդեոհիշողություն', 'Video memory'], group: 'graphics', num: true },
+  vram_type: { names: ['Тип видеопамяти', 'Վիդեոհիշողության տեսակ', 'Video memory type'], group: 'graphics' },
+  bus_bit: { names: ['Шина памяти', 'Հիշողության անվադող', 'Memory bus'], group: 'graphics', num: true },
+  video_out: { names: ['Видеовыходы', 'Վիդեոելքեր', 'Video outputs'], group: 'ports', noFilter: true },
   os: { names: ['Операционная система', 'Օպերացիոն համակարգ', 'Operating system'], group: 'main' },
   power_w: { names: ['Мощность', 'Հզորություն', 'Power'], group: 'power', num: true },
   power_va: { names: ['Мощность (ВА)', 'Հզորություն (ՎԱ)', 'Power (VA)'], group: 'power', num: true },
   cert: { names: ['Сертификат 80+', '80+ սերտիֆիկատ', '80+ certificate'], group: 'power' },
+  atx_ver: { names: ['Стандарт ATX', 'ATX ստանդարտ', 'ATX standard'], group: 'power' },
+  outlets: { names: ['Розетки', 'Վարդակներ', 'Outlets'], group: 'power', num: true },
+  battery: { names: ['Типоразмер', 'Չափս', 'Size'], group: 'power' },
+  chem: { names: ['Тип батарейки', 'Մարտկոցի տեսակ', 'Battery type'], group: 'power' },
+  channels: { names: ['Акустическая система', 'Ակուստիկ համակարգ', 'Speaker system'], group: 'main' },
   ports: { names: ['Порты', 'Պորտեր', 'Ports'], group: 'ports', num: true },
   lan: { names: ['Скорость сети', 'Ցանցի արագություն', 'Network speed'], group: 'ports' },
   poe: { names: ['PoE', 'PoE', 'PoE'], group: 'ports' },
   wifi: { names: ['Wi-Fi', 'Wi-Fi', 'Wi-Fi'], group: 'ports' },
   wireless: { names: ['Беспроводная', 'Անլար', 'Wireless'], group: 'ports' },
   usb: { names: ['USB', 'USB', 'USB'], group: 'ports' },
+  conn: { names: ['Подключение', 'Միացում', 'Connection'], group: 'ports' },
+  buttons: { names: ['Кнопки', 'Կոճակներ', 'Buttons'], group: 'main', num: true },
+  layout: { names: ['Раскладка', 'Դասավորություն', 'Layout'], group: 'main' },
+  mech: { names: ['Механическая', 'Մեխանիկական', 'Mechanical'], group: 'main' },
   dpi: { names: ['Разрешение сенсора', 'Սենսորի լուծաչափ', 'Sensor DPI'], group: 'main', num: true },
   length: { names: ['Длина', 'Երկարություն', 'Length'], group: 'body', num: true },
   psu: { names: ['Блок питания', 'Սնուցման բլոկ', 'Power supply'], group: 'body' },
   window: { names: ['Боковое окно', 'Կողային պատուհան', 'Side window'], group: 'body' },
+  fan_mm: { names: ['Размер вентилятора', 'Օդափոխիչի չափս', 'Fan size'], group: 'body', num: true },
+  pwm: { names: ['PWM-управление', 'PWM կառավարում', 'PWM control'], group: 'body' },
+  heatsink: { names: ['Радиатор', 'Ռադիատոր', 'Heatsink'], group: 'body' },
+  material: { names: ['Материал', 'Նյութ', 'Material'], group: 'body', noFilter: true },
   rgb: { names: ['Подсветка', 'Լուսավորություն', 'Lighting'], group: 'body' },
   color: { names: ['Цвет', 'Գույն', 'Colour'], group: 'body' },
 };
@@ -66,7 +95,7 @@ export type Specs = Record<string, string>;
 
 /** Display order for numbers: "512 GB" < "1 TB". Used to sort filter values. */
 export function specNum(key: string, v: string): number {
-  const m = /([\d.]+)\s*(TB|GB|MB|GHz|MHz|Hz|ms|W|VA|m|″|rpm|DPI)?/i.exec(v);
+  const m = /([\d.]+)\s*(TB|GB|MB|GHz|MHz|Hz|ms|W|VA|mm|m|″|rpm|DPI|bit)?/i.exec(v);
   if (!m) return NaN;
   const n = Number(m[1]);
   return /^TB$/i.test(m[2] || '') ? n * 1024 : n;
@@ -79,7 +108,9 @@ const KINDS: [RegExp, string][] = [
   [/^Процессор/i, 'cpu'], [/^Мат\.? ?плата|^Материнская/i, 'board'], [/^Блок питания/i, 'psu'], [/^Накопитель/i, 'ssd'],
   [/^Жесткий диск внешний корпус/i, 'enclosure'], [/^Жесткий диск/i, 'hdd'], [/^Флешка|^Карта памяти/i, 'flash'],
   [/^Видеокарта/i, 'gpu'], [/^Коммуникатор USB|^Карт-ридер|^Док-станция/i, 'hub'], [/^Коммуникатор/i, 'switch'],
-  [/^ИБП|^Источник/i, 'ups'], [/^Мышь/i, 'mouse'], [/^Клавиатура/i, 'keyboard'], [/^Корпус/i, 'case'], [/^Кабель|^Удлинитель|^Переходник|^Адаптер/i, 'cable'],
+  [/^ИБП|^Источник/i, 'ups'], [/^Кулер/i, 'cooler'], [/^Колонки|^Акустическ/i, 'speakers'], [/^Наушники|^Гарнитура/i, 'headset'],
+  [/^Сетевая карта/i, 'netcard'], [/^Точка доступа|^Роутер|^Маршрутизатор/i, 'router'], [/^Сетевой фильтр|^Удлинитель сетевой/i, 'surge'],
+  [/^Веб-?камера/i, 'webcam'], [/^Батарейк|^Аккумулятор AA/i, 'battery'], [/^Мышь/i, 'mouse'], [/^Клавиатура/i, 'keyboard'], [/^Корпус/i, 'case'], [/^Кабель|^Удлинитель|^Переходник|^Адаптер/i, 'cable'],
 ];
 
 const kindOf = (name: string) => KINDS.find(([re]) => re.test(name))?.[1] ?? null;
@@ -226,6 +257,111 @@ export function parseSpecs(name: string): Specs {
     const f = /\b(Full\s?Tower|Midi\s?Tower|Mini\s?Tower|Micro\s?ATX|mATX|Mini-?ITX|Slim)/i.exec(all);
     if (f) s.form = f[1].replace(/\s+/g, '').replace(/^(\w)(\w+)Tower$/i, (_, a, b) => `${a.toUpperCase()}${b.toLowerCase()} Tower`);
   }
+  // ---- 2026-12-14: rules from the "unparsed specs" report (admin /spec-report)
+  const has = (re: RegExp) => parts.some((p) => re.test(p));
+  const lanOf = (x: string) => { const g = /\b(\d+(?:\.\d)?)\s?G(?:b|bE)?\s?LAN\b/i.exec(x); return g ? `${Number(g[1])} Gbit/s` : /\bGbLAN\b|10\/100\/1000|Gigabit/i.test(x) ? '1 Gbit/s' : /10\/100\b/.test(x) ? '100 Mbit/s' : ''; };
+  const usbOf = (x: string) => {
+    const v = /USB\s?(\d\.\d)(?:\s*Gen\s?(\d(?:x\d)?))?/i.exec(x);
+    if (v) return `USB ${v[1]}${v[2] ? ` Gen ${v[2]}` : ''}`;
+    return /USB-?C|Type-?C/i.test(x) ? 'USB-C' : /\bUSB\b/i.test(x) ? 'USB' : '';
+  };
+  const vout = parts.filter((p) => /^(\d\s?x\s?)?(HDMI|DP|VGA|DVI)(\s?\/\s?(\d\s?x\s?)?(HDMI|DP|VGA|DVI|USB-C|USB-Hub))*$/i.test(p)).join('/');
+  if (kind === 'cpu') {
+    const gts = /\b(\d{1,2}(?:\.\d)?)\s?GT\/s\b/i.exec(all);
+    if (gts) s.bus_gts = `${gts[1]} GT/s`;
+    if (has(/^GPU$/i)) s.igpu = 'yes';
+    else if (/Intel/i.test(all) && /\b\d{4,5}K?F\b/.test(head)) s.igpu = 'no';
+    if (s.socket === undefined) { const k = /\bS-?(\d{4})\b/.exec(all); if (k) s.socket = `LGA${k[1]}`; }
+  }
+  if (kind === 'board') {
+    const rs = /\b(\d)\s?x?\s?DDR\d\b/i.exec(m ? m[2] : '');
+    if (rs) s.ram_slots = rs[1];
+    const m2 = /\b(\d)\s?x\s?M\.2\b/i.exec(all);
+    if (m2) s.m2_slots = m2[1];
+    if (!s.mem_type) { const d = /\bDDR(\d)\b/i.exec(all); if (d) s.mem_type = `DDR${d[1]}`; }
+  }
+  if (['board', 'pc', 'netcard', 'router'].includes(kind || '')) { const l = lanOf(all); if (l) s.lan = l; }
+  if (vout && ['board', 'gpu', 'monitor', 'pc'].includes(kind || '')) s.video_out = vout.replace(/\s+/g, '');
+  if (kind === 'monitor') {
+    const ar = parts.find((p) => /^\d{2}:\d$/.test(p));
+    if (ar) s.aspect = ar;
+    const cr = parts.find((p) => /^\d+M?:1$/i.test(p));
+    if (cr) s.contrast = cr.toUpperCase();
+    const hdr = /\b(HDR\s?\d{2,4})\b/i.exec(all);
+    if (hdr) s.hdr = hdr[1].toUpperCase().replace(/\s/g, '');
+    if (has(/^Speakers$/i)) s.speakers = 'yes';
+  }
+  if (kind === 'gpu') {
+    const vr = /^Видеокарта\s+(\d{1,2})\s?GB/i.exec(name);
+    if (vr) s.vram = `${vr[1]} GB`;
+    const vt = /\b(G?DDR\d[XW]?)\b/i.exec(m ? m[2] : '');
+    if (vt) s.vram_type = vt[1].toUpperCase();
+    const bb = /\b(\d{2,4})\s?-?bit\b/i.exec(all);
+    if (bb) s.bus_bit = `${bb[1]} bit`;
+  }
+  if (kind === 'cooler') {
+    const t = /TDP\s*(?:up\s*to\s*)?(\d{2,3})\s?W/i.exec(all);
+    if (t) s.tdp = `${t[1]} W`;
+    const u = /Universal\s+socket\s+([^,)]+)/i.exec(all);
+    if (u) s.cooler_socket = /AMD/i.test(u[1]) ? 'Intel / AMD' : /INTEL/i.test(u[1]) ? 'Intel' : 'AMD';
+    if (/\bPWM\b/i.test(all)) s.pwm = 'yes';
+  }
+  if (kind === 'cooler' || kind === 'psu' || kind === 'case') {
+    const f = /\b(\d{2,3})\s?mm\b/i.exec(m ? m[2] : '');
+    if (f && Number(f[1]) >= 40) s.fan_mm = `${f[1]} mm`;
+  }
+  if (kind === 'psu') { const a = /\bATX\s?(3\.\d|2\.\d{1,2})\b/i.exec(all); if (a) s.atx_ver = `ATX ${a[1]}`; }
+  if (kind === 'hdd') { const c = /\b(\d{2,3})\s?MB\b/i.exec(m ? m[2] : ''); if (c) s.cache_mb = `${c[1]} MB`; }
+  if (kind === 'ram') {
+    const k = /\b(\d)\s?x\s?(\d{1,2})\s?GB\b/i.exec(all);
+    if (k) s.kit = `${k[1]}×${k[2]} GB`;
+    if (/heatsink|радиатор/i.test(all)) s.heatsink = 'yes';
+  }
+  if (kind === 'enclosure') {
+    const c = /up\s*to\s*(\d{1,2})\s?TB/i.exec(all);
+    if (c) s.max_capacity = `${c[1]} TB`;
+  }
+  if (['flash', 'hub', 'enclosure', 'netcard'].includes(kind || '')) {
+    // hubs: "USB 3.0 Type-A to 4xUSB 3.0 Type-A Ports" → the upstream side (before " to ")
+    const u = usbOf(kind === 'hub' ? (all.split(/\s+to\s+/i)[0].replace(/^[^(]*\(/, '') || all) : (m ? m[2] : all));
+    if (u) s.usb = u;
+  }
+  if (kind === 'hub' || kind === 'surge') {
+    const n = [...(m ? m[2] : '').matchAll(/\b(\d{1,2})\s?x\s?(?:USB|Type|SD|TF|HDMI|RJ)/gi)].reduce((a, x) => a + Number(x[1]), 0);
+    if (n) s.ports = String(n);
+  }
+  if (['mouse', 'keyboard', 'headset', 'speakers', 'webcam'].includes(kind || '')) {
+    const c = /bluetooth/i.test(all) ? 'Bluetooth' : /\bUSB\b/i.test(all) ? 'USB' : /3\.5\s?mm|jack/i.test(all) ? '3.5 mm' : '';
+    if (c) s.conn = c;
+  }
+  if (kind === 'mouse') { const b = /\b(\d{1,2})\s?\+\s?(\d)\s?keys?\b/i.exec(all); if (b) s.buttons = String(Number(b[1]) + Number(b[2])); else { const b2 = /\b(\d{1,2})\s?(?:keys|buttons)\b/i.exec(all); if (b2) s.buttons = b2[1]; } }
+  if (kind === 'keyboard') {
+    const l = /\b(US\/RU|RU\/US|US|RU|UK|DE)\s+Layout\b/i.exec(all);
+    if (l) s.layout = l[1].toUpperCase().replace('RU/US', 'US/RU');
+    if (/mechanical|механич/i.test(all)) s.mech = 'yes';
+  }
+  if (kind === 'speakers') {
+    const ch = parts.find((p) => /^[1-7]\.[01]$/.test(p));
+    if (ch) s.channels = ch;
+    const pw = /\b(\d)\s?x\s?(\d{1,3}(?:\.\d)?)\s?W\b/i.exec(all), one = /(?:^|[\s(,])(\d{1,3}(?:\.\d)?)\s?W\b/i.exec(m ? m[2] : '');
+    if (pw) s.power_w = `${Math.round(Number(pw[1]) * Number(pw[2]) * 10) / 10} W`; else if (one) s.power_w = `${Number(one[1])} W`;
+  }
+  if (kind === 'surge') {
+    const o = /\b(\d{1,2})\s+(?:Universal\s+)?Sockets?\b/i.exec(all);
+    if (o) s.outlets = o[1];
+    const len = /\b(\d{1,2}(?:\.\d{1,2})?)\s?m\b/i.exec(m ? m[2] : '');
+    if (len) s.length = `${Number(len[1])} m`;
+  }
+  if (kind === 'webcam') { const r = /\b(4K|Full\s?HD|HD)\b/i.exec(head); if (r) s.resolution = r[1].replace(/\s/g, '').replace(/^fullhd$/i, 'Full HD').toUpperCase().replace('FULLHD', 'Full HD'); }
+  if (kind === 'battery') {
+    const z = /\b(AAA|AA|CR\d{4}|9V|C|D)\b/.exec(head.replace(/^Батарейк\S*\s+\S+\s*/i, ''));
+    if (z) s.battery = z[1];
+    const c = /\b(Alkaline|Lithium|Li-?ion|NiMH|Zinc)\b/i.exec(all);
+    if (c) s.chem = c[1][0].toUpperCase() + c[1].slice(1).toLowerCase();
+  }
+  const mat = parts.find((p) => /^(Aluminum|Aluminium|ABS|Plastic|Metal|Steel)\b/i.test(p) && p.length <= 30);
+  if (mat && ['hub', 'enclosure', 'case', 'cable'].includes(kind || '')) s.material = mat.replace(/\u200b/g, '').replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\bAbs\b/g, 'ABS');
+
   if (/\b(A?RGB)\b/.test(all) && ['case', 'mouse', 'keyboard'].includes(kind || '')) s.rgb = 'RGB';
 
   // ---- colour: last part that starts with a known colour
@@ -240,6 +376,18 @@ export function parseSpecs(name: string): Specs {
 const TAKEN: [RegExp, string][] = [
   [/^\d{3,5}\s*(\/\s*\d{3,5})?\s*MB(ps|\/s)$/i, 'read_mb'], [/^(TLC|QLC|MLC|SLC)?\s*3D(\s*(TLC|QLC|MLC|SLC|NAND))?$/i, 'nand'],
   [/^PCI-?E\b/i, 'iface'],
+  [/^S-?\d{3,4}(v2)?$|^LGA\s?\d{3,4}$/i, 'socket'], [/^\d{3,4}\s*x\s*\d{3,4}$/i, 'resolution'], [/^(\d\s?x?\s?)?DDR\d$/i, 'ram_slots'],
+  [/^\d\s?x\s?M\.2$/i, 'm2_slots'], [/^(\d+(\.\d)?)?\s?Gb(E)?\s?LAN$|^10\/100(\/1000)?$/i, 'lan'], [/^\d{1,2}(\.\d)?\s?GT\/s$/i, 'bus_gts'],
+  [/^GPU$/i, 'igpu'], [/^(AC|AX|BE|AXE)\d{3,5}$|^Wi-?Fi\s?\d[E]?$/i, 'wifi'], [/^(Midi|Mini|Micro|E)?-?ATX$/i, 'form'],
+  [/^w\/o\s+PSU$|^без\s+БП$/i, 'psu'], [/^(TG\s+)?Side\s+(TG|Window)$|^TG\s+Side\s+Window$|^Window$/i, 'window'],
+  [/^\d{1,2}\s?x\s?(USB|Type|SD|TF|HDMI|RJ)/i, 'ports'], [/^Universal\s+socket/i, 'cooler_socket'], [/^TDP/i, 'tdp'], [/^PWM$/i, 'pwm'], [/^\d{2,3}\s?mm$/i, 'fan_mm'],
+  [/^(\d\s?x\s?)?(HDMI|DP|VGA|DVI)(\s?\/\s?(\d\s?x\s?)?(HDMI|DP|VGA|DVI|USB-C|USB-Hub))*$/i, 'video_out'], [/^\d+M?:1$/i, 'contrast'],
+  [/^HDR\s?\d+$/i, 'hdr'], [/^Speakers$/i, 'speakers'], [/^G?DDR\d[XW]?$/i, 'vram_type'], [/^\d{2,4}\s?-?bit$/i, 'bus_bit'],
+  [/^ATX(\s?\d\.\d+)?$/i, 'atx_ver'], [/^\d{2,3}\s?MB$/i, 'cache_mb'], [/^\d\s?x\s?\d{1,2}\s?GB$/i, 'kit'], [/^Heatsink$/i, 'heatsink'],
+  [/^up\s*to\s*\d+\s?TB$/i, 'max_capacity'], [/^USB/i, 'usb'], [/^USB$|^Bluetooth|^3\.5\s?mm/i, 'conn'], [/keys?$/i, 'buttons'],
+  [/Layout$/i, 'layout'], [/^Mechanical$/i, 'mech'], [/^[1-7]\.[01]$/, 'channels'], [/^\d\s?x\s?\d+(\.\d)?\s?W$|^\d+\s?W$/i, 'power_w'],
+  [/Sockets?\b/i, 'outlets'], [/^\d+(\.\d+)?\s?m$/i, 'length'], [/^(Alkaline|Lithium|Li-?ion|NiMH|Zinc)$/i, 'chem'],
+  [/^(Aluminum|Aluminium|ABS|Plastic|Metal|Steel)\b/i, 'material'], [/^\d{3,5}\s?MHz$/i, 'mhz'], [/^\d{2}:\d$/, 'aspect'],
 ];
 export function otherOf(name: string, specs: Specs = parseSpecs(name)): string {
   const m = /^(.*?)\s*\(([^()]*)\)\s*$/.exec(name);
