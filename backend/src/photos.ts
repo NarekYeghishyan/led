@@ -380,12 +380,33 @@ function pageImages(html: string, base: string, codes: string[]): string[] {
   return [...new Set(out)].slice(0, 10);
 }
 
+/** Every content picture of a page (fallback for a pasted link): <img> src / data-src / srcset + image URLs in the HTML. */
+function allPageImages(html: string, base: string): string[] {
+  const found: string[] = [];
+  const push = (v: string) => { try { found.push(new URL(v.trim().replace(/&amp;/g, '&'), base).toString()); } catch { /* skip */ } };
+  for (const m of html.matchAll(/<img\b[^>]*>/gi)) {
+    for (const a of m[0].matchAll(/(?:src|data-src|data-zoom-image|data-large|data-original|data-lazy|srcset|data-srcset)\s*=\s*["']([^"']+)["']/gi)) {
+      for (const part of a[1].split(',')) { const u = part.trim().split(/\s+/)[0]; if (u && !u.startsWith('data:')) push(u); }
+    }
+  }
+  for (const m of html.matchAll(/["'(]((?:https?:)?\/?[^"'()\s<>]+\.(?:jpe?g|png|webp|avif))(?:\?[^"'()\s<>]*)?["')]/gi)) push(m[1]);
+  const all = [...new Set(found)].filter((u) => /^https?:/.test(u) && !/\.(svg|gif)(\?|$)|logo|icon|sprite|flag|langs?\/|avatar|banner|matomo|pixel|analytics|placeholder|loading/i.test(u));
+  const full = new Set(all);
+  const list = all.filter((u) => !(/_thumb\./i.test(u) && full.has(u.replace(/_thumb\./i, '.'))));
+  const score = (u: string) => (/product|goods|gallery|item|detail|catalog|upload/i.test(u) ? 0 : 1) + (/thumb|small|_s\.|mini/i.test(u) ? 1 : 0);
+  return list.map((u, i) => ({ u, i })).sort((a, b) => score(a.u) - score(b.u) || a.i - b.i).map((x) => x.u).slice(0, 24);
+}
+
 /** A pasted/found URL: an image itself, or a page whose declared images become candidates. */
 async function fromUrl(raw: string, codes: string[], timeoutMs = 8000): Promise<Candidate[]> {
   const f = await safeFetch(raw, Math.max(MAX_HTML, MAX_IMAGE), 'text/html,image/*;q=0.9,*/*;q=0.5', timeoutMs);
   if (sniffImage(f.body) || f.type.startsWith('image/')) return [{ url: f.url, source: 'url' }];
   if (!f.type.includes('html')) throw new BadRequestException('URL is neither a web page nor an image');
-  const imgs = pageImages(f.body.toString('utf8'), f.url, codes);
+  const html = f.body.toString('utf8');
+  let imgs = pageImages(html, f.url, codes);
+  // page declares nothing (no og:image / JSON-LD, file names without the model code, e.g. orico.cc):
+  // take every picture of the page, product-looking paths first — size check + AI rating drop menu banners and logos
+  if (!imgs.length) imgs = allPageImages(html, f.url);
   if (!imgs.length) throw new BadRequestException('No product images found on that page');
   return imgs.map((url) => ({ url, page: f.url, source: 'url' }));
 }
