@@ -3,6 +3,8 @@
  * Cached with tags: NestJS can refresh them through /internal/revalidate (tags 'categories', 'products').
  */
 import 'server-only';
+import { headers } from 'next/headers';
+import { swapHy } from './i18n';
 
 const API = process.env.API_ORIGIN ?? 'https://led.creativeweb.am';
 
@@ -35,7 +37,11 @@ async function get<T>(path: string, tags: string[], revalidate: number): Promise
   const res = await fetch(`${API}/api${path}`, { next: { revalidate, tags }, headers: { accept: 'application/json' } });
   if (res.status === 404) throw new NotFound(path);
   if (!res.ok) throw new Error(`API ${path}: ${res.status}`);
-  return res.json() as Promise<T>;
+  const d = (await res.json()) as T;
+  // HY pages arrive through proxy.ts's internal rewrite, marked with x-led-lang-rewrite: 1 → Armenian product names
+  let hy = false;
+  try { hy = (await headers()).get('x-led-lang-rewrite') === '1'; } catch { /* outside a request */ }
+  return hy ? swapHy(d) : d;
 }
 
 export class NotFound extends Error {}

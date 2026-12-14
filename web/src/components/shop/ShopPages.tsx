@@ -7,7 +7,7 @@
  * real orders (step 10): checkout = /checkout, 1-click = components/orders/Orders.tsx.
  */
 import { useEffect, useState } from 'react';
-import { href, money, pick, specValue, t, type Lang, type TKey } from '@/lib/i18n';
+import { href, money, pageHy, pick, specValue, swapHy, t, type Lang, type TKey } from '@/lib/i18n';
 import { add, codeOf, get, set, toast, toggle, type StoreItem, type StoreKey } from '@/lib/store';
 import { Icon } from '../Icon';
 import { openOneClick } from '../orders/Orders';
@@ -195,7 +195,7 @@ export function ComparePage({ lang }: { lang: Lang }) {
   useEffect(() => {
     if (!codes) return;
     fetch(`/api/shop/products/by-ids?codes=${codes}&full=1`).then((r) => (r.ok ? r.json() : null))
-      .then((j: { items: Full[] } | null) => { if (j) setFull(new Map(j.items.map((x) => [x.code, x]))); }).catch(() => {});
+      .then((j: { items: Full[] } | null) => { if (j) setFull(new Map((pageHy() ? swapHy(j) : j).items.map((x) => [x.code, x]))); }).catch(() => {});
   }, [codes]);
   if (!v) return <Head lang={lang} icon="cmp" title={t(lang, 'cmpH')} />;
   if (!v.length) return <><Head lang={lang} icon="cmp" title={t(lang, 'cmpH')} /><Empty lang={lang} icon="cmp" h="emptyCmp" p="emptyCmpP" /></>;

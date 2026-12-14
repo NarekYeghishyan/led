@@ -304,3 +304,17 @@ export function specValue(lang: Lang, k: string, v: string) {
   return v;
 }
 
+
+/** HY pages: product `name` ← `nameHy` (Access Марка2, sent by the API) everywhere in an API answer. */
+export function swapHy<T>(d: T): T {
+  if (Array.isArray(d)) return d.map(swapHy) as T;
+  if (d && typeof d === 'object') {
+    const o: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(d)) o[k] = swapHy(v);
+    if (typeof o.nameHy === 'string' && o.nameHy && typeof o.name === 'string') o.name = o.nameHy;
+    return o as T;
+  }
+  return d;
+}
+/** browser: is this an Armenian page (`<html lang="hy">`)? */
+export const pageHy = () => typeof document !== 'undefined' && document.documentElement.lang === 'hy';

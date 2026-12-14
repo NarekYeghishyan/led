@@ -1,4 +1,5 @@
 'use client';
+import { pageHy, swapHy } from './i18n';
 /**
  * Cart / favourites / compare in localStorage — same keys and item shape as the static templates (shop_shared.html:
  * { id, t, img, spec, p, q? }), so the static cart.html / favorites.html / compare.html pages show what was added here.
@@ -71,7 +72,8 @@ export async function syncStore(url: (slug: string) => string) {
     try {
       const r = await fetch(`/api/shop/products/by-ids?codes=${codes.join(',')}`, { cache: 'no-store' });
       if (!r.ok) return res;
-      const j = (await r.json()) as { items: Card[]; gone: number[] };
+      let j = (await r.json()) as { items: Card[]; gone: number[] };
+      if (pageHy()) j = swapHy(j);
       cards = new Map(j.items.map((c) => [c.code, c]));
       gone = new Set(j.gone);
     } catch { return res; }

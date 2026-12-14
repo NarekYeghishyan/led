@@ -46,6 +46,17 @@ const slugOf = (p: { code: number; name: string; customSlug?: string | null }) =
 
 // ---------------------------------------------------------------- caches (one API instance)
 
+/** Armenian product names: Access `Товары`.`Марка2` (mirror_rows), code → name; refreshed every 60 s. The site shows them on HY pages. */
+let hyNames = new Map<number, string>(), hyAt = 0, hyLoading: Promise<void> | null = null;
+async function loadHyNames(ds: DataSource) {
+  if (Date.now() - hyAt < 60000) return;
+  hyLoading ||= ds.query(`SELECT key, data->>'Марка2' AS n FROM mirror_rows WHERE tbl = 'Товары' AND deleted_at IS NULL AND COALESCE(data->>'Марка2', '') <> ''`)
+    .then((rows: { key: string; n: string }[]) => { hyNames = new Map(rows.map((r) => [Number(r.key), r.n.trim()])); hyAt = Date.now(); })
+    .catch(() => {}).finally(() => { hyLoading = null; });
+  await hyLoading;
+}
+const hyOf = (code: number) => hyNames.get(code) || null;
+
 type Cat = { id: number; parentId: number | null; slug: string; names: [string, string, string]; visible: boolean; sort: number; filterKeys: string[] | null };
 type Tree = { byId: Map<number, Cat>; kids: Map<number | null, Cat[]>; at: number };
 type Rates = { map: Map<number, number>; at: number };
@@ -405,8 +416,9 @@ export class StorefrontController {
       images: string[]; price: string; unit: string | null })[] = await this.ds.query(
       `SELECT ${PUBLIC_COLS}, ${StorefrontController.PRICE} AS price FROM products p WHERE p.id = ANY($3::int[])`, [cids, rates, ids]);
     const byId = new Map(rows.map((r) => [r.id, r]));
+    await loadHyNames(this.ds);
     return ids.map((id) => byId.get(id)).filter((r): r is NonNullable<typeof r> => !!r).map((r) => ({
-      code: r.code, slug: slugOf(r), name: r.name, brand: brandOf(r.name), price: Number(r.price), unit: r.unit,
+      code: r.code, slug: slugOf(r), name: r.name, nameHy: hyOf(r.code), brand: brandOf(r.name), price: Number(r.price), unit: r.unit,
       stock: stockOf(r.quantity), image: r.images?.[0] ?? null, section: sectionOf(r.id), oldPrice: oldOf(r.oldPrice, Number(r.price)),
       specs: cardSpecs(r.name, allSpecs),
     }));
@@ -556,8 +568,9 @@ export class StorefrontController {
     const edit = specEditsOf(p.name) || {};
     /** product page rows that are not name specs: admin value wins, '' hides the row */
     const fix = (k: string, v: unknown) => (edit[k] !== undefined ? edit[k] || null : v ? String(v) : null);
+    await loadHyNames(this.ds);
     return {
-      code: p.code, slug: slugOf(p), name: p.name, brand: brandOf(p.name), price: Number(p.price), currency: 'AMD', unit: p.unit,
+      code: p.code, slug: slugOf(p), name: p.name, nameHy: hyOf(p.code), brand: brandOf(p.name), price: Number(p.price), currency: 'AMD', unit: p.unit,
       stock: stockOf(p.quantity), images: p.images || [], barcode: fix('_barcode', p.barcode),
       other: fix('_other', otherOf(p.name, specsOf(p.name))),
       description: p.description || null, seoTitle: p.seoTitle || null, seoDescription: p.seoDescription || null,

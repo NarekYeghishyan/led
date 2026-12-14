@@ -163,7 +163,7 @@ export function CreditCalc({ lang, price }: { lang: Lang; price: number }) {
 /** Part name without the Russian type words and the bracket specs: "Видеокарта 16GB Gigabyte RTX… (GDDR6X…)" → "16GB Gigabyte RTX…";
  *  the localized role label is shown in front of it. */
 const partModel = (n: string) => n.replace(/\s*\(.*$/, '')
-  .replace(/^(?:[А-ЯЁа-яё.]+\s+)+/, '').trim() || n;
+  .replace(/^(?:[А-ЯЁа-яё\u0531-\u0587.-]+\s+)+/, '').trim() || n;
 
 /** "Top ready builds" (template index.html #topBuilds): tabs auto-rotate every 7 s (pause on hover), animated PC tower,
  *  4 spec chips, real parts (lib/builds.ts) with their links, total = sum of real prices, cart adds every part. */
