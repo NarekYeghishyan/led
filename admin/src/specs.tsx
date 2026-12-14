@@ -2,7 +2,7 @@
  * Admin "Характеристики" (backend spec-config.ts): tab "List" = every spec key of the site with in-stock usage, own keys,
  * renaming, filter on/off, value options (suggestions in the product card); tab "Unparsed" = the spec report (spec-report.tsx).
  */
-import { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from './api';
 import { useI18n } from './i18n';
@@ -27,9 +27,18 @@ const TX = {
   find: ['Найти…', 'Find…'], allGroups: ['Все группы', 'All groups'], add: ['+ Своя характеристика', '+ Own spec'],
   name: ['Название', 'Name'], key: ['Ключ', 'Key'], group: ['Группа', 'Group'], used: ['Товаров', 'Products'], filter: ['Фильтр', 'Filter'],
   kind: ['Тип', 'Type'], builtin: ['встроенная', 'built-in'], own: ['своя', 'own'], edit: ['Изменить', 'Edit'], close: ['Закрыть', 'Close'],
-  num: ['Число (сортировка по числу)', 'Number (numeric sort)'], inFilter: ['Показывать в фильтрах категорий', 'Show in category filters'],
-  options: ['Варианты значений (по одному в строке)', 'Value options (one per line)'],
-  values: ['Значения у товаров в наличии (нажмите, чтобы добавить в варианты)', 'Values of in-stock products (click to add to options)'],
+  num: ['Значения — числа (сортировать 8 → 16 → 32, а не по алфавиту)', 'Values are numbers (sort 8 → 16 → 32, not alphabetically)'],
+  hNames: ['1. Название на сайте', '1. Name on the site'],
+  hNamesHint: ['Так строка называется в таблице характеристик товара и в фильтрах.', 'How the row is called in the product spec table and in filters.'],
+  hFilter: ['2. Фильтр в категории', '2. Category filter'],
+  inFilter: ['Показывать как фильтр слева на странице категории', 'Show as a filter on the left of the category page'],
+  hFilterHint: ['Например «Процессор: ☐ Core i5 ☐ Core i7». Фильтр появляется только там, где у товаров есть эта характеристика.', 'E.g. "Processor: ☐ Core i5 ☐ Core i7". Shown only where products have this spec.'],
+  hValues: ['3. Значения сейчас на сайте', '3. Values on the site now'],
+  hValuesHint: ['Что сейчас указано у товаров в наличии (в скобках — сколько товаров). Только для просмотра; нажмите «+», чтобы добавить значение в подсказки ниже.', 'What in-stock products have now (number of products in brackets). View only; press "+" to add a value to the suggestions below.'],
+  hOpts: ['4. Подсказки для ручного ввода (необязательно)', '4. Suggestions for manual input (optional)'],
+  hOptsHint: ['Когда вы вручную вписываете эту характеристику в карточке товара («Данные сайта» → «Характеристики»), эти значения предлагаются в выпадающем списке — чтобы везде писать одинаково. На сайт сами по себе не влияют.', 'When you type this spec on a product card ("Website data" → "Specs"), these values are offered in a dropdown, so it is written the same everywhere. They do not change the site by themselves.'],
+  optAdd: ['Добавить', 'Add'], optPh: ['новое значение, напр. 24 мес', 'new value, e.g. 24 months'], optNone: ['подсказок нет', 'no suggestions'],
+  inOpts: ['в подсказках', 'in suggestions'],
   save: ['Сохранить', 'Save'], reset: ['Вернуть названия по умолчанию', 'Default names'], del: ['Удалить', 'Delete'],
   delAsk: ['Удалить характеристику? Значения у товаров перестанут показываться.', 'Delete this spec? Product values will stop showing.'],
   keyHint: ['латиница, цифры, _ — например warranty_m', 'latin, digits, _ — e.g. warranty_m'], saved: ['Сохранено', 'Saved'],
@@ -101,7 +110,7 @@ function SpecList() {
               <td>{k.count || <span className="muted">0</span>}</td>
               <td>{k.noFilter ? <span className="muted">—</span> : '✓'}</td>
               <td className="small">{k.builtin ? tx('builtin') : <b>{tx('own')}</b>}{k.renamed ? <div className="muted">{tx('renamed')}</div> : null}{k.options.length ? <div className="muted">{k.options.length} вар.</div> : null}</td>
-              <td><button type="button" className="link" onClick={() => setOpen(open === k.k ? null : k.k)}>{open === k.k ? tx('close') : tx('edit')}</button></td>
+              <td><button type="button" className="secondary" style={{ padding: '4px 12px' }} onClick={() => setOpen(open === k.k ? null : k.k)}>{open === k.k ? tx('close') : tx('edit')}</button></td>
             </tr>,
             open === k.k && (
               <tr key={`${k.k}-e`}><td colSpan={7} style={{ background: 'var(--bg)' }}>
@@ -135,31 +144,52 @@ function KeyForm({ k, groups, onSave, onCancel, onReset, onDelete }: {
   useEffect(() => { if (k) { setNames([...k.names] as N3); setOpts(k.options.join('\n')); setFilter(!k.noFilter); } }, [k]);
   const own = !k || !k.builtin;
   const lines = opts.split('\n').map((x) => x.trim()).filter(Boolean);
-  const addOpt = (v: string) => { if (!lines.includes(v)) setOpts([...lines, v].join('\n')); };
+  const [nv, setNv] = useState('');
+  const addOpt = (v: string) => { v = v.trim(); if (v && !lines.includes(v)) setOpts([...lines, v].join('\n')); };
+  const delOpt = (v: string) => setOpts(lines.filter((x) => x !== v).join('\n'));
+  const H = ({ t, hint }: { t: string; hint: string }) => (
+    <div style={{ marginTop: 6 }}><b>{t}</b><div className="muted small">{hint}</div></div>);
+  const chip: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 6, padding: '3px 10px', borderRadius: 999, border: '1px solid var(--line)', background: '#fff', fontSize: 13 };
   return (
     <form className="card cu-form" style={{ margin: '8px 0' }} onSubmit={(e) => { e.preventDefault(); onSave({ ...(k ? {} : { key }), names, group, num, noFilter: !filter, options: lines }); }}>
+      <H t={tx('hNames')} hint={tx('hNamesHint')} />
       <div className="cu-grid">
         {!k && <label>{tx('key')}<input required value={key} pattern="[a-z][a-z0-9_]{1,29}" onChange={(e) => setKey(e.target.value.toLowerCase())} /><small className="muted">{tx('keyHint')}</small></label>}
         {(['RU', 'HY', 'EN'] as const).map((l, i) => (
-          <label key={l}>{tx('name')} {l}<input required={i === 0} value={names[i]} placeholder={k?.defaultNames?.[i]}
+          <label key={l}>{l}<input required={i === 0} value={names[i]} placeholder={k?.defaultNames?.[i]}
             onChange={(e) => { const n = [...names] as N3; n[i] = e.target.value; setNames(n); }} /></label>))}
         {own && <label>{tx('group')}<select value={group} onChange={(e) => setGroup(e.target.value)}>
           {groups.map((x) => <option key={x} value={x}>{GROUP[x]?.[L] || x}</option>)}</select></label>}
       </div>
-      <label className="check"><input type="checkbox" checked={filter} onChange={(e) => setFilter(e.target.checked)} /> {tx('inFilter')}</label>
       {own && <label className="check"><input type="checkbox" checked={num} onChange={(e) => setNum(e.target.checked)} /> {tx('num')}</label>}
-      <label>{tx('options')}<textarea rows={4} value={opts} onChange={(e) => setOpts(e.target.value)} /></label>
-      {k && (
-        <div>
-          <div className="muted small" style={{ marginBottom: 6 }}>{tx('values')}</div>
-          {k.values.length ? (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              {k.values.map((v) => (
-                <button type="button" key={v.v} className={lines.includes(v.v) ? '' : 'secondary'} style={{ padding: '2px 10px' }}
-                  onClick={() => addOpt(v.v)}>{v.v} <span className="muted">({v.n})</span></button>))}
-            </div>) : <span className="muted small">{tx('noVals')}</span>}
-        </div>
-      )}
+
+      <H t={tx('hFilter')} hint={tx('hFilterHint')} />
+      <label className="check"><input type="checkbox" checked={filter} onChange={(e) => setFilter(e.target.checked)} /> {tx('inFilter')}</label>
+
+      {k && <>
+        <H t={tx('hValues')} hint={tx('hValuesHint')} />
+        {k.values.length ? (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {k.values.map((v) => (
+              <span key={v.v} style={chip}>{v.v} <span className="muted">({v.n})</span>
+                {lines.includes(v.v) ? <span className="muted small">✓ {tx('inOpts')}</span>
+                  : <button type="button" className="link" title={tx('optAdd')} style={{ padding: 0 }} onClick={() => addOpt(v.v)}>+</button>}</span>))}
+          </div>) : <span className="muted small">{tx('noVals')}</span>}
+      </>}
+
+      <H t={tx('hOpts')} hint={tx('hOptsHint')} />
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        {lines.length ? lines.map((v) => (
+          <span key={v} style={{ ...chip, borderColor: 'var(--blue, #1468DC)' }}>{v}
+            <button type="button" className="link" style={{ padding: 0, color: '#c0392b' }} onClick={() => delOpt(v)}>×</button></span>))
+          : <span className="muted small">{tx('optNone')}</span>}
+      </div>
+      <div style={{ display: 'flex', gap: 8, maxWidth: 420 }}>
+        <input value={nv} placeholder={tx('optPh')} onChange={(e) => setNv(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addOpt(nv); setNv(''); } }} />
+        <button type="button" className="secondary" onClick={() => { addOpt(nv); setNv(''); }}>{tx('optAdd')}</button>
+      </div>
+
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button>{tx('save')}</button>
         <button type="button" className="secondary" onClick={onCancel}>{tx('close')}</button>
