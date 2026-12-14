@@ -14,6 +14,7 @@ import { ProductCategoriesService } from './product-categories';
 import { categoryPaths, recordPathChanges, RESERVED_ROOT } from './url-redirects';
 import { revalidateSite } from './revalidate';
 import { SPECS, SPEC_KEYS, specsOf } from './specs';
+import { loadSpecEdits } from './spec-edits';
 
 const MAX_DEPTH = 3; // section → group → item (the site's catalog popup shows exactly these levels)
 const TEXT = ['name_ru', 'name_hy', 'name_en', 'icon', 'promo_ru', 'promo_hy', 'promo_en', 'slug'] as const;
@@ -58,6 +59,7 @@ export class SiteCategoriesController {
    */
   @Get(':id/filter-keys')
   async filterKeys(@Param('id', ParseIntPipe) id: number) {
+    await loadSpecEdits(this.ds);
     const rows: { name: string }[] = await this.ds.query(`
       WITH RECURSIVE sub AS (SELECT id FROM site_categories WHERE id = $1 UNION ALL SELECT c.id FROM site_categories c JOIN sub ON c.parent_id = sub.id)
       SELECT DISTINCT p.name FROM products p JOIN product_site_categories x ON x.product_id = p.id JOIN sub ON sub.id = x.site_category_id

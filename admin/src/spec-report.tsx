@@ -13,7 +13,7 @@ type Report = {
   products: { id: number; code: string; name: string; other: string; section: string }[];
 };
 
-export function SpecReportPage() {
+export function SpecReportPage({ embedded = false }: { embedded?: boolean }) {
   const { t, fmt } = useT();
   const { data, error } = useData<Report>('/admin/spec-report');
   const [params, setParams] = useSearchParams();
@@ -55,7 +55,7 @@ export function SpecReportPage() {
   if (!data) return <p className="muted">…</p>;
   return (
     <>
-      <header className="page-head"><h1>{t('sr.title')}</h1></header>
+      {!embedded && <header className="page-head"><h1>{t('sr.title')}</h1></header>}
       <p className="muted">{t('sr.note')}</p>
       <div className="pc-tiles">
         <div className="pc-tile info"><b>{fmt.num(data.inStock, 0)}</b><span>{t('sr.inStock')}</span></div>

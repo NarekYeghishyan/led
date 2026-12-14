@@ -10,7 +10,7 @@ import { useI18n } from './i18n';
 type L3 = 'hy' | 'ru' | 'en';
 type Web = Partial<Record<'desc' | 'title' | 'meta', Partial<Record<L3, string>>>>;
 export interface WebFields { id: number; isVisible: boolean; slug: string | null; web: Web; oldPrice: number | null; specEdit: Record<string, string> }
-interface SpecKey { k: string; names: [string, string, string]; group: string }
+interface SpecKey { k: string; names: [string, string, string]; group: string; options?: string[] }
 type Auto = Record<'_brand' | '_other' | '_barcode' | '_weight' | '_code', string>;
 interface SpecInfo { url: string; autoSlug: string; parsed: Record<string, string>; auto: Auto; keys: SpecKey[] }
 /** Groups and order of the site's spec table (web product page GROUPS); extra rows = product page rows that are not name specs. */
@@ -73,6 +73,8 @@ export function ProductWeb({ p, price, onSaved }: { p: WebFields; price: number 
   const name = (k: SpecKey) => (lang === 'ru' ? k.names[0] : k.names[2]);
   const L = lang === 'ru' ? 0 : 1;
   const shown = specs ? specs.keys.filter((k) => specs.parsed[k.k] !== undefined || f.specEdit[k.k] !== undefined) : [];
+  /** value options typed in admin "Характеристики" → suggestions (datalist) */
+  const opts = (k: string) => specs?.keys.find((x) => x.k === k)?.options || [];
   const setEdit = (k: string, v: string | undefined) => { const e = { ...f.specEdit }; if (v === undefined) delete e[k]; else e[k] = v; setF({ ...f, specEdit: e }); };
   /** one editable row: default value | correction | hide */
   const row = (k: string, label: string, auto: string) => {
@@ -85,7 +87,10 @@ export function ProductWeb({ p, price, onSaved }: { p: WebFields; price: number 
         <td className="muted">{auto || tx('none')}</td>
         <td>{k === '_other'
           ? <textarea rows={2} value={e ?? ''} disabled={hidden} placeholder={auto} onChange={(ev) => setEdit(k, ev.target.value || undefined)} />
-          : <input value={e ?? ''} disabled={hidden} placeholder={auto} onChange={(ev) => setEdit(k, ev.target.value || undefined)} />}</td>
+          : <>
+            <input value={e ?? ''} disabled={hidden} placeholder={auto} list={opts(k).length ? `so-${k}` : undefined} onChange={(ev) => setEdit(k, ev.target.value || undefined)} />
+            {opts(k).length > 0 && <datalist id={`so-${k}`}>{opts(k).map((o) => <option key={o} value={o} />)}</datalist>}
+          </>}</td>
         <td><label className="check"><input type="checkbox" checked={hidden} onChange={(ev) => setEdit(k, ev.target.checked ? '' : undefined)} /> {tx('hide')}</label></td>
       </tr>
     );

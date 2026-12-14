@@ -10,11 +10,11 @@ import { BadRequestException, Body, Controller, Get, HttpException, NotFoundExce
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { JwtGuard } from './auth';
-import { EXTRA_KEYS, otherOf, parseSpecs, SPECS, SPEC_KEYS } from './specs';
+import { EXTRA_KEYS, otherOf, parseSpecs, SPECS, SPEC_KEYS, SPEC_OPTIONS } from './specs';
 import { identify, openai } from './photos';
 import { translit } from './storefront';
 import { revalidateSite } from './revalidate';
-import { dropSpecEdits } from './spec-edits';
+import { dropSpecEdits, loadSpecEdits } from './spec-edits';
 
 type Req = { user?: { email?: string } };
 const LANGS = ['hy', 'ru', 'en'] as const;
@@ -63,6 +63,7 @@ export class ProductWebController {
 
   @Get(':id/web/specs')
   async specs(@Param('id', ParseIntPipe) id: number) {
+    await loadSpecEdits(this.ds);
     const [p] = await this.ds.query(`SELECT name, external_id, barcode, weight FROM products WHERE id = $1`, [id]);
     if (!p) throw new NotFoundException();
     const parsed = parseSpecs(p.name);
@@ -70,7 +71,7 @@ export class ProductWebController {
       _barcode: p.barcode || '', _weight: p.weight ? String(p.weight) : '', _code: String(p.external_id) };
     const [w] = await this.ds.query(`SELECT slug FROM products WHERE id = $1`, [id]);
     const autoSlug = translit(p.name) || 'product';
-    return { url: `/product/${(w?.slug && translit(w.slug)) || autoSlug}-${p.external_id}`, autoSlug, parsed, auto, keys: SPEC_KEYS.map((k) => ({ k, names: SPECS[k].names, group: SPECS[k].group })) };
+    return { url: `/product/${(w?.slug && translit(w.slug)) || autoSlug}-${p.external_id}`, autoSlug, parsed, auto, keys: SPEC_KEYS.map((k) => ({ k, names: SPECS[k].names, group: SPECS[k].group, options: SPEC_OPTIONS[k] || [] })) };
   }
 
   /**
@@ -87,6 +88,7 @@ export class ProductWebController {
 
   @Patch(':id/web')
   async save(@Param('id', ParseIntPipe) id: number, @Body() b: Record<string, unknown>, @Req() req: Req) {
+    await loadSpecEdits(this.ds); // own keys from "Характеристики" must be known before spec_edit is checked
     const [p] = await this.ds.query(`SELECT id, external_id, name, is_visible, slug, web, old_price, spec_edit FROM products WHERE id = $1`, [id]);
     if (!p) throw new NotFoundException();
     const set: Record<string, unknown> = {};

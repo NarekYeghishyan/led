@@ -91,6 +91,37 @@ export const SPECS: Record<string, SpecDef> = {
   color: { names: ['Цвет', 'Գույն', 'Colour'], group: 'body' },
 };
 export const SPEC_KEYS = Object.keys(SPECS);
+/** Built-in definitions as written above; the admin page "Характеристики" (spec-config.ts) adds keys / overrides labels on top. */
+const BUILTIN: Record<string, SpecDef> = Object.fromEntries(Object.entries(SPECS).map(([k, d]) => [k, { ...d, names: [...d.names] as SpecDef['names'] }]));
+const BUILTIN_KEYS = [...SPEC_KEYS];
+export const isBuiltinSpec = (k: string) => !!BUILTIN[k];
+export const builtinSpec = (k: string) => BUILTIN[k];
+/** Value options per key typed in the admin (shown as suggestions in the product card). */
+export const SPEC_OPTIONS: Record<string, string[]> = {};
+export interface SpecConfig {
+  custom?: Record<string, SpecDef>;
+  over?: Record<string, { names?: SpecDef['names']; noFilter?: boolean }>;
+  options?: Record<string, string[]>;
+}
+/** Rebuilds SPECS / SPEC_KEYS in place (other modules hold references to them). Custom keys go after their group's last key. */
+export function applySpecConfig(cfg: SpecConfig) {
+  for (const k of Object.keys(SPECS)) delete SPECS[k];
+  const order = [...BUILTIN_KEYS];
+  for (const [k, d] of Object.entries(cfg.custom || {})) {
+    if (BUILTIN[k]) continue;
+    let at = -1;
+    order.forEach((x, i) => { if ((BUILTIN[x] || cfg.custom?.[x])?.group === d.group) at = i; });
+    order.splice(at < 0 ? order.length : at + 1, 0, k);
+  }
+  for (const k of order) {
+    const d = BUILTIN[k] || cfg.custom![k];
+    const o = cfg.over?.[k];
+    SPECS[k] = { ...d, names: (o?.names || d.names) as SpecDef['names'], ...(o?.noFilter !== undefined ? { noFilter: o.noFilter } : {}) };
+  }
+  SPEC_KEYS.splice(0, SPEC_KEYS.length, ...order);
+  for (const k of Object.keys(SPEC_OPTIONS)) delete SPEC_OPTIONS[k];
+  for (const [k, v] of Object.entries(cfg.options || {})) if (SPECS[k] && v?.length) SPEC_OPTIONS[k] = v;
+}
 export type Specs = Record<string, string>;
 
 /** Display order for numbers: "512 GB" < "1 TB". Used to sort filter values. */
