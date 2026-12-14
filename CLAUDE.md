@@ -788,3 +788,4 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   rate limit → waits 60 s ×2, no credit → stops. Logged in change_log (`AI bulk (<admin>)`). Shared prompt `aiTexts()` in product-web.ts.
   Test run of 2: products 102463 (ITK patch cord) and 105050 (RTX 4070 Ti SUPER) filled. Product card has "↗ На сайте" link
   (`/product/p-<code>` → site redirects to the canonical URL; sold out → category). Deployed.
+- 2026-12-14 — Home "Top builds" parts list: each line = part type in the page language (Պրոցեսոր / Процессор / Processor…) + model without the Russian type words and bracket specs (full name on hover); no sideways scroll, 14px gap before the scrollbar. Deployed.
