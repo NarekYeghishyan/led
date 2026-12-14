@@ -54,6 +54,8 @@ export function getProducts(params: Record<string, string | number | undefined>)
   return get<ProductList>(`/shop/products?${q}`, ['products'], 60);
 }
 
+export interface SpecGroupDef { k: string; names: string[]; icon: string }
+
 export interface ProductDetail {
   code: number; slug: string; name: string; brand: string | null; price: number; currency: string; unit: string | null;
   stock: { qty: number; state: StockState }; images: string[]; barcode: string | null; description: string | null;
@@ -61,6 +63,8 @@ export interface ProductDetail {
   /** "Feature" row: name parts no spec took, or the admin's text; null = no row (API since 2026-12-10) */
   other?: string | null;
   breadcrumb: Crumb[]; similar: ProductCard[]; specs: Spec[];
+  /** spec groups in order, names [ru, hy, en] + icon (admin "Характеристики" → Группы; API since 2026-12-15) */
+  groups?: SpecGroupDef[];
   /** admin web texts per language: desc, title (SEO), meta (SEO description) */
   web?: Partial<Record<'desc' | 'title' | 'meta', Partial<Record<'hy' | 'ru' | 'en', string>>>>;
   oldPrice?: number | null;

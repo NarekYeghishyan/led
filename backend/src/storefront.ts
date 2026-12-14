@@ -15,7 +15,7 @@ import { BadRequestException, Controller, Get, Header, NotFoundException, Param,
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { identify } from './photos';
-import { otherOf, SPECS, SPEC_KEYS, specNum, specsOf } from './specs';
+import { otherOf, SPEC_GROUPS, SPECS, SPEC_KEYS, specNum, specsOf } from './specs';
 import { loadSpecEdits, specEditsOf } from './spec-edits';
 import { norm, search } from './search';
 
@@ -438,7 +438,7 @@ export class StorefrontController {
       `SELECT p.id, p.external_id AS code FROM products p WHERE ${VISIBLE} AND p.external_id = ANY($1::int[])`, [list]);
     const items = await this.cards(rows.map((r) => r.id), full === '1'); // full=1: all specs with groups (compare page)
     const found = new Set(items.map((i) => i.code));
-    return { items, gone: list.filter((c) => !found.has(c)) };
+    return { items, gone: list.filter((c) => !found.has(c)), ...(full === '1' ? { groups: SPEC_GROUPS } : {}) };
   }
 
   // ---------------------------------------------------------------- sitemap
@@ -578,7 +578,7 @@ export class StorefrontController {
       description: p.description || null, seoTitle: p.seoTitle || null, seoDescription: p.seoDescription || null,
       web: p.web || {}, oldPrice: oldOf(p.oldPrice, Number(p.price)),
       weight: fix('_weight', p.weight), section: best?.[0]?.slug ?? null,
-      specs: Object.entries(specsOf(p.name)).sort(([a], [b]) => SPEC_KEYS.indexOf(a) - SPEC_KEYS.indexOf(b)).map(([k, v]) => ({ k, v, names: SPECS[k].names, group: SPECS[k].group })), breadcrumb: best ? this.crumbs(best) : [], similar,
+      specs: Object.entries(specsOf(p.name)).sort(([a], [b]) => SPEC_KEYS.indexOf(a) - SPEC_KEYS.indexOf(b)).map(([k, v]) => ({ k, v, names: SPECS[k].names, group: SPECS[k].group })), groups: SPEC_GROUPS, breadcrumb: best ? this.crumbs(best) : [], similar,
     };
   }
 }

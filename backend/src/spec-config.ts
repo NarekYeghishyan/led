@@ -13,9 +13,10 @@ import { DataSource } from 'typeorm';
 import { type AdminClaims, JwtGuard, requireAdmin } from './auth';
 import { revalidateSite } from './revalidate';
 import { dropSpecEdits, loadSpecEdits } from './spec-edits';
-import { builtinSpec, isBuiltinSpec, SPEC_KEYS, SPEC_OPTIONS, SPECS, specsOf, type SpecConfig, type SpecDef, type SpecGroup } from './specs';
+import { builtinGroup, builtinSpec, isBuiltinGroup, isBuiltinSpec, SPEC_GROUPS, SPEC_KEYS, SPEC_OPTIONS, SPECS, specsOf, type GroupDef, type SpecConfig, type SpecDef, type SpecGroup } from './specs';
 
-const GROUPS: SpecGroup[] = ['main', 'cpu', 'display', 'memory', 'graphics', 'ports', 'power', 'body'];
+const ICONS = ['doc', 'cpu', 'monitor', 'spark', 'wifi', 'ups', 'tool', 'laptop', 'pc', 'tower', 'server', 'kb', 'head', 'print', 'shield', 'ix-box', 'clock', 'fire', 'store', 'truck'];
+const isGroup = (g: unknown) => typeof g === 'string' && SPEC_GROUPS.some((x) => x.k === g);
 const VISIBLE = `deleted_at IS NULL AND is_visible AND NOT discontinued AND price > 0 AND quantity > 0`;
 type Req = { user?: AdminClaims };
 
@@ -62,12 +63,13 @@ export class SpecConfigController {
     }
     return {
       inStock: rows.length,
-      groups: GROUPS,
+      groups: SPEC_GROUPS.map((g) => ({ ...g, builtin: isBuiltinGroup(g.k), defaultNames: builtinGroup(g.k)?.names || null, count: SPEC_KEYS.filter((k) => SPECS[k].group === g.k).length })),
+      icons: ICONS,
       keys: SPEC_KEYS.map((k) => {
         const d = SPECS[k], m = used.get(k) || new Map();
         return {
           k, names: d.names, group: d.group, num: !!d.num, noFilter: !!d.noFilter,
-          builtin: isBuiltinSpec(k), defaultNames: builtinSpec(k)?.names || null, renamed: !!cfg.over?.[k]?.names,
+          builtin: isBuiltinSpec(k), defaultNames: builtinSpec(k)?.names || null, renamed: !!(cfg.over?.[k]?.names || cfg.over?.[k]?.group),
           options: SPEC_OPTIONS[k] || [],
           count: [...m.values()].reduce((a, b) => a + b, 0),
           values: [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 60).map(([v, n]) => ({ v, n })),
@@ -82,7 +84,8 @@ export class SpecConfigController {
     const key = clean(b.key, 30).toLowerCase();
     if (!/^[a-z][a-z0-9_]{1,29}$/.test(key)) throw new BadRequestException('Ключ: латинские буквы, цифры, _ (2–30 символов)');
     if (SPECS[key] || isBuiltinSpec(key)) throw new BadRequestException('Такой ключ уже есть');
-    if (!GROUPS.includes(b.group as SpecGroup)) throw new BadRequestException('Группа?');
+    await loadSpecEdits(this.ds);
+    if (!isGroup(b.group)) throw new BadRequestException('Группа?');
     const cfg = await this.cfg();
     const def: SpecDef = { names: names(b.names), group: b.group as SpecGroup, ...(b.num ? { num: true } : {}), ...(b.noFilter ? { noFilter: true } : {}) };
     cfg.custom = { ...cfg.custom, [key]: def };
@@ -105,7 +108,11 @@ export class SpecConfigController {
     }
     if (isBuiltinSpec(key)) {
       const over = { ...cfg.over?.[key] };
-      if (b.reset) { delete over.names; delete over.noFilter; }
+      if (b.reset) { delete over.names; delete over.noFilter; delete over.group; }
+      if (b.group !== undefined) {
+        if (!isGroup(b.group)) throw new BadRequestException('Группа?');
+        if (b.group === builtinSpec(key).group) delete over.group; else over.group = b.group;
+      }
       if (b.names !== undefined) {
         const n = names(b.names), d = builtinSpec(key).names;
         if (n.join('|') === d.join('|')) delete over.names; else over.names = n;
@@ -119,7 +126,7 @@ export class SpecConfigController {
       const d = { ...cfg.custom![key] };
       if (b.names !== undefined) d.names = names(b.names);
       if (b.group !== undefined) {
-        if (!GROUPS.includes(b.group as SpecGroup)) throw new BadRequestException('Группа?');
+        if (!isGroup(b.group)) throw new BadRequestException('Группа?');
         d.group = b.group as SpecGroup;
       }
       if (b.num !== undefined) { if (b.num) d.num = true; else delete d.num; }
@@ -140,5 +147,31 @@ export class SpecConfigController {
     delete cfg.custom[key];
     if (cfg.options?.[key]) { cfg.options = { ...cfg.options }; delete cfg.options[key]; }
     return this.store(cfg, req, key, { deleted: def });
+  }
+
+  /** Groups: whole list in the new order. Built-in groups can't be removed (renamed / icon / moved only); own groups
+   *  are removed by leaving them out — only when no spec uses them. */
+  @Put('groups/all')
+  async groups(@Body() b: { groups?: unknown }, @Req() req: Req) {
+    requireAdmin(req);
+    await loadSpecEdits(this.ds);
+    const list = Array.isArray(b.groups) ? b.groups : [];
+    const out: GroupDef[] = [];
+    for (const x of list as Partial<GroupDef>[]) {
+      const k = clean(x?.k, 30).toLowerCase();
+      if (!/^[a-z][a-z0-9_]{1,29}$/.test(k)) throw new BadRequestException('Ключ группы: латинские буквы, цифры, _ (2–30 символов)');
+      if (out.some((g) => g.k === k)) throw new BadRequestException(`Группа ${k} дважды`);
+      out.push({ k, names: names(x?.names), icon: ICONS.includes(String(x?.icon)) ? String(x!.icon) : builtinGroup(k)?.icon || 'doc' });
+    }
+    for (const g of SPEC_GROUPS) {
+      if (out.some((x) => x.k === g.k)) continue;
+      if (isBuiltinGroup(g.k)) throw new BadRequestException(`Встроенную группу «${g.names[0]}» нельзя удалить`);
+      const used = SPEC_KEYS.filter((k) => SPECS[k].group === g.k);
+      if (used.length) throw new BadRequestException(`В группе «${g.names[0]}» есть характеристики (${used.length}) — сначала перенесите их`);
+    }
+    const cfg = await this.cfg();
+    const before = SPEC_GROUPS.map((g) => g.k).join(', ');
+    cfg.groups = out;
+    return this.store(cfg, req, 'groups', { before, after: out.map((g) => g.k).join(', ') });
   }
 }

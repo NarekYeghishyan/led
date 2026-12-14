@@ -10,7 +10,24 @@
  */
 import { specEditsOf } from './spec-edits';
 
-export type SpecGroup = 'main' | 'cpu' | 'display' | 'memory' | 'graphics' | 'ports' | 'power' | 'body';
+/** Group key: one of the 8 built-in groups below, or an own group added in the admin ("Характеристики" → Группы). */
+export type SpecGroup = string;
+export interface GroupDef { k: string; names: [string, string, string]; icon: string }
+/** Built-in product-page groups (order = order of blocks on the product page). */
+const BUILTIN_GROUPS: GroupDef[] = [
+  { k: 'main', names: ['Основные', 'Հիմնական', 'General'], icon: 'doc' },
+  { k: 'cpu', names: ['Процессор', 'Պրոցեսոր', 'Processor'], icon: 'cpu' },
+  { k: 'display', names: ['Экран', 'Էկրան', 'Display'], icon: 'monitor' },
+  { k: 'memory', names: ['Память и накопитель', 'Հիշողություն և կուտակիչ', 'Memory and storage'], icon: 'spark' },
+  { k: 'graphics', names: ['Графика', 'Գրաֆիկա', 'Graphics'], icon: 'monitor' },
+  { k: 'ports', names: ['Связь и разъёмы', 'Կապ և միակցիչներ', 'Connectivity'], icon: 'wifi' },
+  { k: 'power', names: ['Питание', 'Սնուցում', 'Power'], icon: 'ups' },
+  { k: 'body', names: ['Корпус и прочее', 'Իրան և այլն', 'Body and other'], icon: 'tool' },
+];
+export const isBuiltinGroup = (k: string) => BUILTIN_GROUPS.some((g) => g.k === k);
+export const builtinGroup = (k: string) => BUILTIN_GROUPS.find((g) => g.k === k);
+/** Current groups in order (rebuilt in place by applySpecConfig). */
+export const SPEC_GROUPS: GroupDef[] = BUILTIN_GROUPS.map((g) => ({ ...g, names: [...g.names] as GroupDef['names'] }));
 export interface SpecDef { names: [string, string, string]; group: SpecGroup; num?: boolean; noFilter?: boolean }
 
 /** Order here = order of filters and of rows on the product page. */
@@ -100,11 +117,18 @@ export const builtinSpec = (k: string) => BUILTIN[k];
 export const SPEC_OPTIONS: Record<string, string[]> = {};
 export interface SpecConfig {
   custom?: Record<string, SpecDef>;
-  over?: Record<string, { names?: SpecDef['names']; noFilter?: boolean }>;
+  over?: Record<string, { names?: SpecDef['names']; noFilter?: boolean; group?: string }>;
   options?: Record<string, string[]>;
+  /** Group order + names/icons: built-in groups (overrides) and own groups. Missing built-ins are appended. */
+  groups?: GroupDef[];
 }
 /** Rebuilds SPECS / SPEC_KEYS in place (other modules hold references to them). Custom keys go after their group's last key. */
 export function applySpecConfig(cfg: SpecConfig) {
+  const gl: GroupDef[] = [];
+  for (const g of cfg.groups || []) if (g?.k && !gl.some((x) => x.k === g.k)) gl.push({ k: g.k, names: [...g.names] as GroupDef['names'], icon: g.icon || builtinGroup(g.k)?.icon || 'doc' });
+  for (const g of BUILTIN_GROUPS) if (!gl.some((x) => x.k === g.k)) gl.push({ ...g, names: [...g.names] as GroupDef['names'] });
+  SPEC_GROUPS.splice(0, SPEC_GROUPS.length, ...gl);
+  const okGroup = (g?: string) => !!g && gl.some((x) => x.k === g);
   for (const k of Object.keys(SPECS)) delete SPECS[k];
   const order = [...BUILTIN_KEYS];
   for (const [k, d] of Object.entries(cfg.custom || {})) {
@@ -117,6 +141,8 @@ export function applySpecConfig(cfg: SpecConfig) {
     const d = BUILTIN[k] || cfg.custom![k];
     const o = cfg.over?.[k];
     SPECS[k] = { ...d, names: (o?.names || d.names) as SpecDef['names'], ...(o?.noFilter !== undefined ? { noFilter: o.noFilter } : {}) };
+    if (okGroup(o?.group)) SPECS[k].group = o!.group!;
+    if (!okGroup(SPECS[k].group)) SPECS[k].group = BUILTIN[k]?.group || 'main'; // own group deleted → back
   }
   SPEC_KEYS.splice(0, SPEC_KEYS.length, ...order);
   for (const k of Object.keys(SPEC_OPTIONS)) delete SPEC_OPTIONS[k];

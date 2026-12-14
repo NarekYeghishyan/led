@@ -191,11 +191,12 @@ export function ComparePage({ lang }: { lang: Lang }) {
   const cart = ids('cart', useStore('cart'));
   const [only, setOnly] = useState(false);
   const [full, setFull] = useState<Map<number, Full>>(new Map());
+  const [gdefs, setGdefs] = useState<{ k: string; names: string[] }[] | null>(null);
   const codes = (v ?? []).map((x) => codeOf(x.id)!).join(',');
   useEffect(() => {
     if (!codes) return;
     fetch(`/api/shop/products/by-ids?codes=${codes}&full=1`).then((r) => (r.ok ? r.json() : null))
-      .then((j: { items: Full[] } | null) => { if (j) setFull(new Map((pageHy() ? swapHy(j) : j).items.map((x) => [x.code, x]))); }).catch(() => {});
+      .then((j: { items: Full[]; groups?: { k: string; names: string[] }[] } | null) => { if (j?.groups) setGdefs(j.groups); if (j) setFull(new Map((pageHy() ? swapHy(j) : j).items.map((x) => [x.code, x]))); }).catch(() => {});
   }, [codes]);
   if (!v) return <Head lang={lang} icon="cmp" title={t(lang, 'cmpH')} />;
   if (!v.length) return <><Head lang={lang} icon="cmp" title={t(lang, 'cmpH')} /><Empty lang={lang} icon="cmp" h="emptyCmp" p="emptyCmpP" /></>;
@@ -205,7 +206,9 @@ export function ComparePage({ lang }: { lang: Lang }) {
   // rows: every spec key any of the products has, grouped like the product page
   const keys = new Map<string, { names: string[]; group: string }>();
   for (const x of v) for (const s of specOf(x)) if (!keys.has(s.k)) keys.set(s.k, { names: s.names, group: s.group || 'main' });
-  const groups = GROUP_ORDER.map((g) => [g, [...keys].filter(([, d]) => d.group === g)] as const).filter(([, rows]) => rows.length);
+  const order = gdefs?.length ? gdefs.map((g) => g.k) : GROUP_ORDER;
+  const gName = (g: string) => { const d = gdefs?.find((x) => x.k === g); return d ? pick(d.names, lang) : GROUP_KEY[g] ? t(lang, GROUP_KEY[g]) : g; };
+  const groups = order.map((g) => [g, [...keys].filter(([, d]) => d.group === g)] as const).filter(([, rows]) => rows.length);
   const minPrice = Math.min(...v.map((x) => x.p));
   const priceSame = v.every((x) => x.p === v[0].p);
   const clear = () => { const was = get('cmp'); set('cmp', []); toast(t(lang, 'cleared'), t(lang, 'undo'), () => set('cmp', was)); };
@@ -245,13 +248,13 @@ export function ComparePage({ lang }: { lang: Lang }) {
             </tr>
           </thead>
           <tbody>
-            <tr className="sec"><th>{t(lang, 'gMain')}</th><td colSpan={slots} /></tr>
+            <tr className="sec"><th>{gName('main')}</th><td colSpan={slots} /></tr>
             <tr className={priceSame ? 'same' : 'diff'}>
               <th>{t(lang, 'priceH')}</th>
               {v.map((x) => <td key={x.id} className={!priceSame && x.p === minPrice ? 'best' : undefined}>{money(x.p)}</td>)}{fill(slots - v.length)}
             </tr>
             {groups.map(([g, rows]) => [
-              g !== 'main' ? <tr key={`s${g}`} className="sec"><th>{t(lang, GROUP_KEY[g])}</th><td colSpan={slots} /></tr> : null,
+              g !== 'main' ? <tr key={`s${g}`} className="sec"><th>{gName(g)}</th><td colSpan={slots} /></tr> : null,
               ...rows.map(([k, d]) => {
                 const vals = v.map((x) => specOf(x).find((s) => s.k === k)?.v ?? null);
                 const same = new Set(vals.map(String)).size <= 1;

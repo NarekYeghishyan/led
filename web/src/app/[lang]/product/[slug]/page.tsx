@@ -108,7 +108,7 @@ export default async function ProductPage({ params }: P) {
           <div className="meta"><span className="sku"><span>{t(lang, 'spCode')}:</span> <b>{p.code}</b></span></div>
           {keys.length ? (
             <div className="keys">
-              {keys.map((r) => <div key={r.k}><span className="ki"><Icon name={KEY_ICON[r.group] || 'doc'} /></span><span><small>{pick(r.names, lang)}</small><b>{specValue(lang, r.k, r.v)}</b></span></div>)}
+              {keys.map((r) => <div key={r.k}><span className="ki"><Icon name={p.groups?.find((g) => g.k === r.group)?.icon || KEY_ICON[r.group] || 'doc'} /></span><span><small>{pick(r.names, lang)}</small><b>{specValue(lang, r.k, r.v)}</b></span></div>)}
             </div>
           ) : null}
           <a href="#specs" className="allspec"><span>{t(lang, 'specsH')}</span><Icon name="arrow" /></a>
@@ -136,7 +136,7 @@ export default async function ProductPage({ params }: P) {
             <h2>{t(lang, 'specsH')}</h2>
             <div className="card">
               <div className="specs">
-                {GROUPS.map(([g, title, icon]) => {
+                {(p.groups?.length ? p.groups.map((g) => [g.k, pick(g.names, lang), g.icon] as const) : GROUPS.map(([g, k, i]) => [g, t(lang, k), i] as const)).map(([g, title, icon]) => {
                   const list = p.specs.filter((x) => x.group === g && !(x.k === 'cpu' && p.specs.some((y) => y.k === 'cpu_model')));
                   const extra = g === 'main' ? [
                     ...(p.brand ? [[t(lang, 'spBrand'), p.brand]] : []),
@@ -148,7 +148,7 @@ export default async function ProductPage({ params }: P) {
                   ] : [];
                   if (!list.length && !extra.length) return null;
                   return (
-                    <div className="sg" key={g}><h3><Icon name={icon} /><span>{t(lang, title)}</span></h3><dl>
+                    <div className="sg" key={g}><h3><Icon name={icon} /><span>{title}</span></h3><dl>
                       {g === 'main' ? extra.map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{b}</dd></div>) : null}
                       {list.map((x) => <div key={x.k}><dt>{pick(x.names, lang)}</dt><dd>{specValue(lang, x.k, x.v)}</dd></div>)}
                       {g !== 'main' ? extra.map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{b}</dd></div>) : null}

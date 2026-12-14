@@ -86,7 +86,11 @@ export function SpecReportPage({ embedded = false }: { embedded?: boolean }) {
                 <td><b>{p.count}</b></td>
                 <td>{p.samples.join(' · ')}</td>
                 <td className="muted small">{p.sections.join(', ')}</td>
-                <td><button type="button" className="link" onClick={() => set({ tab: 'products', ids: p.ids.join(',') })}>{t('sr.showProducts')} →</button></td>
+                <td className="nowrap">
+                  <button type="button" className="link" onClick={() => set({ tab: 'products', ids: p.ids.join(',') })}>{t('sr.showProducts')} →</button>
+                  <div><Link to={`/specs?add=1&from=${encodeURIComponent(p.pattern)}&vals=${encodeURIComponent(p.samples.slice(0, 20).join('\n'))}&ids=${p.ids.slice(0, 300).join(',')}`}
+                    title="Создать свою характеристику для этой части названия">+ в характеристики</Link></div>
+                </td>
               </tr>
             ))}
           </tbody>
