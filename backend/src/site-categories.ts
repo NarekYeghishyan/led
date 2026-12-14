@@ -252,12 +252,12 @@ export class SiteCategoriesPublicController {
       vb: string | null; svg: string | null }[] = await this.ds.query(
       `WITH RECURSIVE ${SUBTREE_COUNTS},
          cnt AS (SELECT sub.root, COUNT(DISTINCT x.product_id)::int AS k FROM sub JOIN product_site_categories x ON x.site_category_id = sub.id
-           JOIN products p ON p.id = x.product_id AND p.deleted_at IS NULL AND p.is_visible AND p.quantity > 0 GROUP BY sub.root)
+           JOIN products p ON p.id = x.product_id AND p.deleted_at IS NULL AND p.is_visible AND NOT p.discontinued AND p.price > 0 AND p.quantity > 0 GROUP BY sub.root)
        SELECT c.id, parent_id, slug, name_ru, name_hy, name_en, icon, promo_ru, promo_hy, promo_en, i.view_box AS vb, i.body AS svg,
          COALESCE(cnt.k, 0) AS k
        FROM site_categories c LEFT JOIN cnt ON cnt.root = c.id LEFT JOIN site_icons i ON i.key = c.icon AND c.parent_id IS NULL
        WHERE c.is_visible ORDER BY c.sort, c.id`);
-    // k = in-stock products placed in the category or below it (product_site_categories); only when > 0
+    // k = sellable products (same rule as storefront VISIBLE) placed in the category or below it; only when > 0
     type Node = { s: string; n: string[]; i?: string; g?: [string, string]; p?: string[]; k?: number; c?: Node[] };
     const kids = new Map<number | null, typeof rows>();
     for (const r of rows) kids.set(r.parent_id, [...(kids.get(r.parent_id) || []), r]);
