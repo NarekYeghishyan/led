@@ -544,3 +544,7 @@ button.pc-tile:hover { border-color: var(--accent); }
   background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; outline: none; transition: border-color .2s, box-shadow .2s; }
 .ord-field textarea:focus { border-color: #1468DC; box-shadow: 0 0 0 3px rgba(20,104,220,.18); }
 .ord-field button:disabled { opacity: .45; cursor: not-allowed; }
+
+/* Unparsed specs report */
+.filters .tabs { display: flex; gap: 6px; }
+.filters .tabs button.on { background: var(--accent, #1468DC); color: #fff; }
