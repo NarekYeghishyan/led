@@ -177,7 +177,7 @@ export function ProductSiteCats({ id }: { id: number }) {
             {sug.status === 'rejected' && <span className="tag bad">{t('pc.rejected')}</span>}</span>
           <span className="pc-btns">
             <button type="button" disabled={busy} onClick={() => run(() => post('accept', { ids: [id] }), t('pc.done'))}>✓ {t('pc.accept')}</button>
-            {sug.status !== 'rejected' && <button type="button" className="secondary" disabled={busy} onClick={() => run(() => post('reject', { ids: [id] }), t('pc.done'))}>✕ {t('pc.reject')}</button>}
+            {sug.status !== 'rejected' && <button type="button" className="secondary" disabled={busy} title={t('pc.rulesRunTip')} onClick={() => run(() => post('reject', { ids: [id] }), t('pc.done'))}>✕ {t('pc.reject')}</button>}
           </span>
         </div>
       )}
@@ -291,10 +291,10 @@ export function ProductCategoriesPage() {
           )}
           {a?.error && <span className="tag bad">{a.error}</span>}
           {st?.provider && (
-            <button type="button" disabled={busy || !!a?.running || !st.waitingAi}
+            <span title={t('pc.aiRunTip')}><button type="button" disabled={busy || !!a?.running || !st.waitingAi}
               onClick={() => run(async () => { await post('ai-run', {}); ai.watch(); }, t('pc.aiStarted'))}>
               {t('pc.aiRun', { n: st.waitingAi })}
-            </button>
+            </button></span>
           )}
         </div>
       </section>
