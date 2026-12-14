@@ -167,6 +167,12 @@ export function ProductsPage() {
           <option value="in">{t('products.inStock')}</option>
           <option value="out">{t('products.outOfStock')}</option>
         </select>
+        <select value={params.get('photos') || ''} onChange={(e) => set({ photos: e.target.value })}>
+          <option value="">{t('products.anyPhotos')}</option>
+          <option value="yes">{t('products.withPhotos')}</option>
+          <option value="no">{t('products.noPhotos')}</option>
+          <option value="new">{t('products.noPhotosNew')}</option>
+        </select>
         <select value={params.get('discontinued') || ''} onChange={(e) => set({ discontinued: e.target.value })}>
           <option value="">{t('products.allActive')}</option>
           <option value="0">{t('products.activeOnly')}</option>

@@ -42,6 +42,9 @@ export class AdminController {
       qb.andWhere('(p.name ILIKE :s OR p.barcode ILIKE :s OR p.brand ILIKE :s OR p.external_id::text = :exact)',
         { s: `%${q.search.trim()}%`, exact: q.search.trim() });
     }
+    if (q.photos === 'yes') qb.andWhere(`p.images <> '[]'::jsonb`);
+    else if (q.photos === 'no') qb.andWhere(`p.images = '[]'::jsonb`);
+    else if (q.photos === 'new') qb.andWhere(`p.images = '[]'::jsonb AND NOT EXISTS (SELECT 1 FROM product_photo_jobs j WHERE j.product_id = p.id)`);
     if (q.categoryId) qb.andWhere('p.category_external_id = :cat', { cat: Number(q.categoryId) });
     if (q.siteCat === 'none') qb.andWhere('NOT EXISTS (SELECT 1 FROM product_site_categories x WHERE x.product_id = p.id)');
     else if (Number(q.siteCat)) {

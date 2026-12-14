@@ -603,3 +603,4 @@ button.pc-tile:hover { border-color: var(--accent); }
 .card.hist { margin-top: 20px; }
 
 .pc-sw { display: inline-flex; margin-right: 10px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; }
+a.pc-tile { text-decoration: none; } a.pc-tile:hover { border-color: var(--accent); }

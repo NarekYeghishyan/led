@@ -77,8 +77,8 @@ export function PhotoBatchPage() {
 
       <div className="pc-tiles">
         <div className="pc-tile info"><b>{st ? fmt.num(st.inStock, 0) : '…'}</b><span>{t('pb.t.inStock')}</span></div>
-        <div className="pc-tile ok"><b>{st ? fmt.num(st.withPhotos, 0) : '…'}</b><span>{t('pb.t.withPhotos')}</span></div>
-        <div className="pc-tile info"><b>{st ? fmt.num(st.eligible, 0) : '…'}</b><span>{t('pb.t.eligible')}</span></div>
+        <Link to="/products?stock=in&photos=yes" className="pc-tile ok"><b>{st ? fmt.num(st.withPhotos, 0) : '…'}</b><span>{t('pb.t.withPhotos')} →</span></Link>
+        <Link to="/products?stock=in&photos=new" className="pc-tile info"><b>{st ? fmt.num(st.eligible, 0) : '…'}</b><span>{t('pb.t.eligible')} →</span></Link>
         {VIEWS.slice(0, 5).map((v) => (
           <button key={v} type="button" className={`pc-tile ${TONE[v]}${view === v ? ' on' : ''}`} onClick={() => set(v)}>
             <b>{c ? fmt.num(c[v], 0) : '…'}</b><span>{t(`pb.s.${v}` as TKey)}</span>
