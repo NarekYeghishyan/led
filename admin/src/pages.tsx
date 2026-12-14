@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   api, auth, makeFmt, type Category, type ChangeRow, type MirrorPage, type MirrorTable, type Paged, type ProductRow, type Stats, type SyncLogRow,
 } from './api';
@@ -502,8 +502,9 @@ export function LogsPage() {
                 <td data-label={t('logs.item')}>
                   {r.entity.startsWith('t:')
                     ? <Link to={`/tables/${encodeURIComponent(r.entity.slice(2))}?key=${encodeURIComponent(r.rowKey ?? '')}`}>#{r.rowKey}</Link>
-                    : r.entity === 'products' ? <Link to={`/products?search=${r.externalId}`}>#{r.externalId}</Link> : `#${r.externalId}`}{' '}
-                  {isoDate(r.name) ?? r.name}
+                    : PRODUCT_ENT.has(r.entity) && r.externalId != null
+                      ? <Link to={`/products/code/${r.externalId}`}>#{r.externalId} {r.name}</Link> : `#${r.externalId}`}{' '}
+                  {PRODUCT_ENT.has(r.entity) && r.externalId != null ? null : isoDate(r.name) ?? r.name}
                 </td>
                 <td data-label={t('logs.changes')} className="wide">
                   {Object.entries(r.changes || {}).map(([f, v]) => (
@@ -746,4 +747,17 @@ export function TablePage() {
       </div>
     </>
   );
+}
+
+const PRODUCT_ENT = new Set(['products', 'product_web', 'product_photos', 'product_site_category']);
+
+/** /products/code/:code → the product card (journal links carry the Access code, the card uses the site id) */
+export function ProductByCode() {
+  const { code } = useParams();
+  const { t } = useI18n();
+  const { data, error } = useData<Paged<ProductRow>>(`/admin/products?search=${code}&deleted=1&limit=20`, 0);
+  if (error) return <div className="error">{error}</div>;
+  if (!data) return <p className="muted">{t('common.loading')}</p>;
+  const p = data.items.find((x) => String(x.externalId) === code);
+  return p ? <Navigate replace to={`/products/${p.id}`} /> : <Navigate replace to={`/products?search=${code}`} />;
 }
