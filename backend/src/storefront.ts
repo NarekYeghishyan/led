@@ -255,7 +255,9 @@ export class StorefrontController {
     let fix: string | null = null;
     if (q.trim()) {
       const idx = await this.searchIndex();
-      const r = search(rows.map((x) => ({ id: x.id, code: x.code, name: x.name, brand: brandOf(x.name), text: idx.text(x.id, x.name) })), q);
+      await loadHyNames(this.ds);
+      // + the Armenian name (Access Марка2) so HY words like «մոնոբլոկ» find products
+      const r = search(rows.map((x) => ({ id: x.id, code: x.code, name: x.name, brand: brandOf(x.name), text: `${idx.text(x.id, x.name)} ${norm(hyOf(x.code) || '')}` })), q);
       score = r.hits; fix = r.fix;
       rows = rows.filter((x) => r.hits.has(x.id));
     }
