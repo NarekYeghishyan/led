@@ -75,10 +75,11 @@ function SpecList() {
   const [g, setG] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [at, setAt] = useState(''); // form the last message belongs to ('' = toast)
   useEffect(() => { api<Data>('/admin/spec-keys').then(setD).catch((e) => setErr(e.message)); }, []);
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(''), 3000); return () => clearTimeout(t); }, [msg]);
-  const call = async (path: string, method: string, body?: unknown) => {
-    setErr(''); setMsg('');
+  const call = async (path: string, method: string, body?: unknown, where = '') => {
+    setErr(''); setMsg(''); setAt(where);
     try {
       const r = await api<Data>(`/admin/spec-keys${path}`, { method, body: body ? JSON.stringify(body) : undefined });
       setD(r); setMsg(tx('saved')); return true;
@@ -89,7 +90,7 @@ function SpecList() {
   return (
     <>
       <p className="muted small">{tx('note')}</p>
-      {(err || msg) && (
+      {(err || msg) && !at && (
         <div className={err ? 'error' : 'success'} role="status" onClick={() => { setErr(''); setMsg(''); }}
           style={{ position: 'fixed', right: 24, bottom: 24, zIndex: 1000, minWidth: 220, maxWidth: 420, margin: 0, cursor: 'pointer',
             boxShadow: '0 10px 30px rgba(16,27,47,.2)', fontWeight: 600 }}>{err ? '✕ ' + err : '✓ ' + msg}</div>)}
@@ -101,7 +102,7 @@ function SpecList() {
         </select>
         <button type="button" onClick={() => setAdding(!adding)}>{tx('add')}</button>
       </div>
-      {adding && <KeyForm groups={d.groups} onCancel={() => setAdding(false)} onSave={async (b) => { if (await call('', 'POST', b)) setAdding(false); }} />}
+      {adding && <KeyForm groups={d.groups} onCancel={() => setAdding(false)} onSave={async (b) => { if (await call('', 'POST', b, '+')) { setAdding(false); setAt(''); } }} note={at === '+' ? { err, msg } : undefined} />}
       <table>
         <thead><tr><th>{tx('name')}</th><th>{tx('key')}</th><th>{tx('group')}</th><th>{tx('used')}</th><th>{tx('filter')}</th><th>{tx('kind')}</th><th /></tr></thead>
         <tbody>
@@ -119,8 +120,8 @@ function SpecList() {
               <tr key={`${k.k}-e`}><td colSpan={7} style={{ background: 'var(--bg)' }}>
                 <KeyForm groups={d.groups} k={k}
                   onCancel={() => setOpen(null)}
-                  onSave={(b) => call(`/${k.k}`, 'PUT', b)}
-                  onReset={k.builtin && k.renamed ? () => call(`/${k.k}`, 'PUT', { reset: true }) : undefined}
+                  onSave={(b) => call(`/${k.k}`, 'PUT', b, k.k)} note={at === k.k ? { err, msg } : undefined}
+                  onReset={k.builtin && k.renamed ? () => call(`/${k.k}`, 'PUT', { reset: true }, k.k) : undefined}
                   onDelete={!k.builtin ? async () => { if (confirm(tx('delAsk')) && await call(`/${k.k}`, 'DELETE')) setOpen(null); } : undefined} />
               </td></tr>
             ),
@@ -132,8 +133,8 @@ function SpecList() {
 }
 
 type Body = { key?: string; names: N3; group: string; num: boolean; noFilter: boolean; options: string[] };
-function KeyForm({ k, groups, onSave, onCancel, onReset, onDelete }: {
-  k?: Key; groups: string[]; onSave: (b: Body) => unknown; onCancel: () => void; onReset?: () => unknown; onDelete?: () => unknown;
+function KeyForm({ k, groups, onSave, onCancel, onReset, onDelete, note }: {
+  note?: { err: string; msg: string }; k?: Key; groups: string[]; onSave: (b: Body) => unknown; onCancel: () => void; onReset?: () => unknown; onDelete?: () => unknown;
 }) {
   const { lang } = useI18n();
   const L = lang === 'ru' ? 0 : 1;
@@ -199,6 +200,8 @@ function KeyForm({ k, groups, onSave, onCancel, onReset, onDelete }: {
         {onReset && <button type="button" className="secondary" onClick={() => onReset()}>{tx('reset')}</button>}
         {onDelete && <button type="button" className="danger" style={{ marginLeft: 'auto' }} onClick={() => onDelete()}>{tx('del')}</button>}
       </div>
+      {note && (note.err || note.msg) && (
+        <div className={note.err ? 'error' : 'success'} role="status" style={{ margin: 0, fontWeight: 600 }}>{note.err ? '✕ ' + note.err : '✓ ' + note.msg}</div>)}
     </form>
   );
 }
