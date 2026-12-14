@@ -117,7 +117,7 @@ interface AiState {
 }
 interface Stats {
   all: number; allAny: number; inStock: number; leaf: number; group: number; none: number; manual: number; aiCount: number; rule: number;
-  pending: number; waitingAi: number; aiLastAt: string | null; provider: string | null; autoMin: number; auto: boolean; ai: AiState;
+  pending: number; waitingAi: number; aiLastAt: string | null; provider: string | null; autoMin: number; auto: boolean; ai: AiState; sw?: { rules: boolean; ai: boolean };
   rules: { at: string | null; ms: number; pairs: number; products: number; error: string | null };
 }
 interface Row {
@@ -177,7 +177,7 @@ export function ProductSiteCats({ id }: { id: number }) {
             {sug.status === 'rejected' && <span className="tag bad">{t('pc.rejected')}</span>}</span>
           <span className="pc-btns">
             <button type="button" disabled={busy} onClick={() => run(() => post('accept', { ids: [id] }), t('pc.done'))}>✓ {t('pc.accept')}</button>
-            {sug.status !== 'rejected' && <button type="button" className="secondary" disabled={busy} title={t('pc.rulesRunTip')} onClick={() => run(() => post('reject', { ids: [id] }), t('pc.done'))}>✕ {t('pc.reject')}</button>}
+            {sug.status !== 'rejected' && <button type="button" className="secondary" disabled={busy} onClick={() => run(() => post('reject', { ids: [id] }), t('pc.done'))}>✕ {t('pc.reject')}</button>}
           </span>
         </div>
       )}
@@ -272,13 +272,17 @@ export function ProductCategoriesPage() {
 
       <section className="card pc-run">
         <div>
+          <label className="check pc-sw" title={t('pc.swTip.rules')}><input type="checkbox" disabled={busy || !st} checked={!!st?.sw?.rules}
+            onChange={(e) => run(() => post('switches', { rules: e.target.checked }), t('pc.done'))} /> {t('pc.swAuto')}</label>
           <b>{t('pc.rules')}</b>{' '}
           <span className="muted">{st?.rules.at ? t('pc.rulesInfo', { ago: fmt.ago(st.rules.at), n: fmt.num(st.rules.products, 0), all: fmt.num(st.all, 0) }) : '…'}</span>
           {st?.rules.error && <span className="tag bad">{st.rules.error}</span>}
-          <button type="button" className="secondary" disabled={busy} onClick={() => run(() => post('rules-run', {}), t('pc.rulesDone'))}>{t('pc.rulesRun')}</button>
+          <button type="button" className="secondary" disabled={busy} title={t('pc.rulesRunTip')} onClick={() => run(() => post('rules-run', {}), t('pc.rulesDone'))}>{t('pc.rulesRun')}</button>
           <Link to="/site-categories">{t('pc.editRules')} →</Link>
         </div>
         <div>
+          <label className="check pc-sw" title={t('pc.swTip.ai')}><input type="checkbox" disabled={busy || !st} checked={!!st?.sw?.ai}
+            onChange={(e) => run(() => post('switches', { ai: e.target.checked }), t('pc.done'))} /> {t('pc.swAuto')}</label>
           <b>AI</b>{' '}
           {!st ? '…' : !st.provider ? <span className="tag bad">{t('pc.aiOff')}</span> : (
             <span className="muted">

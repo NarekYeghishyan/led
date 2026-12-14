@@ -65,9 +65,32 @@ export class ProductCategoriesService implements OnApplicationBootstrap, OnAppli
   rules = { at: null as string | null, ms: 0, pairs: 0, products: 0, error: null as string | null };
   ai: AiJob = { running: false, by: null, startedAt: null, finishedAt: null, total: 0, done: 0, applied: 0, pending: 0, none: 0, error: null, provider: null };
 
+  /** Owner switches (admin "Привязка товаров"), app_settings 'placement': automatic rules / automatic AI. Manual buttons always work. */
+  sw = { rules: true, ai: true };
+
   constructor(@InjectDataSource() private ds: DataSource) {}
 
-  onApplicationBootstrap() {
+  async loadSwitches() {
+    const [r] = await this.ds.query(`SELECT data FROM app_settings WHERE key = 'placement'`).catch(() => []);
+    if (r?.data) this.sw = { rules: r.data.rules !== false, ai: r.data.ai !== false };
+  }
+  async setSwitches(v: { rules?: unknown; ai?: unknown }, by: string) {
+    const before = { ...this.sw };
+    if (typeof v.rules === 'boolean') this.sw.rules = v.rules;
+    if (typeof v.ai === 'boolean') this.sw.ai = v.ai;
+    await this.ds.query(`INSERT INTO app_settings (key, data, updated_at, updated_by) VALUES ('placement', $1, now(), $2)
+      ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, updated_at = now(), updated_by = EXCLUDED.updated_by`, [JSON.stringify(this.sw), by]);
+    const changes: Record<string, unknown> = { by: [null, by] };
+    if (before.rules !== this.sw.rules) changes.rulesAuto = [before.rules, this.sw.rules];
+    if (before.ai !== this.sw.ai) changes.aiAuto = [before.ai, this.sw.ai];
+    await this.ds.query(`INSERT INTO change_log (entity, action, name, changes) VALUES ('placement', 'updated', 'Привязка товаров: авто', $1)`, [JSON.stringify(changes)]);
+    if (!this.sw.ai && this.aiTimer) { clearTimeout(this.aiTimer); this.aiTimer = null; }
+    if (!this.sw.rules && this.rulesTimer) { clearTimeout(this.rulesTimer); this.rulesTimer = null; }
+    return this.sw;
+  }
+
+  async onApplicationBootstrap() {
+    await this.loadSwitches();
     this.scheduleRules(15_000);
     this.ticks.push(setInterval(() => this.scheduleRules(0), 15 * 60_000));
     this.ticks.push(setInterval(() => this.scheduleAi(0), 30 * 60_000));
@@ -83,6 +106,7 @@ export class ProductCategoriesService implements OnApplicationBootstrap, OnAppli
 
   /** Runs the rules within `delayMs` (an earlier request keeps its earlier time, so a stream of sync batches can't postpone it). */
   scheduleRules(delayMs = 1500) {
+    if (!this.sw.rules) return;
     const due = Date.now() + delayMs;
     if (this.rulesTimer && this.rulesDue <= due) return;
     if (this.rulesTimer) clearTimeout(this.rulesTimer);
@@ -155,7 +179,7 @@ export class ProductCategoriesService implements OnApplicationBootstrap, OnAppli
     if (useOpenAI() && process.env.OPENAI_API_KEY) return 'openai';
     return process.env.GEMINI_API_KEY ? 'gemini' : process.env.OPENAI_API_KEY ? 'openai' : null;
   }
-  private autoOn = () => process.env.AI_CATEGORIES_AUTO !== '0' && !!this.provider();
+  private autoOn = () => this.sw.ai && process.env.AI_CATEGORIES_AUTO !== '0' && !!this.provider();
 
   scheduleAi(delayMs: number) {
     if (!this.autoOn() || this.aiTimer || this.stopped) return;
@@ -446,7 +470,12 @@ export class ProductCategoriesController {
       FROM pp`);
     const waitingAi = (await this.svc.candidates()).length;
     return { ...s, waitingAi, rules: this.svc.rules, ai: this.svc.ai, provider: this.svc.provider(), autoMin: AI_AUTO_MIN,
-      auto: process.env.AI_CATEGORIES_AUTO !== '0' };
+      auto: process.env.AI_CATEGORIES_AUTO !== '0' && this.svc.sw.ai, sw: this.svc.sw };
+  }
+
+  @Post('switches')
+  switches(@Body() b: { rules?: unknown; ai?: unknown }, @Req() req: Req) {
+    return this.svc.setSwitches(b || {}, req.user?.email ?? 'admin');
   }
 
   @Get('products')
