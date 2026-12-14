@@ -12,7 +12,7 @@ type Web = Partial<Record<'desc' | 'title' | 'meta', Partial<Record<L3, string>>
 export interface WebFields { id: number; isVisible: boolean; slug: string | null; web: Web; oldPrice: number | null; specEdit: Record<string, string> }
 interface SpecKey { k: string; names: [string, string, string]; group: string }
 type Auto = Record<'_brand' | '_other' | '_barcode' | '_weight' | '_code', string>;
-interface SpecInfo { parsed: Record<string, string>; auto: Auto; keys: SpecKey[] }
+interface SpecInfo { url: string; autoSlug: string; parsed: Record<string, string>; auto: Auto; keys: SpecKey[] }
 /** Groups and order of the site's spec table (web product page GROUPS); extra rows = product page rows that are not name specs. */
 const GROUPS: [string, string, string][] = [['main', 'Основные', 'General'], ['cpu', 'Процессор', 'Processor'], ['display', 'Экран', 'Display'],
   ['memory', 'Память и накопитель', 'Memory and storage'], ['graphics', 'Графика', 'Graphics'], ['ports', 'Связь и разъёмы', 'Connectivity'],
@@ -26,7 +26,7 @@ const TX = {
   title: ['Данные сайта', 'Website data'],
   note: ['Эти поля видит только сайт; данные магазина (Access) не меняются. Пустое поле = текст по умолчанию.', 'Only the website uses these; store data (Access) is not changed. Empty field = default text.'],
   visible: ['Показывать на сайте', 'Show on the website'],
-  slug: ['URL (slug)', 'URL slug'], slugHint: ['пусто = из названия', 'empty = from the name'],
+  slug: ['URL (slug)', 'URL slug'], slugHint: ['пусто = из названия', 'empty = from the name'], slugNow: ['Сейчас на сайте', 'Live link'],
   old: ['Старая цена, ֏ (скидка)', 'Old price, ֏ (sale)'], oldHint: ['показывается зачёркнутой, только если больше текущей цены', 'shown crossed out only when above the current price'],
   desc: ['Описание', 'Description'], seoT: ['SEO заголовок', 'SEO title'], seoD: ['SEO описание', 'SEO description'],
   specs: ['Характеристики', 'Specs'], specsNote: ['Все строки таблицы «Характеристики» на странице товара, в том же порядке. Серым — значение по умолчанию (из названия или из Access). Введите значение, чтобы исправить; «скрыть» убирает строку с сайта.', 'Every row of the product page spec table, in the same order. Grey: the default value (from the name or Access). Type a value to correct it; "hide" removes the row from the site.'],
@@ -100,7 +100,8 @@ export function ProductWeb({ p, price, onSaved }: { p: WebFields; price: number 
       {msg && <div className="success">{msg}</div>}
       <label className="check"><input type="checkbox" checked={f.isVisible} onChange={(e) => setF({ ...f, isVisible: e.target.checked })} /> {tx('visible')}</label>
       <div className="cu-grid">
-        <label>{tx('slug')}<input value={f.slug} placeholder={tx('slugHint')} onChange={(e) => setF({ ...f, slug: e.target.value })} /></label>
+        <label>{tx('slug')}<input value={f.slug} placeholder={specs?.autoSlug || tx('slugHint')} onChange={(e) => setF({ ...f, slug: e.target.value })} />
+          {specs && <small className="muted">{tx('slugNow')}: <a href={specs.url} target="_blank" rel="noreferrer" style={{ wordBreak: 'break-all' }}>{location.origin}{specs.url}</a></small>}</label>
         <label>{tx('old')}<input inputMode="numeric" value={f.oldPrice} onChange={(e) => setF({ ...f, oldPrice: e.target.value })} />
           <small className={old && price && old <= price ? 'error' : 'muted'}>{tx('oldHint')}</small></label>
       </div>

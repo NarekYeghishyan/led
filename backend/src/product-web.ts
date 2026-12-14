@@ -12,6 +12,7 @@ import { DataSource } from 'typeorm';
 import { JwtGuard } from './auth';
 import { EXTRA_KEYS, otherOf, parseSpecs, SPECS, SPEC_KEYS } from './specs';
 import { identify, openai } from './photos';
+import { translit } from './storefront';
 import { revalidateSite } from './revalidate';
 import { dropSpecEdits } from './spec-edits';
 
@@ -67,7 +68,9 @@ export class ProductWebController {
     const parsed = parseSpecs(p.name);
     const auto = { _brand: identify({ name: p.name, brand: null, barcode: null }).brand || '', _other: otherOf(p.name, parsed),
       _barcode: p.barcode || '', _weight: p.weight ? String(p.weight) : '', _code: String(p.external_id) };
-    return { parsed, auto, keys: SPEC_KEYS.map((k) => ({ k, names: SPECS[k].names, group: SPECS[k].group })) };
+    const [w] = await this.ds.query(`SELECT slug FROM products WHERE id = $1`, [id]);
+    const autoSlug = translit(p.name) || 'product';
+    return { url: `/product/${(w?.slug && translit(w.slug)) || autoSlug}-${p.external_id}`, autoSlug, parsed, auto, keys: SPEC_KEYS.map((k) => ({ k, names: SPECS[k].names, group: SPECS[k].group })) };
   }
 
   /**

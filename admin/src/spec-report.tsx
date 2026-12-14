@@ -21,9 +21,12 @@ export function SpecReportPage() {
   const tab = params.get('tab') === 'products' ? 'products' : 'patterns';
   const ids = params.get('ids');
   const [q, setQ] = useState('');
+  const PER = 50;
+  const page = Math.max(1, Number(params.get('page')) || 1);
   const set = (patch: Record<string, string>) => {
     const n = new URLSearchParams(params);
     for (const [k, v] of Object.entries(patch)) v ? n.set(k, v) : n.delete(k);
+    if (!('page' in patch)) n.delete('page');
     setParams(n);
   };
 
@@ -35,6 +38,18 @@ export function SpecReportPage() {
     return (data?.products || []).filter((p) => (!sec || p.section === sec) && (!only || only.has(p.id))
       && (!s || p.name.toLowerCase().includes(s) || p.other.toLowerCase().includes(s)));
   }, [data, sec, ids, q]);
+
+  const list = tab === 'patterns' ? parts.length : prods.length;
+  const pages = Math.max(1, Math.ceil(list / PER)), pg = Math.min(page, pages);
+  const cut = <T,>(a: T[]) => a.slice((pg - 1) * PER, pg * PER);
+  const pager = pages > 1 && (
+    <div className="pager" style={{ display: 'flex', gap: 6, alignItems: 'center', margin: '12px 0', flexWrap: 'wrap' }}>
+      <button type="button" className="secondary" disabled={pg <= 1} onClick={() => set({ page: String(pg - 1) })}>‹</button>
+      {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
+        <button type="button" key={n} className={n === pg ? '' : 'secondary'} onClick={() => set({ page: n === 1 ? '' : String(n) })}>{n}</button>))}
+      <button type="button" className="secondary" disabled={pg >= pages} onClick={() => set({ page: String(pg + 1) })}>›</button>
+      <span className="muted small">{(pg - 1) * PER + 1}–{Math.min(pg * PER, list)} / {list}</span>
+    </div>);
 
   if (error) return <p className="error">{error}</p>;
   if (!data) return <p className="muted">…</p>;
@@ -53,18 +68,19 @@ export function SpecReportPage() {
           <option value="">{t('sr.allSections')}</option>
           {data.sections.map((s) => <option key={s.name} value={s.name}>{s.name} — {s.left} / {s.total}</option>)}
         </select>
-        <input type="search" placeholder={t('sr.find')} value={q} onChange={(e) => setQ(e.target.value)} />
+        <input type="search" placeholder={t('sr.find')} value={q} onChange={(e) => { setQ(e.target.value); if (page > 1) set({}); }} />
         <div className="tabs">
           <button type="button" className={tab === 'patterns' ? 'on' : 'secondary'} onClick={() => set({ tab: '', ids: '' })}>{t('sr.patterns')} ({parts.length})</button>
           <button type="button" className={tab === 'products' ? 'on' : 'secondary'} onClick={() => set({ tab: 'products' })}>{t('sr.products')} ({prods.length})</button>
         </div>
       </div>
 
+      {pager}
       {!data.withLeftover ? <p>{t('sr.none')}</p> : tab === 'patterns' ? (
         <table>
           <thead><tr><th>{t('sr.pattern')}</th><th>{t('sr.count')}</th><th>{t('sr.samples')}</th><th>{t('sr.sections')}</th><th /></tr></thead>
           <tbody>
-            {parts.map((p) => (
+            {cut(parts).map((p) => (
               <tr key={p.pattern}>
                 <td><code>{p.pattern}</code></td>
                 <td><b>{p.count}</b></td>
@@ -79,7 +95,7 @@ export function SpecReportPage() {
         <table>
           <thead><tr><th>{t('col.code')}</th><th>{t('col.name')}</th><th>{t('sr.leftover')}</th><th>{t('sr.sections')}</th></tr></thead>
           <tbody>
-            {prods.map((p) => (
+            {cut(prods).map((p) => (
               <tr key={p.id}>
                 <td>{p.code}</td>
                 <td><Link to={`/products/${p.id}`}>{p.name}</Link></td>
@@ -90,6 +106,7 @@ export function SpecReportPage() {
           </tbody>
         </table>
       )}
+      {pager}
     </>
   );
 }
