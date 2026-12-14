@@ -782,3 +782,9 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   description + SEO title + SEO description in HY/RU/EN into the form; **nothing is saved until the person presses Save**; asks before
   replacing filled fields. AI gets only name, brand, part number, parsed specs, site category path — no prices/stock/customers.
   Tested live on 16608 (201, ~good HY/RU/EN text; no token 401). Images before: `/root/led-api-admin-image-before-aifill-*.txt` (empty — container names differ). Deployed.
+- 2026-12-14 — Admin **"AI тексты"** (`/admin/ai-texts`, `admin/src/ai-texts.tsx`, `backend/src/ai-texts.ts`): bulk AI description + SEO title +
+  SEO description (HY/RU/EN) for in-stock products **with no description yet**, saved straight away (existing texts never overwritten),
+  newest first, N per run (max 500), one in-memory worker (restart of the API stops it — press Start again), Stop button, last 30 results;
+  rate limit → waits 60 s ×2, no credit → stops. Logged in change_log (`AI bulk (<admin>)`). Shared prompt `aiTexts()` in product-web.ts.
+  Test run of 2: products 102463 (ITK patch cord) and 105050 (RTX 4070 Ti SUPER) filled. Product card has "↗ На сайте" link
+  (`/product/p-<code>` → site redirects to the canonical URL; sold out → category). Deployed.
