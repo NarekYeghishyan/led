@@ -76,6 +76,7 @@ function SpecList() {
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   useEffect(() => { api<Data>('/admin/spec-keys').then(setD).catch((e) => setErr(e.message)); }, []);
+  useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(''), 3000); return () => clearTimeout(t); }, [msg]);
   const call = async (path: string, method: string, body?: unknown) => {
     setErr(''); setMsg('');
     try {
@@ -88,8 +89,10 @@ function SpecList() {
   return (
     <>
       <p className="muted small">{tx('note')}</p>
-      {err && <div className="error">{err}</div>}
-      {msg && <div className="success">{msg}</div>}
+      {(err || msg) && (
+        <div className={err ? 'error' : 'success'} role="status" onClick={() => { setErr(''); setMsg(''); }}
+          style={{ position: 'fixed', right: 24, bottom: 24, zIndex: 1000, minWidth: 220, maxWidth: 420, margin: 0, cursor: 'pointer',
+            boxShadow: '0 10px 30px rgba(16,27,47,.2)', fontWeight: 600 }}>{err ? '✕ ' + err : '✓ ' + msg}</div>)}
       <div className="filters">
         <input type="search" placeholder={tx('find')} value={q} onChange={(e) => setQ(e.target.value)} />
         <select value={g} onChange={(e) => setG(e.target.value)}>
