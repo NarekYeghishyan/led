@@ -8,7 +8,7 @@ import { CandidatePicker, MAX_PHOTOS, ResultInfo, type SearchResult } from './ph
 /** Batch AI photo search (backend photo-batch.ts): start for N products, progress, review the results. */
 
 type Status = 'queued' | 'running' | 'saved' | 'review' | 'none' | 'error' | 'accepted' | 'skipped';
-interface Stats {
+interface Stats { autoSw?: { on: boolean; since: string | null };
   paused: string | null; running: boolean; current: { jobId: number; productId: number; name: string; since: string } | null;
   counts: Record<Status, number>; eligible: number; inStock: number; withPhotos: number;
 }
@@ -69,6 +69,11 @@ export function PhotoBatchPage() {
     <>
       <header className="page-head"><h1>{t('pb.title')}</h1></header>
       <p className="muted">{t('pb.note')}</p>
+      <section className="card pc-run"><div>
+        <label className="check pc-sw" title={t('pb.autoTip')}><input type="checkbox" disabled={busy || !st} checked={!!st?.autoSw?.on}
+          onChange={(e) => run(() => post('auto', { on: e.target.checked }))} /> {t('pc.swAuto')}</label>
+        <span className="muted">{st?.autoSw?.on && st.autoSw.since ? t('pb.autoOn', { since: fmt.date(st.autoSw.since) }) : t('pb.autoOff')}</span>
+      </div></section>
 
       <div className="pc-tiles">
         <div className="pc-tile info"><b>{st ? fmt.num(st.inStock, 0) : '…'}</b><span>{t('pb.t.inStock')}</span></div>

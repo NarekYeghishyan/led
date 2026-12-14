@@ -21,6 +21,7 @@ import { addPhotos, AI_PHOTOS_OFF_MSG, aiPhotosOff, findPhotos, PhotoCandidate, 
 type Req = { user?: { email?: string } };
 const STATUSES = ['queued', 'running', 'saved', 'review', 'none', 'error', 'accepted', 'skipped'] as const;
 const MAX_BATCH = 300;
+const AUTO_RUN = 20;
 const AUTO_MATCH = 95, AUTO_QUALITY = 80, AUTO_GALLERY = 3;
 const PAUSE_MS = 1500;
 const LIMITED = /rate limit|limit reached|busy|429|did not answer in time/i;
@@ -47,12 +48,41 @@ export class PhotoBatchService implements OnApplicationBootstrap, OnApplicationS
   current: { jobId: number; productId: number; name: string; since: Date } | null = null;
   constructor(@InjectDataSource() private ds: DataSource) {}
 
+  /** Owner switch (app_settings 'photo_auto'): new products (created after `since`) in stock without photos are queued by
+   *  themselves every 10 min, max AUTO_RUN per run; clear cases saved, the rest "на проверку". The old backlog is not touched. */
+  sw = { on: false, since: null as string | null };
+  private tick: NodeJS.Timeout | null = null;
+
+  async setAuto(on: boolean, by: string) {
+    const before = this.sw.on;
+    this.sw = { on, since: on ? (before && this.sw.since ? this.sw.since : new Date().toISOString()) : this.sw.since };
+    await this.ds.query(`INSERT INTO app_settings (key, data, updated_at, updated_by) VALUES ('photo_auto', $1, now(), $2)
+      ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, updated_at = now(), updated_by = EXCLUDED.updated_by`, [JSON.stringify(this.sw), by]);
+    if (before !== on) await this.ds.query(`INSERT INTO change_log (entity, action, name, changes) VALUES ('photo_auto', 'updated', 'Фото AI: авто для новых товаров', $1)`,
+      [JSON.stringify({ by: [null, by], auto: [before, on] })]);
+    if (on) setTimeout(() => this.autoQueue().catch(() => undefined), 2000);
+    return this.sw;
+  }
+
+  async autoQueue() {
+    if (!this.sw.on || !this.sw.since || aiPhotosOff() || this.paused || this.stopping) return;
+    const rows: { id: number }[] = await this.ds.query(
+      `INSERT INTO product_photo_jobs (product_id, status, auto, created_by)
+       SELECT p.id, 'queued', true, 'auto' FROM products p WHERE ${ELIGIBLE} AND p.created_at >= $1 ORDER BY p.id DESC LIMIT ${AUTO_RUN}
+       RETURNING id`, [this.sw.since]);
+    if (rows.length) { this.log.log(`auto: queued ${rows.length} new products`); this.kick(); }
+  }
+
   async onApplicationBootstrap() {
+    const [r] = await this.ds.query(`SELECT data FROM app_settings WHERE key = 'photo_auto'`).catch(() => []);
+    if (r?.data) this.sw = { on: !!r.data.on, since: r.data.since || null };
+    this.tick = setInterval(() => this.autoQueue().catch((e) => this.log.error(`auto: ${(e as Error).message}`)), 10 * 60_000);
+    setTimeout(() => this.autoQueue().catch(() => undefined), 60_000);
     // a restart in the middle of a job: run it again
     await this.ds.query(`UPDATE product_photo_jobs SET status = 'queued' WHERE status = 'running'`).catch(() => undefined);
     setTimeout(() => this.kick(), 20_000);
   }
-  onApplicationShutdown() { this.stopping = true; }
+  onApplicationShutdown() { this.stopping = true; if (this.tick) clearInterval(this.tick); }
 
   get running() { return this.working; }
 
@@ -164,7 +194,7 @@ export class PhotoBatchController {
              COUNT(*) FILTER (WHERE images <> '[]'::jsonb)::int AS "withPhotos"
       FROM products WHERE deleted_at IS NULL AND quantity > 0`);
     const by = Object.fromEntries(STATUSES.map((s) => [s, counts.find((c) => c.status === s)?.n || 0]));
-    return { paused: this.svc.paused, running: this.svc.running, current: this.svc.current, counts: by, eligible, inStock, withPhotos };
+    return { autoSw: this.svc.sw, paused: this.svc.paused, running: this.svc.running, current: this.svc.current, counts: by, eligible, inStock, withPhotos };
   }
 
   /** Jobs of one status (or all), newest first. */
@@ -187,6 +217,9 @@ export class PhotoBatchController {
   start(@Body() b: { limit?: number; auto?: boolean }, @Req() req: Req) {
     return this.svc.start(Number(b?.limit) || 10, b?.auto !== false, req.user?.email || null);
   }
+
+  @Post('auto')
+  setAuto(@Body() b: { on?: boolean }, @Req() req: Req) { return this.svc.setAuto(b?.on === true, req.user?.email || 'admin'); }
 
   @Post('stop')
   stop() { return this.svc.stop(); }
