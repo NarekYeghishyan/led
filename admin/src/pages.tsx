@@ -275,6 +275,8 @@ export function ProductPage() {
       <p><Link to="/products?stock=in">{t('product.back')}</Link></p>
       <header className="page-head">
         <h1>{p.name || `#${p.externalId}`}</h1>
+        <a className="btn ghost" href={`/product/p-${p.externalId}`} target="_blank" rel="noreferrer"
+          title="Sold out / hidden products open their category">↗ На сайте</a>
         {p.deletedAt && <span className="tag">{t('product.removed', { date: fmt.date(p.deletedAt) })}</span>}
       </header>
       <div className="grid2">

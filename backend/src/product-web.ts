@@ -21,6 +21,40 @@ const KINDS = ['desc', 'title', 'meta'] as const;
 const MAX = { desc: 20000, title: 120, meta: 300 };
 const JSON_COLS = new Set(['web', 'spec_edit']);
 
+export async function aiTexts(ds: DataSource, id: number): Promise<Record<string, Record<string, string>> | null> {
+  const [p] = await ds.query(`SELECT name, barcode FROM products WHERE id = $1`, [id]);
+  if (!p) return null;
+  const cats = await ds.query(
+    `WITH RECURSIVE up AS (SELECT c.id, c.parent_id, c.name_ru, 0 AS d, x.site_category_id AS leaf FROM product_site_categories x
+       JOIN site_categories c ON c.id = x.site_category_id WHERE x.product_id = $1
+     UNION ALL SELECT c.id, c.parent_id, c.name_ru, up.d + 1, up.leaf FROM site_categories c JOIN up ON c.id = up.parent_id)
+     SELECT leaf, string_agg(name_ru, ' > ' ORDER BY d DESC) AS path FROM up GROUP BY leaf`, [id]);
+  const parsed = parseSpecs(p.name);
+  const specs = Object.entries(parsed).map(([k, v]) => `${SPECS[k]?.names[2] || k}: ${v}`).join('; ');
+  const brand = identify({ name: p.name, brand: null, barcode: null }).brand || '';
+  const prompt = `You write product texts for an online computer store in Armenia (LED Computers).
+Product name: ${p.name}
+Brand: ${brand || 'unknown'}
+Part number: ${p.barcode || '-'}
+Specs read from the name: ${specs || '-'}
+Site category: ${cats.map((c: { path: string }) => c.path).join(' | ') || '-'}
+
+Write in Armenian (hy), Russian (ru) and English (en):
+- desc: product description, 2-4 short paragraphs of plain text separated by blank lines, factual, only what follows from the data above or is widely known about this exact model; no prices, no stock, no delivery or warranty promises, no invented numbers.
+- title: SEO page title, max 60 characters, model name first.
+- meta: SEO meta description, 120-160 characters.
+Answer with JSON only: {"desc":{"hy":"","ru":"","en":""},"title":{"hy":"","ru":"","en":""},"meta":{"hy":"","ru":"","en":""}}`;
+  const r = await openai({ input: prompt, text: { format: { type: 'json_object' } } }, 90000);
+  let d: Record<string, Record<string, unknown>>;
+  try { d = JSON.parse(r.text); } catch { throw new HttpException('AI answer was not valid JSON, try again', 502); }
+  const out: Record<string, Record<string, string>> = {};
+  for (const k of KINDS) for (const l of LANGS) {
+    const v = String(d?.[k]?.[l] ?? '').trim().slice(0, MAX[k]);
+    if (v) (out[k] ||= {})[l] = v;
+  }
+  return out;
+}
+
 @Controller('admin/products')
 @UseGuards(JwtGuard)
 export class ProductWebController {
@@ -43,36 +77,8 @@ export class ProductWebController {
    */
   @Post(':id/web/ai')
   async ai(@Param('id', ParseIntPipe) id: number) {
-    const [p] = await this.ds.query(`SELECT name, barcode FROM products WHERE id = $1`, [id]);
-    if (!p) throw new NotFoundException();
-    const cats = await this.ds.query(
-      `WITH RECURSIVE up AS (SELECT c.id, c.parent_id, c.name_ru, 0 AS d, x.site_category_id AS leaf FROM product_site_categories x
-         JOIN site_categories c ON c.id = x.site_category_id WHERE x.product_id = $1
-       UNION ALL SELECT c.id, c.parent_id, c.name_ru, up.d + 1, up.leaf FROM site_categories c JOIN up ON c.id = up.parent_id)
-       SELECT leaf, string_agg(name_ru, ' > ' ORDER BY d DESC) AS path FROM up GROUP BY leaf`, [id]);
-    const parsed = parseSpecs(p.name);
-    const specs = Object.entries(parsed).map(([k, v]) => `${SPECS[k]?.names[2] || k}: ${v}`).join('; ');
-    const brand = identify({ name: p.name, brand: null, barcode: null }).brand || '';
-    const prompt = `You write product texts for an online computer store in Armenia (LED Computers).
-Product name: ${p.name}
-Brand: ${brand || 'unknown'}
-Part number: ${p.barcode || '-'}
-Specs read from the name: ${specs || '-'}
-Site category: ${cats.map((c: { path: string }) => c.path).join(' | ') || '-'}
-
-Write in Armenian (hy), Russian (ru) and English (en):
-- desc: product description, 2-4 short paragraphs of plain text separated by blank lines, factual, only what follows from the data above or is widely known about this exact model; no prices, no stock, no delivery or warranty promises, no invented numbers.
-- title: SEO page title, max 60 characters, model name first.
-- meta: SEO meta description, 120-160 characters.
-Answer with JSON only: {"desc":{"hy":"","ru":"","en":""},"title":{"hy":"","ru":"","en":""},"meta":{"hy":"","ru":"","en":""}}`;
-    const r = await openai({ input: prompt, text: { format: { type: 'json_object' } } }, 90000);
-    let d: Record<string, Record<string, unknown>>;
-    try { d = JSON.parse(r.text); } catch { throw new HttpException('AI answer was not valid JSON, try again', 502); }
-    const out: Record<string, Record<string, string>> = {};
-    for (const k of KINDS) for (const l of LANGS) {
-      const v = String(d?.[k]?.[l] ?? '').trim().slice(0, MAX[k]);
-      if (v) (out[k] ||= {})[l] = v;
-    }
+    const out = await aiTexts(this.ds, id);
+    if (!out) throw new NotFoundException();
     return out;
   }
 
