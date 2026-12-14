@@ -29,7 +29,7 @@ const TX = {
   slug: ['URL (slug)', 'URL slug'], slugHint: ['пусто = из названия', 'empty = from the name'], slugNow: ['Сейчас на сайте', 'Live link'],
   old: ['Старая цена, ֏ (скидка)', 'Old price, ֏ (sale)'], oldHint: ['показывается зачёркнутой, только если больше текущей цены', 'shown crossed out only when above the current price'],
   desc: ['Описание', 'Description'], seoT: ['SEO заголовок', 'SEO title'], seoD: ['SEO описание', 'SEO description'],
-  specs: ['Характеристики', 'Specs'], specsNote: ['Все строки таблицы «Характеристики» на странице товара, в том же порядке. Серым — значение по умолчанию (из названия или из Access). Введите значение, чтобы исправить; «скрыть» убирает строку с сайта.', 'Every row of the product page spec table, in the same order. Grey: the default value (from the name or Access). Type a value to correct it; "hide" removes the row from the site.'],
+  specs: ['Характеристики', 'Specs'], specsMore: ['Показать все', 'Show all'], specsLess: ['Свернуть ▴', 'Show less ▴'], specsNote: ['Все строки таблицы «Характеристики» на странице товара, в том же порядке. Серым — значение по умолчанию (из названия или из Access). Введите значение, чтобы исправить; «скрыть» убирает строку с сайта.', 'Every row of the product page spec table, in the same order. Grey: the default value (from the name or Access). Type a value to correct it; "hide" removes the row from the site.'],
   codeNote: ['код товара в магазине — не меняется', 'store product code — cannot be changed'],
   hide: ['скрыть', 'hide'], add: ['+ характеристика', '+ spec'], none: ['—', '—'],
   ai: ['✨ Заполнить AI', '✨ Fill with AI'], aiBusy: ['AI пишет… (до минуты)', 'AI is writing… (up to a minute)'],
@@ -47,6 +47,7 @@ export function ProductWeb({ p, price, onSaved }: { p: WebFields; price: number 
   const [tab, setTab] = useState<L3>('hy');
   const [specs, setSpecs] = useState<SpecInfo | null>(null);
   const [extra, setExtra] = useState('');
+  const [specsAll, setSpecsAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(''), [err, setErr] = useState('');
   useEffect(() => { api<SpecInfo>(`/admin/products/${p.id}/web/specs`).then(setSpecs).catch(() => {}); }, [p.id]);
@@ -129,7 +130,7 @@ export function ProductWeb({ p, price, onSaved }: { p: WebFields; price: number 
       {specs && (
         <table className="tbl">
           <tbody>
-            {GROUPS.map(([g, ru, en]) => {
+            {(() => { const all = GROUPS.flatMap(([g, ru, en]) => {
               const extra = g === 'main' ? ['_brand', '_other'] : g === 'body' ? ['_weight', '_barcode', '_code'] : [];
               const list = shown.filter((k) => k.group === g);
               if (!list.length && !extra.length) return null;
@@ -139,7 +140,11 @@ export function ProductWeb({ p, price, onSaved }: { p: WebFields; price: number 
                 ...list.map((k) => row(k.k, name(k), specs.parsed[k.k] ?? '')),
                 ...(g !== 'main' ? extra.map((k) => row(k, EXTRA[k][L], specs.auto[k as keyof Auto])) : []),
               ];
-            })}
+            }).filter(Boolean) as React.ReactElement[]; const LIM = 14;
+            return [...(specsAll || all.length <= LIM + 4 ? all : all.slice(0, LIM)),
+              all.length > LIM + 4 ? <tr key="more"><td colSpan={4} style={{ textAlign: 'center' }}>
+                <button type="button" className="ghost" onClick={() => setSpecsAll(!specsAll)}>
+                  {specsAll ? tx('specsLess') : `${tx('specsMore')} (${all.length - LIM}) ▾`}</button></td></tr> : null]; })()}
           </tbody>
         </table>
       )}
