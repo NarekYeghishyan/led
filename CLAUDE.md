@@ -769,3 +769,11 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   First result: 786 of 1 139 in-stock products have leftover text; top patterns: USB (148), contrast 1000:1, HDMI, resolution, socket
   S1700/S-1700 (coolers), ATX, Bluetooth, GbLAN, w/o PSU, 8GT/s, M.2 slots, PWM — **next: parser rules for the frequent ones** (specs.ts).
   Images before: `/root/led-api-admin-image-before-specreport-*.txt`. Deployed.
+- 2026-12-14 — **Spec parser rules from the report** (`backend/src/specs.ts`): unparsed in-stock products 786 → 486. New kinds (cooler,
+  speakers, headset, netcard, router, surge filter, webcam, battery) and keys: CPU `igpu`, `bus_gts`; cooler `cooler_socket`, `tdp`, `pwm`,
+  `fan_mm` (also PSU/case); monitor `aspect`, `contrast`, `hdr`, `speakers`; board `ram_slots`, `m2_slots`, `lan`, `video_out`; GPU `vram`,
+  `vram_type`, `bus_bit`; PSU `atx_ver`; HDD cache; RAM `kit`, `heatsink`; enclosure `max_capacity`; `usb` version (flash, hub, enclosure,
+  netcard); hub/surge port count; peripherals `conn` (Bluetooth/USB/3.5 mm), mouse `buttons`, keyboard `layout`, `mech`; speakers
+  `channels` + total `power_w`; surge `outlets`, `length`; battery size + `chem`; `material` (no filter). `otherOf` TAKEN now also hides
+  parts already read but written differently (S-1700 = LGA1700, 1920x1080, AC1200 = Wi-Fi 5, GbLAN…). Checked: none of the 1 139 in-stock
+  products changed an existing value. New key tiles on the product page (vram, tdp…). Images before: `/root/led-api-web-image-before-specrules-*.txt`. Deployed.
