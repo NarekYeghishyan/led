@@ -207,17 +207,22 @@ export function ProductPhotos({ id, images: initial }: { id: number; images: str
               onDragEnd={() => { setDragFrom(null); setDragOver(null); }}
               onDragOver={(e) => { if (dragFrom === null) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setDragOver(i); }}
               onDrop={(e) => { if (dragFrom === null) return; e.preventDefault(); e.stopPropagation(); const f = dragFrom; setDragFrom(null); setDragOver(null); move(f, i); }}>
-              <a href={src} draggable={false} onClick={(e) => { e.preventDefault(); setView(i); }}><img src={src} alt="" loading="lazy" draggable={false} /></a>
+              <div className="ph-img">
+                <a href={src} draggable={false} onClick={(e) => { e.preventDefault(); setView(i); }}><img src={src} alt="" loading="lazy" draggable={false} /></a>
+                {images.length > 1 && <span className="ph-num">{i + 1}</span>}
+                {images.length > 1 && i > 0 && (
+                  <button type="button" className="ph-mv l" disabled={!!busy} title={t('photo.left')} aria-label={t('photo.left')} onClick={() => move(i, i - 1)}>
+                    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  </button>)}
+                {images.length > 1 && i < images.length - 1 && (
+                  <button type="button" className="ph-mv r" disabled={!!busy} title={t('photo.right')} aria-label={t('photo.right')} onClick={() => move(i, i + 1)}>
+                    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  </button>)}
+              </div>
               <figcaption>
-                {i === 0 ? <span className="tag ok">{t('photo.main')}</span>
+                {i === 0 ? <span className="tag ok">★ {t('photo.main')}</span>
                   : <button type="button" className="ghost" disabled={!!busy} onClick={() => update([src, ...images.filter((x) => x !== src)])}>{t('photo.makeMain')}</button>}
-                <span className="ph-act">
-                  {images.length > 1 && <>
-                    <button type="button" className="ghost" disabled={!!busy || i === 0} title={t('photo.left')} onClick={() => move(i, i - 1)}>‹</button>
-                    <button type="button" className="ghost" disabled={!!busy || i === images.length - 1} title={t('photo.right')} onClick={() => move(i, i + 1)}>›</button>
-                  </>}
-                  <button type="button" className="ghost bad" disabled={!!busy} title={t('photo.remove')} onClick={() => update(images.filter((x) => x !== src))}>✕</button>
-                </span>
+                <button type="button" className="ghost bad ph-del" disabled={!!busy} title={t('photo.remove')} aria-label={t('photo.remove')} onClick={() => update(images.filter((x) => x !== src))}>✕</button>
               </figcaption>
             </figure>
           ))}
