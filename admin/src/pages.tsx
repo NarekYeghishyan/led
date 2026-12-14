@@ -500,10 +500,12 @@ export function LogsPage() {
                   {r.name}
                 </td>
                 <td data-label={t('logs.changes')} className="wide">
-                  {Object.entries(r.changes || {}).map(([f, [a, b]]) => (
+                  {Object.entries(r.changes || {}).map(([f, v]) => (
                     <div key={f} className="chg">
                       <span className="muted">{!r.entity.startsWith('t:') && FIELD_LABEL[f] ? t(FIELD_LABEL[f]) : f}:</span>{' '}
-                      <s>{val(a)}</s> → <b>{val(b)}</b>
+                      {Array.isArray(v) && v.length === 2
+                        ? <><s>{val(v[0])}</s> → <b>{val(v[1])}</b></>
+                        : <span>{val(v)}</span>}
                     </div>
                   ))}
                 </td>
@@ -527,7 +529,8 @@ const entityLabel = (e: string, t: (k: TKey) => string) => (e.startsWith('t:') ?
 // Fractional numbers (prices, sums) are shown with two decimals: 252.88777 → 252.89.
 const num2 = (v: unknown): string =>
   typeof v === 'number' ? (Number.isInteger(v) ? String(v) : v.toFixed(2))
-    : typeof v === 'string' && /^-?\d+\.\d+$/.test(v) ? Number(v).toFixed(2) : String(v);
+    : typeof v === 'string' && /^-?\d+\.\d+$/.test(v) ? Number(v).toFixed(2)
+    : v && typeof v === 'object' ? JSON.stringify(v) : String(v);
 
 // Access dates arrive as ISO text: 2026-11-21T00:00:00 → 21.11.2026 (time kept only when it is set).
 const isoDate = (v: unknown): string | null => {
