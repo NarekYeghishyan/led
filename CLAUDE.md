@@ -762,3 +762,10 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   `app.css` with `.im.im` (shop.css loads after app.css). Checked live desktop + 390 px. Web image before:
   `/root/led-web-image-before-photo-boxes-*.txt`. Deployed.
 - 2026-12-11 — **Client's OpenAI key set** (from access.txt "Client API Key") in server `.env` `OPENAI_API_KEY`; AI back on, OpenAI only: `AI_PROVIDER=openai`, `AI_SEARCH=openai`, `AI_CATEGORIES=openai`, `AI_PHOTOS` empty (= on). Our own Gemini key no longer used. Key checked from the api container (models 200, test call 200). Backup `/root/led-env-backup-20261211-openai`.
+- 2026-12-14 — Admin **"Нераспознанные характеристики"** (`/admin/spec-report`, `admin/src/spec-report.tsx`, `backend/src/spec-report.ts`,
+  `GET /api/admin/spec-report`, admin only): in-stock products whose name has bracket parts the spec parser didn't take (the "Feature" row,
+  not filterable). Tab "Patterns" groups the leftover parts (digits → `#`) with counts, examples and sections; "Products" lists them with
+  links to the card; filter by section, search. A product whose `_other` row was corrected/hidden counts as handled. No AI, no DB change.
+  First result: 786 of 1 139 in-stock products have leftover text; top patterns: USB (148), contrast 1000:1, HDMI, resolution, socket
+  S1700/S-1700 (coolers), ATX, Bluetooth, GbLAN, w/o PSU, 8GT/s, M.2 slots, PWM — **next: parser rules for the frequent ones** (specs.ts).
+  Images before: `/root/led-api-admin-image-before-specreport-*.txt`. Deployed.
