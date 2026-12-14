@@ -777,3 +777,8 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   `channels` + total `power_w`; surge `outlets`, `length`; battery size + `chem`; `material` (no filter). `otherOf` TAKEN now also hides
   parts already read but written differently (S-1700 = LGA1700, 1920x1080, AC1200 = Wi-Fi 5, GbLAN…). Checked: none of the 1 139 in-stock
   products changed an existing value. New key tiles on the product page (vram, tdp…). Images before: `/root/led-api-web-image-before-specrules-*.txt`. Deployed.
+- 2026-12-14 — Admin product card: clicking a photo opens a **lightbox** (‹ ›, ← → keys, swipe, thumbnails, Esc / backdrop closes; `Lightbox` in
+  `admin/src/photos.tsx`). "Данные сайта": **"✨ Заполнить AI"** button → `POST /api/admin/products/:id/web/ai` (client's OpenAI key) drafts
+  description + SEO title + SEO description in HY/RU/EN into the form; **nothing is saved until the person presses Save**; asks before
+  replacing filled fields. AI gets only name, brand, part number, parsed specs, site category path — no prices/stock/customers.
+  Tested live on 16608 (201, ~good HY/RU/EN text; no token 401). Images before: `/root/led-api-admin-image-before-aifill-*.txt` (empty — container names differ). Deployed.
