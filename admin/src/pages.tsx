@@ -502,7 +502,7 @@ export function LogsPage() {
                   {r.entity.startsWith('t:')
                     ? <Link to={`/tables/${encodeURIComponent(r.entity.slice(2))}?key=${encodeURIComponent(r.rowKey ?? '')}`}>#{r.rowKey}</Link>
                     : r.entity === 'products' ? <Link to={`/products?search=${r.externalId}`}>#{r.externalId}</Link> : `#${r.externalId}`}{' '}
-                  {r.name}
+                  {isoDate(r.name) ?? r.name}
                 </td>
                 <td data-label={t('logs.changes')} className="wide">
                   {Object.entries(r.changes || {}).map(([f, v]) => (

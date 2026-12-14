@@ -92,7 +92,7 @@ export interface SyncLogRow {
 /** Locale-aware formatters; get them with useFmt() in pages. */
 export function makeFmt(locale: string, t: (k: 'ago.never' | 'ago.s' | 'ago.m' | 'ago.h' | 'ago.d', v?: Record<string, number>) => string) {
   return {
-    date: (s: string | null) => (s ? new Date(s).toLocaleString(locale) : '—'),
+    date: (s: string | null) => (s ? new Date(s).toLocaleString(locale, { timeZone: 'Asia/Yerevan' }) : '—'),
     num: (n: number | null | undefined, digits = 2) =>
       n === null || n === undefined ? '—' : n.toLocaleString(locale, { maximumFractionDigits: digits }),
     ago(s: string | null) {
