@@ -140,11 +140,11 @@ export function ProductWeb({ p, price, onSaved }: { p: WebFields; price: number 
                 ...list.map((k) => row(k.k, name(k), specs.parsed[k.k] ?? '')),
                 ...(g !== 'main' ? extra.map((k) => row(k, EXTRA[k][L], specs.auto[k as keyof Auto])) : []),
               ];
-            }).filter(Boolean) as React.ReactElement[]; const LIM = 14;
-            return [...(specsAll || all.length <= LIM + 4 ? all : all.slice(0, LIM)),
-              all.length > LIM + 4 ? <tr key="more"><td colSpan={4} style={{ textAlign: 'center' }}>
+            }).filter(Boolean) as React.ReactElement[]; const nx = all.findIndex((r, i) => i > 0 && String(r.key).startsWith('g-')), LIM = nx < 0 ? all.length : nx;
+            return [...(specsAll ? all : all.slice(0, LIM)),
+              all.length > LIM ? <tr key="more"><td colSpan={4} style={{ textAlign: 'center' }}>
                 <button type="button" className="ghost" onClick={() => setSpecsAll(!specsAll)}>
-                  {specsAll ? tx('specsLess') : `${tx('specsMore')} (${all.length - LIM}) ▾`}</button></td></tr> : null]; })()}
+                  {specsAll ? tx('specsLess') : `${tx('specsMore')} (${all.slice(LIM).filter((r) => !String(r.key).startsWith('g-')).length}) ▾`}</button></td></tr> : null]; })()}
           </tbody>
         </table>
       )}
