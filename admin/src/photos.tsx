@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { api, apiUpload } from './api';
 import { useT } from './pages';
 import type { TKey } from './i18n';
@@ -134,6 +135,7 @@ export function ProductPhotos({ id, images: initial }: { id: number; images: str
     return () => clearInterval(h);
   }, [busy]);
 
+  const [view, setView] = useState<number | null>(null);
   async function search() {
     setBusy('search'); setError(''); setRes(null); setSaved([]);
     try {
@@ -188,7 +190,7 @@ export function ProductPhotos({ id, images: initial }: { id: number; images: str
         <div className="ph-cur">
           {images.map((src, i) => (
             <figure key={src} className={i === 0 ? 'main' : ''}>
-              <a href={src} target="_blank" rel="noreferrer"><img src={src} alt="" loading="lazy" /></a>
+              <a href={src} onClick={(e) => { e.preventDefault(); setView(i); }}><img src={src} alt="" loading="lazy" /></a>
               <figcaption>
                 {i === 0 ? <span className="tag ok">{t('photo.main')}</span>
                   : <button type="button" className="ghost" disabled={!!busy} onClick={() => update([src, ...images.filter((x) => x !== src)])}>{t('photo.makeMain')}</button>}
@@ -198,6 +200,7 @@ export function ProductPhotos({ id, images: initial }: { id: number; images: str
           ))}
         </div>
       ) : <p className="muted small">{t('photo.none')}</p>}
+      {view !== null && images[view] && <Lightbox images={images} start={view} onClose={() => setView(null)} />}
 
       <div className="ph-up">
         <button type="button" onClick={() => fileRef.current?.click()} disabled={!!busy || room <= 0}
@@ -228,4 +231,35 @@ export function ProductPhotos({ id, images: initial }: { id: number; images: str
       )}
     </section>
   );
+}
+
+/** Full-screen photo viewer: ‹ › buttons, ← → keys, swipe, thumbnails, Esc / backdrop closes. */
+function Lightbox({ images, start, onClose }: { images: string[]; start: number; onClose: () => void }) {
+  const [i, setI] = useState(start);
+  const n = images.length;
+  const go = (d: number) => setI((x) => (x + d + n) % n);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); else if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1); };
+    window.addEventListener('keydown', k);
+    const o = document.body.style.overflow; document.body.style.overflow = 'hidden';
+    return () => { window.removeEventListener('keydown', k); document.body.style.overflow = o; };
+  }, [n]);
+  let x0 = 0;
+  return createPortal(
+    <div className="lb" onClick={onClose}>
+      <button type="button" className="lb-x" onClick={onClose}>✕</button>
+      <div className="lb-stage" onClick={(e) => e.stopPropagation()}
+        onTouchStart={(e) => { x0 = e.touches[0].clientX; }}
+        onTouchEnd={(e) => { const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1); }}>
+        {n > 1 && <button type="button" className="lb-nav prev" onClick={() => go(-1)}>‹</button>}
+        <img src={images[i]} alt="" />
+        {n > 1 && <button type="button" className="lb-nav next" onClick={() => go(1)}>›</button>}
+        <div className="lb-n">{i + 1} / {n}</div>
+      </div>
+      {n > 1 && (
+        <div className="lb-th" onClick={(e) => e.stopPropagation()}>
+          {images.map((s, j) => <img key={s} src={s} alt="" className={j === i ? 'on' : ''} onClick={() => setI(j)} />)}
+        </div>
+      )}
+    </div>, document.body);
 }

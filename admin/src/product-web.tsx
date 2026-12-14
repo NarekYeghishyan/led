@@ -32,6 +32,10 @@ const TX = {
   specs: ['Характеристики', 'Specs'], specsNote: ['Все строки таблицы «Характеристики» на странице товара, в том же порядке. Серым — значение по умолчанию (из названия или из Access). Введите значение, чтобы исправить; «скрыть» убирает строку с сайта.', 'Every row of the product page spec table, in the same order. Grey: the default value (from the name or Access). Type a value to correct it; "hide" removes the row from the site.'],
   codeNote: ['код товара в магазине — не меняется', 'store product code — cannot be changed'],
   hide: ['скрыть', 'hide'], add: ['+ характеристика', '+ spec'], none: ['—', '—'],
+  ai: ['✨ Заполнить AI', '✨ Fill with AI'], aiBusy: ['AI пишет… (до минуты)', 'AI is writing… (up to a minute)'],
+  aiConfirm: ['AI заменит описание и SEO-поля во всех трёх языках. Продолжить?', 'AI will replace the description and SEO fields in all three languages. Continue?'],
+  aiDone: ['AI заполнил поля HY · RU · EN — проверьте текст и нажмите «Сохранить»', 'AI filled HY · RU · EN — check the text and press Save'],
+  aiNote: ['AI получает только название, бренд, характеристики и категорию (без цен).', 'The AI gets only the name, brand, specs and category (no prices).'],
   save: ['Сохранить', 'Save'], saving: ['Сохранение…', 'Saving…'], saved: ['Сохранено — сайт обновится через несколько секунд', 'Saved — the website updates in a few seconds'],
 } as const;
 const LANGS: [L3, string][] = [['hy', 'HY'], ['ru', 'RU'], ['en', 'EN']];
@@ -54,6 +58,17 @@ export function ProductWeb({ p, price, onSaved }: { p: WebFields; price: number 
       await api(`/admin/products/${p.id}/web`, { method: 'PATCH', body: JSON.stringify({ ...f, oldPrice: f.oldPrice.trim() === '' ? null : Number(f.oldPrice.replace(/\s/g, '')) }) });
       setMsg(tx('saved')); onSaved?.();
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  const [aiBusy, setAiBusy] = useState(false);
+  const fillAi = async () => {
+    const has = (['desc', 'title', 'meta'] as const).some((k) => LANGS.some(([l]) => f.web[k]?.[l]));
+    if (has && !confirm(tx('aiConfirm'))) return;
+    setAiBusy(true); setMsg(''); setErr('');
+    try {
+      const d = await api<Web>(`/admin/products/${p.id}/web/ai`, { method: 'POST' });
+      setF((cur) => ({ ...cur, web: { desc: { ...cur.web.desc, ...d.desc }, title: { ...cur.web.title, ...d.title }, meta: { ...cur.web.meta, ...d.meta } } }));
+      setMsg(tx('aiDone'));
+    } catch (e) { setErr((e as Error).message); } finally { setAiBusy(false); }
   };
   const name = (k: SpecKey) => (lang === 'ru' ? k.names[0] : k.names[2]);
   const L = lang === 'ru' ? 0 : 1;
@@ -94,6 +109,8 @@ export function ProductWeb({ p, price, onSaved }: { p: WebFields; price: number 
           <button type="button" key={l} className={tab === l ? '' : 'ghost'} onClick={() => setTab(l)}
             style={{ padding: '4px 12px' }}>{n}{f.web.desc?.[l] ? ' ✓' : ''}</button>
         ))}
+        <button type="button" className="ghost" disabled={aiBusy || busy} onClick={fillAi} style={{ marginLeft: 'auto', padding: '4px 12px' }}
+          title={tx('aiNote')}>{aiBusy ? tx('aiBusy') : tx('ai')}</button>
       </div>
       <label>{tx('desc')} ({tab.toUpperCase()})<textarea rows={8} value={f.web.desc?.[tab] || ''} onChange={(e) => setWeb('desc', e.target.value)} /></label>
       <label>{tx('seoT')} ({tab.toUpperCase()}) <small className="muted">{(f.web.title?.[tab] || '').length}/60</small>
