@@ -13,6 +13,7 @@ interface Home {
   slides: { mode: 'auto' | 'manual'; items: { code: number; tag: L3 }[] };
   quick: { mode: 'auto' | 'manual'; items: { style: 'sale' | 'srv' | 'new'; title: L3; sub: L3; url: string }[] };
   tabs: string[]; hide: string[];
+  catTops?: Record<string, number[]>;
 }
 interface Card { code: number; name: string; price: number; image: string | null }
 interface Cat { s: string; n: [string, string, string] }
@@ -37,6 +38,9 @@ const TX = {
   b_trust: ['Преимущества (доставка, рассрочка, гарантия, шоурум)', 'Benefits row (delivery, instalments, warranty, showroom)'],
   b_best: ['Лучшие предложения', 'Best offers'], b_build: ['Конфигуратор и готовые сборки', 'Configurator and ready builds'],
   b_credit: ['Рассрочка', 'Instalments'], b_b2b: ['Корпоративным клиентам', 'Business customers'], b_brands: ['Бренды', 'Brands'],
+  tops: ['Каталог (/catalog): «Лучшие предложения»', 'Catalog (/catalog): "Top picks"'],
+  topsNote: ['По 4 товара на раздел. Выберите товары (до 8, первые в наличии показываются по порядку); не хватает — добавятся автоматически. Пусто = автоматически.', '4 products per section. Pick products (up to 8; the first in stock are shown in order); missing ones are filled automatically. Empty = automatic.'],
+  find: ['Найти товар в разделе (название или код)…', 'Find a product in the section (name or code)…'], none: ['Пусто — автоматически', 'Empty — automatic'],
   save: ['Сохранить', 'Save'], saving: ['Сохранение…', 'Saving…'], saved: ['Сохранено', 'Saved'], last: ['Изменено', 'Changed'],
 } as const;
 const LANGS = ['hy', 'ru', 'en'] as const;
@@ -166,6 +170,17 @@ export function HomeBlocksPage() {
           })}
         </section>
 
+        <section className="card cu-form" style={{ gridColumn: '1 / -1' }}>
+          <h2>{tx('tops')}</h2>
+          <p className="muted small">{tx('topsNote')}</p>
+          <div className="grid2">
+            {cats.map((c) => (
+              <TopPicker key={c.s} name={c.n[lang === 'ru' ? 0 : 2]} sec={c.s} codes={h.catTops?.[c.s] ?? []} tx={tx}
+                set={(v) => setH({ ...h, catTops: { ...(h.catTops ?? {}), [c.s]: v } })} move={move} />
+            ))}
+          </div>
+        </section>
+
         <section className="card cu-form">
           <h2>{tx('blocks')}</h2>
           <p className="muted small">{tx('blocksNote')}</p>
@@ -177,5 +192,52 @@ export function HomeBlocksPage() {
       </div>
       <p><button disabled={busy} onClick={save}>{busy ? tx('saving') : tx('save')}</button></p>
     </>
+  );
+}
+
+/** One catalog section: picked products (photo, name, price, ↑ ↓ ×) + search in that section to add. */
+function TopPicker({ name, sec, codes, set, move, tx }: {
+  name: string; sec: string; codes: number[]; set: (v: number[]) => void;
+  move: <T>(a: T[], i: number, d: number) => T[]; tx: (k: keyof typeof TX) => string;
+}) {
+  const [cards, setCards] = useState<Record<number, Card>>({});
+  const [q, setQ] = useState(''), [res, setRes] = useState<Card[]>([]);
+  const key = codes.join(',');
+  useEffect(() => {
+    if (!key) return;
+    api<{ items: Card[] }>(`/shop/products/by-ids?codes=${key}`).then((r) => setCards((o) => ({ ...o, ...Object.fromEntries(r.items.map((x) => [x.code, x])) }))).catch(() => {});
+  }, [key]);
+  useEffect(() => {
+    const s = q.trim(); if (s.length < 2) { setRes([]); return; }
+    const tm = setTimeout(() => api<{ items: Card[] }>(`/shop/products?cat=${sec}&limit=8&q=${encodeURIComponent(s)}`)
+      .then((r) => setRes(r.items)).catch(() => setRes([])), 300);
+    return () => clearTimeout(tm);
+  }, [q, sec]);
+  const row = (c: Card | undefined, code: number) => (
+    <>{c?.image ? <img src={c.image} alt="" style={{ width: 36, height: 36, objectFit: 'contain', flex: 'none' }} /> : <span style={{ width: 36, flex: 'none' }} />}
+      <span className={c ? 'small' : 'small error'} style={{ flex: 1, minWidth: 0 }}>#{code} {c ? c.name : tx('notFound')}</span>
+      {c ? <b className="small" style={{ whiteSpace: 'nowrap' }}>{c.price.toLocaleString('ru-RU')} ֏</b> : null}</>
+  );
+  return (
+    <div style={{ border: '1px solid var(--line)', borderRadius: 12, padding: 12, display: 'grid', gap: 8, alignContent: 'start' }}>
+      <b>{name}</b>
+      {codes.length ? codes.map((k, i) => (
+        <div key={k} style={{ display: 'flex', gap: 6, alignItems: 'center', opacity: i < 4 ? 1 : 0.6 }}>
+          {row(cards[k], k)}
+          <button type="button" className="ghost" onClick={() => set(move(codes, i, -1))}>{tx('up')}</button>
+          <button type="button" className="ghost" onClick={() => set(move(codes, i, 1))}>{tx('down')}</button>
+          <button type="button" className="ghost" onClick={() => set(codes.filter((x) => x !== k))}>{tx('del')}</button>
+        </div>
+      )) : <span className="muted small">{tx('none')}</span>}
+      {codes.length < 8 ? <div style={{ position: 'relative' }}>
+        <input placeholder={tx('find')} value={q} onChange={(e) => setQ(e.target.value)} />
+        {res.length ? <div style={{ border: '1px solid var(--line)', borderRadius: 8, marginTop: 4, maxHeight: 280, overflow: 'auto', background: 'var(--card, #fff)' }}>
+          {res.filter((r) => !codes.includes(r.code)).map((r) => (
+            <button key={r.code} type="button" className="ghost" style={{ display: 'flex', gap: 8, alignItems: 'center', width: '100%', textAlign: 'left' }}
+              onClick={() => { setCards((o) => ({ ...o, [r.code]: r })); set([...codes, r.code]); setQ(''); setRes([]); }}>{row(r, r.code)}</button>
+          ))}
+        </div> : null}
+      </div> : null}
+    </div>
   );
 }

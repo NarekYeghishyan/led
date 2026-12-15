@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { getCategories, getProducts, type CatNode, type ProductList } from '@/lib/api';
+import { getByCodes, getCategories, getHomeBlocks, getProducts, type ProductCard as Card, type CatNode, type ProductList } from '@/lib/api';
 import { ProductCard } from '@/components/ProductCard';
 import { brandSlug } from '@/lib/brands';
 import { pageUrl } from '@/lib/pages';
@@ -55,6 +55,9 @@ export default async function CatalogPage({ params }: P) {
     safe(getProducts({ limit: 1 }), EMPTY),
     ...cats.map((c) => safe(getProducts({ cat: c.s, limit: 24 }), EMPTY)),
   ]);
+  const picks = (await safe(getHomeBlocks(), null))?.catTops ?? {};
+  const pickCodes = Object.values(picks).flat();
+  const picked = pickCodes.length ? new Map((await safe(getByCodes(pickCodes), { items: [] as Card[] })).items.map((p) => [p.code, p])) : new Map<number, Card>();
   const leaves = cats.reduce((n, c) => n + (c.c ?? []).reduce((m, g) => m + 1 + (g.c?.length ?? 0), 0), 0);
   return (
     <main className="wrap catpage cx">
@@ -85,7 +88,9 @@ export default async function CatalogPage({ params }: P) {
 
       {cats.map((c, i) => {
         const list = per[i];
-        const top = [...list.items].sort((a, b) => Number(!!b.image) - Number(!!a.image)).slice(0, 4);
+        const own = (picks[c.s] ?? []).map((k) => picked.get(k)).filter((p): p is Card => !!p);
+        const rest = [...list.items].sort((a, b) => Number(!!b.image) - Number(!!a.image)).filter((p) => !own.some((o) => o.code === p.code));
+        const top = [...own, ...rest].slice(0, 4);
         const brands = list.facets.brands.slice(0, 8);
         return (
           <section key={c.s} id={`s-${c.s}`} className={`cx-sec${i % 2 ? ' alt' : ''}`}>

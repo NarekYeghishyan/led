@@ -49,6 +49,11 @@ function cleanHome(b: Record<string, unknown>) {
     },
     tabs: (Array.isArray(b.tabs) ? b.tabs : []).map((x) => String(x)).filter((x) => /^[a-z0-9-]{1,60}$/.test(x)).slice(0, 12),
     hide: (Array.isArray(b.hide) ? b.hide : []).map((x) => String(x)).filter((x) => (HOME_BLOCKS as readonly string[]).includes(x)),
+    /** /catalog "Top picks": hand-picked Access codes per section slug (max 8); empty = automatic */
+    catTops: Object.fromEntries(Object.entries((b.catTops && typeof b.catTops === 'object' ? b.catTops : {}) as Record<string, unknown>)
+      .filter(([k, v]) => /^[a-z0-9-]{1,60}$/.test(k) && Array.isArray(v))
+      .map(([k, v]) => [k, [...new Set((v as unknown[]).map((x) => Math.trunc(Number(x))).filter((x) => x > 0))].slice(0, 8)])
+      .filter(([, v]) => (v as number[]).length)),
   };
 }
 
