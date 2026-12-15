@@ -18,53 +18,44 @@ export function Gallery({ images, alt, placeholder }: { images: string[]; alt: s
     return () => { removeEventListener('keydown', k); document.body.style.overflow = o; };
   });
   const many = pics.length > 1;
-  // Pointer events work the same on iPhone, Android and desktop. One step per tap: pointerup acts on touch screens,
-  // click on a mouse / keyboard; a second call within 350 ms (the click that follows a tap) is ignored.
-  const last = useRef(0);
-  const step = (d: number) => { const now = Date.now(); if (now - last.current < 350) return; last.current = now; go(d); };
-  const swiped = useRef(0);
-  const tap = (d: number) => ({
-    onPointerDown: (e: React.PointerEvent) => { e.stopPropagation(); },
-    onPointerUp: (e: React.PointerEvent) => { e.stopPropagation(); if (e.pointerType !== 'mouse') step(d); },
-    onClick: (e: React.MouseEvent) => { e.stopPropagation(); e.preventDefault(); step(d); },
-  });
-  // swipe on the photo (main and full screen): touch-action:pan-y keeps vertical page scroll, sideways moves come here
-  const swipe = {
-    onPointerDown: (e: React.PointerEvent) => { if (e.pointerType !== 'mouse') x0.current = e.clientX; },
-    onPointerUp: (e: React.PointerEvent) => {
-      if (x0.current === null) return;
-      const d = e.clientX - x0.current; x0.current = null;
-      if (many && Math.abs(d) > 30) { swiped.current = Date.now(); step(d < 0 ? 1 : -1); }
-    },
-    onPointerCancel: () => { x0.current = null; },
+  // Main photo = a native horizontal scroll track with scroll-snap: the phone's own scrolling does the swipe
+  // (works on every browser, no gesture code). Arrows / thumbs scroll the track; the index follows the scroll position.
+  const trk = useRef<HTMLDivElement>(null);
+  const show = (n: number) => { const t = trk.current; const k = (n + pics.length) % pics.length; setI(k); if (t) t.scrollTo({ left: k * t.clientWidth, behavior: 'smooth' }); };
+  const onScroll = () => { const t = trk.current; if (!t || !t.clientWidth) return; const k = Math.round(t.scrollLeft / t.clientWidth); if (k !== i && k >= 0 && k < pics.length) setI(k); };
+  const arrow = (d: number) => (e: React.MouseEvent) => { e.stopPropagation(); e.preventDefault(); if (lb) go(d); else show(i + d); };
+  // swipe in the full-screen view (one picture there, no track)
+  const sw = {
+    onTouchStart: (e: React.TouchEvent) => { x0.current = e.touches[0].clientX; },
+    onTouchEnd: (e: React.TouchEvent) => { if (x0.current === null) return; const d = e.changedTouches[0].clientX - x0.current; x0.current = null; if (many && Math.abs(d) > 40) { e.preventDefault(); go(d < 0 ? 1 : -1); } },
   };
-  const afterSwipe = () => Date.now() - swiped.current < 400;
   return (
     <div className="gal">
       <div className="thumbs">
         {many ? pics.map((src, n) => (
-          <button key={src} className={n === i ? 'on' : undefined} aria-label={String(n + 1)} onClick={() => setI(n)}><img src={src} alt="" /></button>
+          <button key={src} className={n === i ? 'on' : undefined} aria-label={String(n + 1)} onClick={() => show(n)}><img src={src} alt="" /></button>
         )) : null}
       </div>
       <div>
-        <div className={`stage${images.length ? '' : ' ph'}`}
-          onClick={() => { if (images.length && !afterSwipe()) setLb(true); }} {...swipe}>
-          <img src={pics[i]} alt={alt} />
+        <div className={`stage${images.length ? '' : ' ph'}`}>
+          <div className="trk" ref={trk} onScroll={onScroll} onClick={() => { if (images.length) setLb(true); }}>
+            {pics.map((src, n) => <img key={src} src={src} alt={n ? '' : alt} draggable={false} loading={n ? 'lazy' : undefined} />)}
+          </div>
           {many ? <>
-            <button className="nav l" aria-label="prev" {...tap(-1)}><Icon name="chev" /></button>
-            <button className="nav r" aria-label="next" {...tap(1)}><Icon name="chev" /></button>
+            <button className="nav l" aria-label="prev" onClick={arrow(-1)}><Icon name="chev" /></button>
+            <button className="nav r" aria-label="next" onClick={arrow(1)}><Icon name="chev" /></button>
             <span className="cnt">{i + 1} / {pics.length}</span>
           </> : null}
         </div>
         {many ? <div className="dots">{pics.map((src, n) => <i key={src} className={n === i ? 'on' : undefined} />)}</div> : null}
       </div>
       {/* rendered into <body>: inside the gallery the sticky header and the buy box were painted over it */}
-      {lb ? createPortal(<div className="lb open" style={{ zIndex: 1000, touchAction: 'pan-y' }} onClick={() => { if (!afterSwipe()) setLb(false); }} {...swipe}>
+      {lb ? createPortal(<div className="lb open" style={{ zIndex: 1000 }} onClick={() => { setLb(false); show(i); }} {...sw}>
         <img src={pics[i]} alt={alt} onClick={(e) => e.stopPropagation()} />
         <button className="x" aria-label="close">✕</button>
         {many ? <>
-          <button className="pv" aria-label="prev" {...tap(-1)}>‹</button>
-          <button className="nx" aria-label="next" {...tap(1)}>›</button>
+          <button className="pv" aria-label="prev" onClick={arrow(-1)}>‹</button>
+          <button className="nx" aria-label="next" onClick={arrow(1)}>›</button>
           <span className="c">{i + 1} / {pics.length}</span>
         </> : null}
       </div>, document.body) : null}

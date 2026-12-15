@@ -44,6 +44,7 @@ import { SpecReportController } from './spec-report';
 import { SpecConfigController } from './spec-config';
 import { AiTextsController } from './ai-texts';
 import { LogCleanupService } from './log-cleanup';
+import { SeoTextsService } from './seo-texts';
 import { Discounts1765500000000 } from './migrations/1765500000000-discounts';
 import { DiscountsController, DiscountsService } from './discounts';
 
@@ -70,7 +71,7 @@ class HealthController {
     JwtModule.register({ secret: process.env.JWT_SECRET, signOptions: { expiresIn: '12h' } }),
   ],
   controllers: [HealthController, AuthController, SyncController, AdminController, ImportController, CustomersController, ShopController, PhotosController, SiteCategoriesController, SiteCategoriesPublicController, SiteIconsController, ProductCategoriesController, PhotoBatchController, StorefrontController, ProductWebController, SiteBlocksController, SiteBlocksPublicController, OrdersPublicController, OrdersAdminController, StaffController, TelegramController, PaymentsPublicController, PaymentsAdminController, SpecReportController, SpecConfigController, AiTextsController, DiscountsController],
-  providers: [AuthService, SyncService, ApiKeyGuard, JwtGuard, CustomerGuard, ProductCategoriesService, PhotoBatchService, StorefrontController, TelegramService, PaymentService, LogCleanupService, DiscountsService],
+  providers: [AuthService, SyncService, ApiKeyGuard, JwtGuard, CustomerGuard, ProductCategoriesService, PhotoBatchService, StorefrontController, TelegramService, PaymentService, LogCleanupService, DiscountsService, SeoTextsService],
 })
 class AppModule {}
 
