@@ -233,7 +233,7 @@ export function ProductsPage() {
         <div className="pf-bar">
           <span className="pf-count">{px('found')}: <b>{data ? fmt.num(data.total, 0) : '…'}</b></span>
           {chips.map((c) => (
-            <button type="button" key={c.k} className="pf-chip" onClick={c.off} title={px('clear')}>{c.label} <span aria-hidden>×</span></button>
+            <button type="button" key={c.k} className="pf-chip" onClick={c.off} title={px('clear')}>{c.label} <span aria-hidden><svg viewBox="0 0 10 10"><path d="M2.5 2.5l5 5M7.5 2.5l-5 5" /></svg></span></button>
           ))}
           <label className="check pf-del">
             <input type="checkbox" checked={params.get('deleted') === '1'} onChange={(e) => set({ deleted: e.target.checked ? '1' : '' })} />
