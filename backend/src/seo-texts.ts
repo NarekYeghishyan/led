@@ -346,7 +346,7 @@ export function seoTexts({ name, nameHy, specs }: SeoInput): SeoOut {
     const paras = [[intro, type.p[LI[l]]].filter(Boolean).join(' ')];
     if (rows.length >= 2) paras.push([['Основные характеристики', 'Հիմնական բնութագրեր', 'Key specifications'][LI[l]] + ':', ...rows.map((r) => '• ' + r)].join('\n'));
     paras.push([
-      `${T} ${model} можно купить в магазине LED Computers в Ереване или заказать на сайте с доставкой по всей Армении. Доступна покупка в рассрочку. Перед покупкой наш консультант поможет проверить совместимость и подобрать подходящую модель.`,
+      `Купить ${model} можно в магазине LED Computers в Ереване или заказать на сайте с доставкой по всей Армении. Доступна покупка в рассрочку. Перед покупкой наш консультант поможет проверить совместимость и подобрать подходящую модель.`,
       `${model} ${tArt} կարող եք գնել LED Computers խանութում՝ Երևանում, կամ պատվիրել կայքում՝ առաքումով ամբողջ Հայաստանում։ Հնարավոր է գնել ապառիկով։ Մեր խորհրդատուն կօգնի ստուգել համատեղելիությունը և ընտրել ճիշտ մոդելը։`,
       `You can buy the ${model} at the LED Computers store in Yerevan or order it on our website with delivery across Armenia. Instalment plans are available, and our consultants will help you check compatibility and choose the right model.`][LI[l]]);
     out.desc[l] = paras.join('\n\n');
