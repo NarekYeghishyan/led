@@ -4,6 +4,8 @@ import { DataSource } from 'typeorm';
 import { JwtGuard } from './auth';
 import { Category, ChangeLog, Currency, Product, SyncLog } from './entities';
 import { agentState } from './sync';
+import { brandOf } from './storefront';
+import { loadSpecEdits } from './spec-edits';
 
 const SORTS: Record<string, string> = {
   name: 'p.name', price: 'p.price', quantity: 'p.quantity', externalId: 'p.external_id', syncedAt: 'p.synced_at', priceList: '"priceList"', dealerPrice1: '"dealerPrice1"',
@@ -57,12 +59,27 @@ export class AdminController {
     if (q.discontinued === '0') qb.andWhere('p.discontinued = false');
     if (q.discontinued === '1') qb.andWhere('p.discontinued = true');
 
+    // Brand = the site's brand (read from the name, admin correction wins; Access brand column is empty).
+    // Facet counts use every filter except brand; ?brand=a,b (OR), '-' = no brand.
+    await loadSpecEdits(this.ds);
+    const base = await qb.clone().select(['p.id AS id', 'p.name AS name']).getRawMany<{ id: number; name: string }>();
+    const counts = new Map<string, number>();
+    const brandById = new Map<number, string>();
+    for (const r of base) { const b = brandOf(r.name || '') || '-'; brandById.set(r.id, b); counts.set(b, (counts.get(b) || 0) + 1); }
+    const want = new Set(String(q.brand || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean));
+    if (want.size) {
+      const ids = base.filter((r) => want.has(brandById.get(r.id)!.toLowerCase())).map((r) => r.id);
+      qb.andWhere('p.id = ANY(:ids)', { ids: ids.length ? ids : [0] });
+    }
+    const brands = [...counts].map(([name, n]) => ({ name, n })).sort((a, b) => (a.name === '-' ? 1 : b.name === '-' ? -1 : b.n - a.n || a.name.localeCompare(b.name)));
+
     const total = await qb.getCount();
     const sort = SORTS[q.sort] || 'p.name';
     const dir = q.dir === 'desc' ? 'DESC' : 'ASC';
     const items = await qb.orderBy(sort, dir, 'NULLS LAST').addOrderBy('p.id')
       .offset((page - 1) * limit).limit(limit).getRawMany();
-    return { items, total, page, limit };
+    for (const it of items) it.brand = brandOf(it.name || '') || it.brand || null;
+    return { items, total, page, limit, brands };
   }
 
   @Get('products/:id')

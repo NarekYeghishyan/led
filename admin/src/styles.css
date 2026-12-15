@@ -604,3 +604,46 @@ button.pc-tile:hover { border-color: var(--accent); }
 
 .pc-sw { display: inline-flex; margin-right: 10px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; }
 a.pc-tile { text-decoration: none; } a.pc-tile:hover { border-color: var(--accent); }
+
+/* ---- Products list filter panel (product-filters.tsx) ---- */
+.pf { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 16px; margin-bottom: 14px; }
+.pf-search { position: relative; display: flex; align-items: center; }
+.pf-search svg { position: absolute; left: 12px; width: 18px; height: 18px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; pointer-events: none; }
+.pf-search input { width: 100%; height: 42px; padding: 0 38px 0 40px; border-radius: 10px; font-size: 15px; }
+.pf-search input:focus, .pf select:focus, .bp-btn:focus-visible, .bp-pop input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--tint); }
+.pf-x { position: absolute; right: 6px; width: 28px; height: 28px; padding: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 18px; line-height: 1; }
+.pf-x:hover { background: var(--tint); color: var(--accent); }
+.pf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-top: 14px; }
+.pf-f { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.pf-f > small { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.pf-f select, .bp-btn { width: 100%; height: 38px; border-radius: 8px; min-width: 0; }
+.pf select.on, .bp-btn.on { border-color: var(--accent); background: var(--tint); color: var(--accent); font-weight: 600; }
+.seg { display: flex; height: 38px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { flex: 1; min-width: 0; background: var(--panel); color: var(--text); border-radius: 0; padding: 0 6px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button:hover { background: var(--tint); }
+.seg button.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.bp { position: relative; }
+.bp-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--panel); color: var(--text); border: 1px solid var(--line); padding: 0 10px; text-align: left; }
+.bp-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bp-btn i { font-style: normal; color: var(--muted); }
+.bp-pop { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: max(100%, 280px); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-hover); padding: 10px; }
+.bp-pop > input { width: 100%; height: 36px; box-sizing: border-box; }
+.bp-list { max-height: 300px; overflow-y: auto; margin: 8px -4px; }
+.bp-it { display: flex; align-items: center; gap: 8px; padding: 6px 8px; margin: 0 4px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+.bp-it:hover { background: var(--tint); }
+.bp-it span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bp-it em { font-style: normal; font-size: 12px; color: var(--muted); background: var(--bg); border-radius: 10px; padding: 1px 8px; }
+.bp-it.zero { opacity: .5; }
+.bp-foot { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
+.pf-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.pf-count { font-size: 14px; color: var(--muted); margin-right: 4px; }
+.pf-count b { color: var(--text); font-size: 15px; }
+.pf-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--tint); color: var(--accent); border: 1px solid transparent; border-radius: 999px; padding: 4px 6px 4px 12px; font-size: 13px; font-weight: 500; }
+.pf-chip span { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font-size: 14px; }
+.pf-chip:hover { border-color: var(--accent); }
+.pf-chip:hover span { background: var(--accent); color: var(--accent-ink); }
+.pf-del { margin-left: auto; font-size: 13px; }
+.pf-reset { font-size: 13px; }
+@media (max-width: 700px) { .pf { padding: 12px; } .pf-grid { grid-template-columns: 1fr 1fr; } .pf-del { margin-left: 0; } }
+@media (max-width: 440px) { .pf-grid { grid-template-columns: 1fr; } }

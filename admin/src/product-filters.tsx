@@ -1,0 +1,69 @@
+/**
+ * Products list filter panel parts: brand picker (searchable multi-select with counts) and the active-filter chip row.
+ * Brands come from GET /api/admin/products `brands` (site brand read from the name; counts honour every other filter).
+ */
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+
+export const PF = {
+  brand: ['Бренд', 'Brand'], allBrands: ['Все бренды', 'All brands'], noBrand: ['Без бренда', 'No brand'],
+  findBrand: ['Найти бренд…', 'Find brand…'], clear: ['Очистить', 'Clear'], done: ['Готово', 'Done'],
+  accessCat: ['Категория Access', 'Access category'], siteCat: ['Категория сайта', 'Site category'],
+  stock: ['Остаток', 'Stock'], photos: ['Фото', 'Photos'], status: ['Статус', 'Status'], sort: ['Сортировка', 'Sort'],
+  reset: ['Сбросить всё', 'Reset all'], found: ['Найдено', 'Found'], search: ['Поиск', 'Search'],
+  removed: ['удалённые', 'removed'], nothing: ['ничего не найдено', 'nothing found'],
+} as const;
+export type PFKey = keyof typeof PF;
+
+export function BrandPicker({ brands, value, onChange, tx }: {
+  brands: { name: string; n: number }[]; value: string[]; onChange: (v: string[]) => void; tx: (k: PFKey) => string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const off = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', off); document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', off); document.removeEventListener('keydown', esc); };
+  }, [open]);
+
+  const label = (b: string) => (b === '-' ? tx('noBrand') : b);
+  const on = new Set(value.map((x) => x.toLowerCase()));
+  // selected brands that have 0 results under the other filters still show (so they can be unticked)
+  const list = [...brands, ...value.filter((v) => !brands.some((b) => b.name.toLowerCase() === v.toLowerCase())).map((name) => ({ name, n: 0 }))];
+  const shown = list.filter((b) => !q.trim() || label(b.name).toLowerCase().includes(q.trim().toLowerCase()));
+  const toggle = (b: string) => onChange(on.has(b.toLowerCase()) ? value.filter((x) => x.toLowerCase() !== b.toLowerCase()) : [...value, b]);
+  const summary = !value.length ? tx('allBrands') : value.length <= 2 ? value.map(label).join(', ') : `${value.slice(0, 2).map(label).join(', ')} +${value.length - 2}`;
+
+  return (
+    <div className="bp" ref={box}>
+      <button type="button" className={`bp-btn ${value.length ? 'on' : ''}`} onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+        <span>{summary}</span><i aria-hidden>▾</i>
+      </button>
+      {open && (
+        <div className="bp-pop">
+          <input autoFocus placeholder={tx('findBrand')} value={q} onChange={(e) => setQ(e.target.value)} />
+          <div className="bp-list">
+            {shown.map((b) => (
+              <label key={b.name} className={`bp-it ${b.n ? '' : 'zero'}`}>
+                <input type="checkbox" checked={on.has(b.name.toLowerCase())} onChange={() => toggle(b.name)} />
+                <span>{label(b.name)}</span><em>{b.n}</em>
+              </label>
+            ))}
+            {!shown.length && <p className="muted small" style={{ padding: 8 }}>{tx('nothing')}</p>}
+          </div>
+          <div className="bp-foot">
+            <button type="button" className="ghost" disabled={!value.length} onClick={() => onChange([])}>{tx('clear')}</button>
+            <button type="button" onClick={() => setOpen(false)}>{tx('done')}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A labelled filter field. */
+export const Field = ({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) => (
+  <div className={`pf-f ${wide ? 'wide' : ''}`} role="group" aria-label={label}><small>{label}</small>{children}</div>
+);

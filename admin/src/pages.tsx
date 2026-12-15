@@ -7,6 +7,7 @@ import { useI18n, type TKey } from './i18n';
 import { ProductPhotos } from './photos';
 import { ProductWeb, type WebFields } from './product-web';
 import { CatChip, ProductSiteCats, useSiteCats } from './product-categories';
+import { BrandPicker, Field, PF, type PFKey } from './product-filters';
 
 /** Loads data and reloads it every `refreshMs` (live view of the store). */
 export function useData<T>(path: string, refreshMs = 0) {
@@ -121,13 +122,14 @@ const COLS: { key: string; label: TKey; sort?: string; num?: boolean }[] = [
 
 export function ProductsPage() {
   const { t, fmt } = useT();
+  const { lang } = useI18n();
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState(params.get('search') || '');
   const { data: cats } = useData<Category[]>('/admin/categories');
   const siteCats = useSiteCats();
   const q = new URLSearchParams(params);
   if (!q.get('limit')) q.set('limit', '50');
-  const { data, error } = useData<Paged<ProductRow>>(`/admin/products?${q}`, 15000);
+  const { data, error } = useData<Paged<ProductRow> & { brands?: { name: string; n: number }[] }>(`/admin/products?${q}`, 15000);
 
   const set = (patch: Record<string, string>) => {
     const next = new URLSearchParams(params);
@@ -145,49 +147,95 @@ export function ProductsPage() {
   const dir = params.get('dir') || 'asc';
   const page = Number(params.get('page') || 1);
   const pages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
+  const px = (k: PFKey) => PF[k][lang === 'ru' ? 0 : 1];
+  const brandSel = (params.get('brand') || '').split(',').filter(Boolean);
+  const stockL: Record<string, string> = { in: t('products.inStock'), out: t('products.outOfStock') };
+  const photoL: Record<string, string> = { yes: t('products.withPhotos'), no: t('products.noPhotos'), new: t('products.noPhotosNew') };
+  const discL: Record<string, string> = { '0': t('products.activeOnly'), '1': t('products.discOnly') };
+  const siteCatName = (v: string) => v === 'none' ? t('products.noSiteCat') : (() => { const c = siteCats.ordered.find((x) => String(x.c.id) === v)?.c; return c ? c.nameRu || c.nameEn : v; })();
+  const chips: { k: string; label: string; off: () => void }[] = [
+    ...(params.get('search') ? [{ k: 'q', label: `«${params.get('search')}»`, off: () => { setSearch(''); set({ search: '' }); } }] : []),
+    ...brandSel.map((b) => ({ k: `b:${b}`, label: `${px('brand')}: ${b === '-' ? px('noBrand') : b}`, off: () => set({ brand: brandSel.filter((x) => x !== b).join(',') }) })),
+    ...(params.get('siteCat') ? [{ k: 'sc', label: siteCatName(params.get('siteCat')!), off: () => set({ siteCat: '' }) }] : []),
+    ...(params.get('categoryId') ? [{ k: 'c', label: `Access: ${cats?.find((c) => String(c.externalId) === params.get('categoryId'))?.name || params.get('categoryId')}`, off: () => set({ categoryId: '' }) }] : []),
+    ...(params.get('stock') ? [{ k: 's', label: stockL[params.get('stock')!] || params.get('stock')!, off: () => set({ stock: '' }) }] : []),
+    ...(params.get('photos') ? [{ k: 'p', label: `${px('photos')}: ${photoL[params.get('photos')!] || ''}`, off: () => set({ photos: '' }) }] : []),
+    ...(params.get('discontinued') ? [{ k: 'd', label: discL[params.get('discontinued')!] || '', off: () => set({ discontinued: '' }) }] : []),
+  ];
+  const resetAll = () => { setSearch(''); const n = new URLSearchParams(); for (const k of ['sort', 'dir', 'limit']) if (params.get(k)) n.set(k, params.get(k)!); setParams(n); };
 
   return (
     <>
       <header className="page-head">
         <h1>{t('products.title')} {data && <small>{fmt.num(data.total, 0)}</small>}</h1>
       </header>
-      <div className="filters">
-        <input placeholder={t('products.search')} value={search} onChange={(e) => setSearch(e.target.value)} />
-        <select value={params.get('categoryId') || ''} onChange={(e) => set({ categoryId: e.target.value })}>
-          <option value="">{t('products.allCategories')}</option>
-          {cats?.map((c) => <option key={c.id} value={c.externalId}>{c.name || `#${c.externalId}`} ({c.productCount})</option>)}
-        </select>
-        <select value={params.get('siteCat') || ''} onChange={(e) => set({ siteCat: e.target.value })} aria-label={t('col.siteCategory')}>
-          <option value="">{t('products.allSiteCats')}</option>
-          <option value="none">{t('products.noSiteCat')}</option>
-          {siteCats.ordered.map(({ c, depth }) => <option key={c.id} value={c.id}>{' '.repeat(depth * 3)}{c.nameRu || c.nameEn}</option>)}
-        </select>
-        <select value={params.get('stock') || ''} onChange={(e) => set({ stock: e.target.value })}>
-          <option value="">{t('products.anyStock')}</option>
-          <option value="in">{t('products.inStock')}</option>
-          <option value="out">{t('products.outOfStock')}</option>
-        </select>
-        <select value={params.get('photos') || ''} onChange={(e) => set({ photos: e.target.value })}>
-          <option value="">{t('products.anyPhotos')}</option>
-          <option value="yes">{t('products.withPhotos')}</option>
-          <option value="no">{t('products.noPhotos')}</option>
-          <option value="new">{t('products.noPhotosNew')}</option>
-        </select>
-        <select value={params.get('discontinued') || ''} onChange={(e) => set({ discontinued: e.target.value })}>
-          <option value="">{t('products.allActive')}</option>
-          <option value="0">{t('products.activeOnly')}</option>
-          <option value="1">{t('products.discOnly')}</option>
-        </select>
-        <select className="mobile-only" aria-label={t('products.sortBy')} value={`${sort}:${dir}`}
-          onChange={(e) => { const [s2, d2] = e.target.value.split(':'); set({ sort: s2, dir: d2 }); }}>
-          {COLS.filter((c) => c.sort).flatMap((c) => (['asc', 'desc'] as const).map((d) => (
-            <option key={`${c.sort}:${d}`} value={`${c.sort}:${d}`}>{t('products.sortBy')}: {t(c.label)} — {t(`products.${d}`)}</option>
-          )))}
-        </select>
-        <label className="check">
-          <input type="checkbox" checked={params.get('deleted') === '1'} onChange={(e) => set({ deleted: e.target.checked ? '1' : '' })} />
-          {t('products.showRemoved')}
-        </label>
+      <div className="pf">
+        <div className="pf-top">
+          <div className="pf-search">
+            <svg viewBox="0 0 24 24" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+            <input placeholder={t('products.search')} value={search} onChange={(e) => setSearch(e.target.value)} aria-label={px('search')} />
+            {search && <button type="button" className="pf-x" onClick={() => setSearch('')} aria-label="×">×</button>}
+          </div>
+        </div>
+        <div className="pf-grid">
+          <Field label={px('brand')}>
+            <BrandPicker brands={data?.brands ?? []} value={brandSel} tx={px} onChange={(v) => set({ brand: v.join(',') })} />
+          </Field>
+          <Field label={px('siteCat')}>
+            <select value={params.get('siteCat') || ''} onChange={(e) => set({ siteCat: e.target.value })} className={params.get('siteCat') ? 'on' : ''}>
+              <option value="">{t('products.allSiteCats')}</option>
+              <option value="none">{t('products.noSiteCat')}</option>
+              {siteCats.ordered.map(({ c, depth }) => <option key={c.id} value={c.id}>{'\u00a0'.repeat(depth * 3)}{c.nameRu || c.nameEn}</option>)}
+            </select>
+          </Field>
+          <Field label={px('accessCat')}>
+            <select value={params.get('categoryId') || ''} onChange={(e) => set({ categoryId: e.target.value })} className={params.get('categoryId') ? 'on' : ''}>
+              <option value="">{t('products.allCategories')}</option>
+              {cats?.map((c) => <option key={c.id} value={c.externalId}>{c.name || `#${c.externalId}`} ({c.productCount})</option>)}
+            </select>
+          </Field>
+          <Field label={px('stock')}>
+            <div className="seg">
+              {([['', t('products.anyStock')], ['in', t('products.inStock')], ['out', t('products.outOfStock')]] as const).map(([v, l]) => (
+                <button type="button" key={v} className={(params.get('stock') || '') === v ? 'on' : ''} onClick={() => set({ stock: v })}>{l}</button>
+              ))}
+            </div>
+          </Field>
+          <Field label={px('photos')}>
+            <select value={params.get('photos') || ''} onChange={(e) => set({ photos: e.target.value })} className={params.get('photos') ? 'on' : ''}>
+              <option value="">{t('products.anyPhotos')}</option>
+              <option value="yes">{t('products.withPhotos')}</option>
+              <option value="no">{t('products.noPhotos')}</option>
+              <option value="new">{t('products.noPhotosNew')}</option>
+            </select>
+          </Field>
+          <Field label={px('status')}>
+            <select value={params.get('discontinued') || ''} onChange={(e) => set({ discontinued: e.target.value })} className={params.get('discontinued') ? 'on' : ''}>
+              <option value="">{t('products.allActive')}</option>
+              <option value="0">{t('products.activeOnly')}</option>
+              <option value="1">{t('products.discOnly')}</option>
+            </select>
+          </Field>
+          <Field label={px('sort')}>
+            <select aria-label={t('products.sortBy')} value={`${sort}:${dir}`}
+              onChange={(e) => { const [s2, d2] = e.target.value.split(':'); set({ sort: s2, dir: d2 }); }}>
+              {COLS.filter((c) => c.sort).flatMap((c) => (['asc', 'desc'] as const).map((d) => (
+                <option key={`${c.sort}:${d}`} value={`${c.sort}:${d}`}>{t(c.label)} — {t(`products.${d}`)}</option>
+              )))}
+            </select>
+          </Field>
+        </div>
+        <div className="pf-bar">
+          <span className="pf-count">{px('found')}: <b>{data ? fmt.num(data.total, 0) : '…'}</b></span>
+          {chips.map((c) => (
+            <button type="button" key={c.k} className="pf-chip" onClick={c.off} title={px('clear')}>{c.label} <span aria-hidden>×</span></button>
+          ))}
+          <label className="check pf-del">
+            <input type="checkbox" checked={params.get('deleted') === '1'} onChange={(e) => set({ deleted: e.target.checked ? '1' : '' })} />
+            {t('products.showRemoved')}
+          </label>
+          {chips.length > 0 && <button type="button" className="ghost pf-reset" onClick={resetAll}>{px('reset')}</button>}
+        </div>
       </div>
       {error && <div className="error">{error}</div>}
       <div className="table-wrap responsive">

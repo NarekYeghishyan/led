@@ -63,7 +63,7 @@ type Rates = { map: Map<number, number>; at: number };
 
 const brandCache = new Map<string, string | null>();
 /** Brand read from the name; an admin correction (spec_edit._brand, '' = none) wins — also in brand filters and pages. */
-const brandOf = (name: string) => {
+export const brandOf = (name: string) => {
   const e = specEditsOf(name)?._brand;
   if (e !== undefined) return e || null;
   let b = brandCache.get(name);
