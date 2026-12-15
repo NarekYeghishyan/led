@@ -118,8 +118,14 @@ export function ProductPhotos({ id, images: initial }: { id: number; images: str
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState<'' | 'search' | 'edit' | 'upload'>('');
   const [error, setError] = useState('');
-  const [res, setRes] = useState<SearchResult | null>(null);
-  const [saved, setSaved] = useState<string[]>([]);
+  // last AI result per product survives a page refresh (localStorage, 7 days)
+  const key = `led-photo-res-${id}`;
+  const [stored] = useState(() => { try { const v = JSON.parse(localStorage.getItem(key) || 'null'); return v && Date.now() - v.at < 7 * 864e5 ? v : null; } catch { return null; } });
+  const [res, setRes] = useState<SearchResult | null>(stored?.res ?? null);
+  const [saved, setSaved] = useState<string[]>(stored?.saved ?? []);
+  useEffect(() => {
+    try { if (res) localStorage.setItem(key, JSON.stringify({ at: res === stored?.res ? stored.at : (res as { at?: number }).at ?? Date.now(), res, saved })); else localStorage.removeItem(key); } catch { /* quota */ }
+  }, [res, saved]); // eslint-disable-line react-hooks/exhaustive-deps
   const [secs, setSecs] = useState(0);
   const [up, setUp] = useState({ n: 0, of: 0 }); // upload progress: file n of `of`
   const [drag, setDrag] = useState(false);
@@ -139,7 +145,7 @@ export function ProductPhotos({ id, images: initial }: { id: number; images: str
   async function search() {
     setBusy('search'); setError(''); setRes(null); setSaved([]);
     try {
-      setRes(await api<SearchResult>(`/admin/products/${id}/photo-search`, { method: 'POST', body: JSON.stringify({ url: url.trim() || undefined }) }));
+      setRes({ ...(await api<SearchResult>(`/admin/products/${id}/photo-search`, { method: 'POST', body: JSON.stringify({ url: url.trim() || undefined }) })), at: Date.now() } as SearchResult);
     } catch (e) { setError((e as Error).message); } finally { setBusy(''); }
   }
 
