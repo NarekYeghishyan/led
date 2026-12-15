@@ -230,7 +230,7 @@ function TopPicker({ name, sec, codes, set, move, tx }: {
         </div>
       )) : <span className="muted small">{tx('none')}</span>}
       {codes.length < 8 ? <div style={{ position: 'relative' }}>
-        <input placeholder={tx('find')} value={q} onChange={(e) => setQ(e.target.value)} />
+        <input style={{ width: '100%', boxSizing: 'border-box' }} placeholder={tx('find')} value={q} onChange={(e) => setQ(e.target.value)} />
         {res.length ? <div style={{ border: '1px solid var(--line)', borderRadius: 8, marginTop: 4, maxHeight: 280, overflow: 'auto', background: 'var(--card, #fff)' }}>
           {res.filter((r) => !codes.includes(r.code)).map((r) => (
             <button key={r.code} type="button" className="ghost" style={{ display: 'flex', gap: 8, alignItems: 'center', width: '100%', textAlign: 'left' }}
