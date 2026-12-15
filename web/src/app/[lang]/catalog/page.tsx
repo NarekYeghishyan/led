@@ -35,11 +35,27 @@ export default async function CatalogPage({ params }: P) {
       </div>
       <div className="cat-groups">
         {cats.map((c) => (
-          <section key={c.s}>
-            <h3><a href={href(lang, `/${c.s}`)}>{pick(c.n, lang)}</a></h3>
-            <ul>
+          <section key={c.s} id={`s-${c.s}`} className="cg">
+            <a className="cg-h" href={href(lang, `/${c.s}`)}>
+              <span className="cg-ic"><Icon name={c.i || 'pc'} /></span>
+              <span className="cg-t"><b>{pick(c.n, lang)}</b><small>{c.k ? `${c.k} ${t(lang, 'products')}` : '\u00a0'}</small></span>
+              <span className="cg-go" aria-hidden>→</span>
+            </a>
+            <ul className="cg-l">
               {(c.c ?? []).map((g) => (
-                <li key={g.s}><a href={href(lang, `/${c.s}/${g.s}`)}>{pick(g.n, lang)}</a>{g.k ? <small>{g.k}</small> : null}</li>
+                <li key={g.s} className={g.k ? '' : 'z'}>
+                  <a className="cg-g" href={href(lang, `/${c.s}/${g.s}`)}>
+                    <span>{pick(g.n, lang)}</span>
+                    {g.k ? <em>{g.k}</em> : null}
+                  </a>
+                  {g.c?.length ? (
+                    <div className="cg-sub">
+                      {g.c.map((x) => (
+                        <a key={x.s} className={x.k ? '' : 'z'} href={href(lang, `/${c.s}/${g.s}/${x.s}`)}>{pick(x.n, lang)}{x.k ? <i>{x.k}</i> : null}</a>
+                      ))}
+                    </div>
+                  ) : null}
+                </li>
               ))}
             </ul>
           </section>
