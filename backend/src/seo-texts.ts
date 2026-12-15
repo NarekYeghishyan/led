@@ -366,7 +366,7 @@ export class SeoTextsService implements OnModuleInit {
   constructor(@InjectDataSource() private ds: DataSource) {}
   onModuleInit() {
     setTimeout(() => this.fill().catch((e) => console.error('[seo-texts]', e.message)), 90_000);
-    setInterval(() => this.fill().catch((e) => console.error('[seo-texts]', e.message)), 30 * 60_000);
+    setInterval(() => this.fill().catch((e) => console.error('[seo-texts]', e.message)), 10 * 60_000);
   }
   /** fill empty description / SEO fields of in-stock products; returns how many products changed */
   async fill(): Promise<number> {

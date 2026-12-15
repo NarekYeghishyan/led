@@ -66,11 +66,24 @@ export class PhotoBatchService implements OnApplicationBootstrap, OnApplicationS
 
   async autoQueue() {
     if (!this.sw.on || !this.sw.since || aiPhotosOff() || this.paused || this.stopping) return;
+    // products that came (back) into stock since the last run also count as new: the in-stock id list of the last run is
+    // kept in app_settings 'photo_auto_stock' (first run only records it)
+    const cur: number[] = (await this.ds.query(`SELECT id FROM products WHERE deleted_at IS NULL AND quantity > 0`)).map((r: { id: number }) => Number(r.id));
+    const [ps] = await this.ds.query(`SELECT data FROM app_settings WHERE key = 'photo_auto_stock'`);
+    const prev = Array.isArray(ps?.data?.ids) ? new Set<number>(ps.data.ids) : null;
+    const back = prev ? cur.filter((id) => !prev.has(id)) : [];
     const rows: { id: number }[] = await this.ds.query(
       `INSERT INTO product_photo_jobs (product_id, status, auto, created_by)
-       SELECT p.id, 'queued', true, 'auto' FROM products p WHERE ${ELIGIBLE} AND p.created_at >= $1 ORDER BY p.id DESC LIMIT ${AUTO_RUN}
-       RETURNING id`, [this.sw.since]);
-    if (rows.length) { this.log.log(`auto: queued ${rows.length} new products`); this.kick(); }
+       SELECT p.id, 'queued', true, 'auto' FROM products p WHERE ${ELIGIBLE} AND (p.created_at >= $1 OR p.id = ANY($2::int[]))
+       ORDER BY p.id DESC LIMIT ${AUTO_RUN}
+       RETURNING id`, [this.sw.since, back]);
+    // products past AUTO_RUN stay "not seen" so the next run takes them
+    const left: number[] = back.length ? (await this.ds.query(
+      `SELECT p.id FROM products p WHERE ${ELIGIBLE} AND p.id = ANY($1::int[])`, [back])).map((r: { id: number }) => Number(r.id)) : [];
+    const keep = cur.filter((id) => !left.includes(id));
+    await this.ds.query(`INSERT INTO app_settings (key, data, updated_at, updated_by) VALUES ('photo_auto_stock', $1, now(), 'auto')
+      ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`, [JSON.stringify({ ids: keep })]);
+    if (rows.length) { this.log.log(`auto: queued ${rows.length} new / back-in-stock products`); this.kick(); }
   }
 
   async onApplicationBootstrap() {
