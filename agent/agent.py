@@ -52,7 +52,7 @@ def load_config():
     if not os.path.exists(path):
         sys.exit(f"Missing {path}. Copy config.example.ini to config.ini and fill it in.")
     cfg = configparser.ConfigParser(interpolation=None)
-    cfg.read(path, encoding="utf-8")
+    cfg.read(path, encoding="utf-8-sig")  # Notepad may add a BOM
     return cfg
 
 
