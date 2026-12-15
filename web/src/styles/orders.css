@@ -112,3 +112,7 @@ body.oc-lock{overflow:hidden}
 .tr-pay .btn svg{width:18px;height:18px}
 /* checkout summary: room for the qty badge above the photo */
 .co-its{padding:8px 8px 12px 2px}
+/* terms checkbox: gap before the submit button, link underline on hover */
+.co-chk{margin-bottom:14px}
+.co-chk a,.oc small a{text-decoration:none;text-underline-offset:3px}
+.co-chk a:hover,.oc small a:hover{text-decoration:underline}
