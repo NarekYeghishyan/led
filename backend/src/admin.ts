@@ -8,7 +8,7 @@ import { brandOf } from './storefront';
 import { loadSpecEdits } from './spec-edits';
 
 const SORTS: Record<string, string> = {
-  name: 'p.name', price: 'p.price', quantity: 'p.quantity', externalId: 'p.external_id', syncedAt: 'p.synced_at', priceList: '"priceList"', dealerPrice1: '"dealerPrice1"',
+  name: 'p.name', price: 'p.price', priceAmd: '"priceAmd"', quantity: 'p.quantity', externalId: 'p.external_id', syncedAt: 'p.synced_at', priceList: '"priceList"', dealerPrice1: '"dealerPrice1"',
 };
 
 @Controller('admin')
@@ -16,8 +16,28 @@ const SORTS: Record<string, string> = {
 export class AdminController {
   constructor(@InjectDataSource() private ds: DataSource) {}
 
+  /** ֏ price SQL like the storefront's (Access price × latest Курсы rate, rounded to 100; ֏ as is). Rates are numbers from the DB, cached 5 min. */
+  private amd: { sql: string; at: number } | null = null;
+  private async amdSql() {
+    if (this.amd && Date.now() - this.amd.at < 5 * 60_000) return this.amd.sql;
+    const cur: { id: number; short: string }[] = await this.ds.query(
+      `SELECT external_id AS id, coalesce(raw->>'Кратко', '') AS short FROM currencies WHERE deleted_at IS NULL`);
+    const rows: { cid: number; rate: string }[] = await this.ds.query(
+      `SELECT DISTINCT ON ((data->>'КодВалюты')::int) (data->>'КодВалюты')::int AS cid, data->>'Курс' AS rate
+       FROM mirror_rows WHERE tbl = 'Курсы' AND deleted_at IS NULL AND (data->>'Курс')::numeric > 0
+       ORDER BY (data->>'КодВалюты')::int, data->>'Дата' DESC, (data->>'КодОперации')::int DESC`);
+    const map = new Map<number, number>();
+    for (const c of cur) if (c.short.toUpperCase() === 'AMD') map.set(Number(c.id), 1);
+    for (const r of rows) if (!map.has(Number(r.cid)) && Number.isFinite(Number(r.rate))) map.set(Number(r.cid), Number(r.rate));
+    const whens = [...map].map(([id, r]) => r === 1 ? `WHEN ${id} THEN ROUND(p.price)` : `WHEN ${id} THEN ROUND(p.price * ${r} / 100) * 100`).join(' ');
+    const sql = whens ? `(CASE p.currency_external_id ${whens} END)` : 'NULL::numeric';
+    this.amd = { sql, at: Date.now() };
+    return sql;
+  }
+
   @Get('products')
   async products(@Query() q: Record<string, string>) {
+    const AMD = await this.amdSql();
     const page = Math.max(1, Number(q.page) || 1);
     const limit = Math.min(200, Math.max(1, Number(q.limit) || 50));
     const qb = this.ds.getRepository(Product).createQueryBuilder('p')
@@ -30,6 +50,7 @@ export class AdminController {
         'p.brand AS brand', 'p.unit AS unit', 'p.price::float AS price', 'p.quantity::float AS quantity',
         'p.discontinued AS discontinued', 'p.in_price_list AS "inPriceList"', 'p.is_visible AS "isVisible"',
         'p.deleted_at AS "deletedAt"', 'p.synced_at AS "syncedAt"',
+        `${AMD}::float AS "priceAmd"`,
         'p.category_external_id AS "categoryExternalId"', 'c.name AS "categoryName"', 'cur.name AS "currencyName"',
         `(CASE WHEN m.data->>'ЦенаПрайса' ~ '^-?[0-9]+([.][0-9]+)?$' THEN (m.data->>'ЦенаПрайса')::float END) AS "priceList"`, `(CASE WHEN m.data->>'Диллерская цена1' ~ '^-?[0-9]+([.][0-9]+)?$' THEN (m.data->>'Диллерская цена1')::float END) AS "dealerPrice1"`,
         // main site category (an exact/leaf one first; manual > AI > rule) + how many the product has (product-categories.ts)
@@ -54,6 +75,10 @@ export class AdminController {
         WITH RECURSIVE t AS (SELECT id FROM site_categories WHERE id = :sc UNION ALL SELECT c2.id FROM site_categories c2 JOIN t ON c2.parent_id = t.id)
         SELECT id FROM t))`, { sc: Number(q.siteCat) });
     }
+    // ֏ price range (site price)
+    const pmin = Number(q.pmin), pmax = Number(q.pmax);
+    if (q.pmin && Number.isFinite(pmin)) qb.andWhere(`${AMD} >= :pmin`, { pmin });
+    if (q.pmax && Number.isFinite(pmax)) qb.andWhere(`${AMD} <= :pmax`, { pmax });
     if (q.stock === 'in') qb.andWhere('p.quantity > 0');
     if (q.stock === 'out') qb.andWhere('p.quantity <= 0');
     if (q.discontinued === '0') qb.andWhere('p.discontinued = false');

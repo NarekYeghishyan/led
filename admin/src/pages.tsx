@@ -7,7 +7,7 @@ import { useI18n, type TKey } from './i18n';
 import { ProductPhotos } from './photos';
 import { ProductWeb, type WebFields } from './product-web';
 import { CatChip, ProductSiteCats, useSiteCats } from './product-categories';
-import { BrandPicker, Field, PF, type PFKey } from './product-filters';
+import { BrandPicker, Field, PF, PriceRange, type PFKey } from './product-filters';
 
 /** Loads data and reloads it every `refreshMs` (live view of the store). */
 export function useData<T>(path: string, refreshMs = 0) {
@@ -114,6 +114,7 @@ const COLS: { key: string; label: TKey; sort?: string; num?: boolean }[] = [
   { key: 'siteCat', label: 'col.siteCategory' },
   { key: 'brand', label: 'col.brand' },
   { key: 'price', label: 'col.price', sort: 'price', num: true },
+  { key: 'priceAmd', label: 'col.priceAmd', sort: 'priceAmd', num: true },
   { key: 'priceList', label: 'f.priceListPrice', sort: 'priceList', num: true },
   { key: 'dealerPrice1', label: 'f.dealerPrice1', sort: 'dealerPrice1', num: true },
   { key: 'quantity', label: 'col.stock', sort: 'quantity', num: true },
@@ -158,6 +159,7 @@ export function ProductsPage() {
     ...brandSel.map((b) => ({ k: `b:${b}`, label: `${px('brand')}: ${b === '-' ? px('noBrand') : b}`, off: () => set({ brand: brandSel.filter((x) => x !== b).join(',') }) })),
     ...(params.get('siteCat') ? [{ k: 'sc', label: siteCatName(params.get('siteCat')!), off: () => set({ siteCat: '' }) }] : []),
     ...(params.get('categoryId') ? [{ k: 'c', label: `Access: ${cats?.find((c) => String(c.externalId) === params.get('categoryId'))?.name || params.get('categoryId')}`, off: () => set({ categoryId: '' }) }] : []),
+    ...(params.get('pmin') || params.get('pmax') ? [{ k: 'pr', label: `${params.get('pmin') ? fmt.num(Number(params.get('pmin')), 0) : '0'} – ${params.get('pmax') ? fmt.num(Number(params.get('pmax')), 0) : '∞'} ֏`, off: () => set({ pmin: '', pmax: '' }) }] : []),
     ...(params.get('stock') ? [{ k: 's', label: stockL[params.get('stock')!] || params.get('stock')!, off: () => set({ stock: '' }) }] : []),
     ...(params.get('photos') ? [{ k: 'p', label: `${px('photos')}: ${photoL[params.get('photos')!] || ''}`, off: () => set({ photos: '' }) }] : []),
     ...(params.get('discontinued') ? [{ k: 'd', label: discL[params.get('discontinued')!] || '', off: () => set({ discontinued: '' }) }] : []),
@@ -193,6 +195,9 @@ export function ProductsPage() {
               <option value="">{t('products.allCategories')}</option>
               {cats?.map((c) => <option key={c.id} value={c.externalId}>{c.name || `#${c.externalId}`} ({c.productCount})</option>)}
             </select>
+          </Field>
+          <Field label={px('price')}>
+            <PriceRange min={params.get('pmin') || ''} max={params.get('pmax') || ''} tx={px} onChange={(a, b) => set({ pmin: a, pmax: b })} />
           </Field>
           <Field label={px('stock')}>
             <div className="seg">
@@ -263,6 +268,7 @@ export function ProductsPage() {
                 </td>
                 <td data-label={t('col.brand')}>{p.brand || '—'}</td>
                 <td data-label={t('col.price')} className="num">{fmt.num(p.price)} <span className="muted">{curSym(p.currencyName)}</span></td>
+                <td data-label={t('col.priceAmd')} className="num">{p.priceAmd == null ? '—' : fmt.num(p.priceAmd, 0)}</td>
                 <td data-label={t('f.priceListPrice')} className="num">{p.priceList === null ? '—' : fmt.num(p.priceList)}</td>
                 <td data-label={t('f.dealerPrice1')} className="num">{p.dealerPrice1 === null ? '—' : fmt.num(p.dealerPrice1)}</td>
                 <td data-label={t('col.stock')} className={`num ${p.quantity > 0 ? 'in' : 'out'}`}>{fmt.num(p.quantity, 3)}</td>

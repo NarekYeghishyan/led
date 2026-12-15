@@ -647,3 +647,9 @@ a.pc-tile { text-decoration: none; } a.pc-tile:hover { border-color: var(--accen
 .pf-reset { font-size: 13px; }
 @media (max-width: 700px) { .pf { padding: 12px; } .pf-grid { grid-template-columns: 1fr 1fr; } .pf-del { margin-left: 0; } }
 @media (max-width: 440px) { .pf-grid { grid-template-columns: 1fr; } }
+.pr-rng { display: flex; align-items: center; height: 38px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); overflow: hidden; }
+.pr-rng:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--tint); }
+.pr-rng.on { border-color: var(--accent); background: var(--tint); }
+.pr-rng input { flex: 1; min-width: 0; width: 0; height: 100%; border: 0; border-radius: 0; background: transparent; padding: 0 10px; font-variant-numeric: tabular-nums; }
+.pr-rng input:focus { outline: none; box-shadow: none; }
+.pr-rng span { color: var(--muted); }

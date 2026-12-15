@@ -10,7 +10,7 @@ export const PF = {
   accessCat: ['Категория Access', 'Access category'], siteCat: ['Категория сайта', 'Site category'],
   stock: ['Остаток', 'Stock'], photos: ['Фото', 'Photos'], status: ['Статус', 'Status'], sort: ['Сортировка', 'Sort'],
   reset: ['Сбросить всё', 'Reset all'], found: ['Найдено', 'Found'], search: ['Поиск', 'Search'],
-  removed: ['удалённые', 'removed'], stAll: ['Все', 'All'], stIn: ['Есть', 'In stock'], stOut: ['Нет', 'Out'], nothing: ['ничего не найдено', 'nothing found'],
+  removed: ['удалённые', 'removed'], price: ['Цена на сайте, ֏', 'Site price, ֏'], from: ['от', 'from'], to: ['до', 'to'], stAll: ['Все', 'All'], stIn: ['Есть', 'In stock'], stOut: ['Нет', 'Out'], nothing: ['ничего не найдено', 'nothing found'],
 } as const;
 export type PFKey = keyof typeof PF;
 
@@ -67,3 +67,21 @@ export function BrandPicker({ brands, value, onChange, tx }: {
 export const Field = ({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) => (
   <div className={`pf-f ${wide ? 'wide' : ''}`} role="group" aria-label={label}><small>{label}</small>{children}</div>
 );
+
+/** ֏ price range: two number fields, applied 500 ms after typing stops (or on Enter / blur). */
+export function PriceRange({ min, max, onChange, tx }: { min: string; max: string; onChange: (min: string, max: string) => void; tx: (k: PFKey) => string }) {
+  const [a, setA] = useState(min);
+  const [b, setB] = useState(max);
+  useEffect(() => { setA(min); setB(max); }, [min, max]);
+  const clean = (v: string) => v.replace(/\D/g, '');
+  const apply = () => { if (clean(a) !== min || clean(b) !== max) onChange(clean(a), clean(b)); };
+  useEffect(() => { const h = setTimeout(apply, 500); return () => clearTimeout(h); }, [a, b]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fmt = (v: string) => clean(v).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  return (
+    <div className={`pr-rng ${min || max ? 'on' : ''}`}>
+      <input inputMode="numeric" placeholder={tx('from')} value={fmt(a)} onChange={(e) => setA(clean(e.target.value))} onBlur={apply} onKeyDown={(e) => e.key === 'Enter' && apply()} />
+      <span>–</span>
+      <input inputMode="numeric" placeholder={tx('to')} value={fmt(b)} onChange={(e) => setB(clean(e.target.value))} onBlur={apply} onKeyDown={(e) => e.key === 'Enter' && apply()} />
+    </div>
+  );
+}
