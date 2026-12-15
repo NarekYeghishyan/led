@@ -78,6 +78,11 @@ body:has(.sbar.show) .fab{bottom:92px}
 .tb-parts{margin:12px 0 10px;font-size:13px;color:#B5C3D8}
 .tb-parts summary{cursor:pointer;font-weight:600;color:#DCE6F5;width:max-content}
 .tb-parts ul{list-style:none;margin:8px 0 0;padding:0 18px 0 0;scrollbar-gutter:stable;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;max-height:180px;overflow-y:auto;overflow-x:hidden}
+.tb-parts ul{scrollbar-width:thin;scrollbar-color:rgba(91,154,255,.55) rgba(255,255,255,.06)}
+.tb-parts ul::-webkit-scrollbar{width:6px}
+.tb-parts ul::-webkit-scrollbar-track{background:rgba(255,255,255,.06);border-radius:6px}
+.tb-parts ul::-webkit-scrollbar-thumb{background:linear-gradient(#5B9AFF,#1468DC);border-radius:6px}
+.tb-parts ul::-webkit-scrollbar-thumb:hover{background:#7FB2FF}
 .tb-parts li{display:flex;justify-content:space-between;gap:12px}
 .tb-parts a{flex:1;min-width:0;color:inherit;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tb-parts a:hover{color:#fff;text-decoration:underline}
