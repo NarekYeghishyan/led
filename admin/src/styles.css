@@ -655,3 +655,31 @@ a.pc-tile { text-decoration: none; } a.pc-tile:hover { border-color: var(--accen
 .pr-rng span { color: var(--muted); }
 .pf-chip span { line-height: 0; }
 .pf-chip span svg { width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; display: block; }
+.ph-c .ph-zoom { position: relative; display: block; cursor: zoom-in; }
+.ph-c .ph-zoom i { position: absolute; right: 8px; bottom: 8px; width: 30px; height: 30px; border-radius: 50%; background: rgba(16,27,47,.7);
+  color: #fff; font-style: normal; font-size: 14px; display: grid; place-items: center; opacity: 0; transition: opacity .15s; }
+.ph-c:hover .ph-zoom i { opacity: 1; }
+@media (hover: none) { .ph-c .ph-zoom i { opacity: 1; } }
+/* discounts page */
+.dc-form { padding: 16px; margin: 12px 0; max-width: 760px; display: grid; gap: 12px; }
+.dc-form h3 { margin: 0; }
+.dc-form label { display: grid; gap: 4px; }
+.dc-form label.check { display: flex; }
+.dc-l { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+.dc-cats { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+.dc-x { border: 0; background: none; padding: 0 0 0 6px; color: inherit; cursor: pointer; font-size: 15px; line-height: 1; }
+.dc-pct input { max-width: 120px; }
+.dc-act { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.dc-list { display: grid; gap: 10px; max-width: 1000px; }
+.dc-item { display: flex; gap: 16px; align-items: center; padding: 14px 16px; }
+.dc-item.off { opacity: .6; }
+.dc-pctb { flex: none; min-width: 74px; text-align: center; font-size: 22px; font-weight: 800; color: #fff; background: #E5484D; border-radius: 10px; padding: 10px 8px; }
+.dc-body { flex: 1; min-width: 0; }
+.dc-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 700px) { .dc-item { flex-wrap: wrap; } }
+/* result next to a Save button */
+.save-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 16px 0; }
+.save-note { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 8px; font-size: 14px; font-weight: 600; animation: save-in .25s ease; }
+.save-note.ok { background: #e6f6ec; color: #1d7a44; border: 1px solid #b7e3c7; }
+.save-note.bad { background: #fdecec; color: #b42318; border: 1px solid #f5c2c0; }
+@keyframes save-in { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }

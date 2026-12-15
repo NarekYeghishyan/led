@@ -30,7 +30,9 @@ export class AdminController {
     for (const c of cur) if (c.short.toUpperCase() === 'AMD') map.set(Number(c.id), 1);
     for (const r of rows) if (!map.has(Number(r.cid)) && Number.isFinite(Number(r.rate))) map.set(Number(r.cid), Number(r.rate));
     const whens = [...map].map(([id, r]) => r === 1 ? `WHEN ${id} THEN ROUND(p.price)` : `WHEN ${id} THEN ROUND(p.price * ${r} / 100) * 100`).join(' ');
-    const sql = whens ? `(CASE p.currency_external_id ${whens} END)` : 'NULL::numeric';
+    const base = whens ? `(CASE p.currency_external_id ${whens} END)` : 'NULL::numeric';
+    // same as the storefront: minus the category discount (discounts.ts), rounded to 100 ֏
+    const sql = `(CASE WHEN p.discount_pct > 0 THEN ROUND(${base} * (100 - p.discount_pct) / 10000) * 100 ELSE ${base} END)`;
     this.amd = { sql, at: Date.now() };
     return sql;
   }
@@ -50,7 +52,7 @@ export class AdminController {
         'p.brand AS brand', 'p.unit AS unit', 'p.price::float AS price', 'p.quantity::float AS quantity',
         'p.discontinued AS discontinued', 'p.in_price_list AS "inPriceList"', 'p.is_visible AS "isVisible"',
         'p.deleted_at AS "deletedAt"', 'p.synced_at AS "syncedAt"',
-        `${AMD}::float AS "priceAmd"`,
+        `${AMD}::float AS "priceAmd"`, 'p.discount_pct::float AS "discountPct"', 'p.old_price::float AS "oldPrice"',
         'p.category_external_id AS "categoryExternalId"', 'c.name AS "categoryName"', 'cur.name AS "currencyName"',
         `(CASE WHEN m.data->>'ЦенаПрайса' ~ '^-?[0-9]+([.][0-9]+)?$' THEN (m.data->>'ЦенаПрайса')::float END) AS "priceList"`, `(CASE WHEN m.data->>'Диллерская цена1' ~ '^-?[0-9]+([.][0-9]+)?$' THEN (m.data->>'Диллерская цена1')::float END) AS "dealerPrice1"`,
         // main site category (an exact/leaf one first; manual > AI > rule) + how many the product has (product-categories.ts)
@@ -68,6 +70,12 @@ export class AdminController {
     if (q.photos === 'yes') qb.andWhere(`p.images <> '[]'::jsonb`);
     else if (q.photos === 'no') qb.andWhere(`p.images = '[]'::jsonb`);
     else if (q.photos === 'new') qb.andWhere(`p.images = '[]'::jsonb AND NOT EXISTS (SELECT 1 FROM product_photo_jobs j WHERE j.product_id = p.id)`);
+    // "Старая цена": crossed-out price on the site — a manual old price above the site price, or a category discount
+    const OLD = `(p.discount_pct > 0 OR p.old_price > ${AMD})`;
+    if (q.old === 'yes') qb.andWhere(OLD);
+    else if (q.old === 'no') qb.andWhere(`NOT ${OLD}`);
+    else if (q.old === 'manual') qb.andWhere(`p.old_price > ${AMD}`);
+    else if (q.old === 'discount') qb.andWhere('p.discount_pct > 0');
     if (q.categoryId) qb.andWhere('p.category_external_id = :cat', { cat: Number(q.categoryId) });
     if (q.siteCat === 'none') qb.andWhere('NOT EXISTS (SELECT 1 FROM product_site_categories x WHERE x.product_id = p.id)');
     else if (Number(q.siteCat)) {

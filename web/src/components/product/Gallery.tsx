@@ -36,7 +36,7 @@ export function Gallery({ images, alt, placeholder }: { images: string[]; alt: s
         <div className={`stage${images.length ? '' : ' ph'}`}
           onClick={() => images.length && setLb(true)}
           onTouchStart={(e) => { x0.current = e.touches[0].clientX; }}
-          onTouchEnd={(e) => { if (x0.current === null) return; const d = e.changedTouches[0].clientX - x0.current; x0.current = null; if (Math.abs(d) > 40) go(d < 0 ? 1 : -1); }}>
+          onTouchEnd={(e) => { if (x0.current === null) return; const d = e.changedTouches[0].clientX - x0.current; x0.current = null; if (Math.abs(d) > 30) go(d < 0 ? 1 : -1); }}>
           <img src={pics[i]} alt={alt} />
           {many ? <>
             <button className="nav l" aria-label="prev" {...tap(-1)}><Icon name="chev" /></button>

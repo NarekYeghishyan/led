@@ -10,7 +10,7 @@ export const PF = {
   accessCat: ['Категория Access', 'Access category'], siteCat: ['Категория сайта', 'Site category'],
   stock: ['Остаток', 'Stock'], photos: ['Фото', 'Photos'], status: ['Статус', 'Status'], sort: ['Сортировка', 'Sort'],
   reset: ['Сбросить всё', 'Reset all'], found: ['Найдено', 'Found'], search: ['Поиск', 'Search'],
-  removed: ['удалённые', 'removed'], price: ['Цена на сайте, ֏', 'Site price, ֏'], from: ['от', 'from'], to: ['до', 'to'], stAll: ['Все', 'All'], stIn: ['Есть', 'In stock'], stOut: ['Нет', 'Out'], nothing: ['ничего не найдено', 'nothing found'],
+  removed: ['удалённые', 'removed'], price: ['Цена на сайте, ֏', 'Site price, ֏'], from: ['от', 'from'], to: ['до', 'to'], stAll: ['Все', 'All'], old: ['Старая цена', 'Old price'], oldAny: ['Все', 'All'], oldYes: ['Есть (зачёркнутая)', 'With old price'], oldManual: ['Своя старая цена', 'Own old price'], oldDisc: ['Скидка категории', 'Category discount'], oldNo: ['Нет', 'None'], stIn: ['Есть', 'In stock'], stOut: ['Нет', 'Out'], nothing: ['ничего не найдено', 'nothing found'],
 } as const;
 export type PFKey = keyof typeof PF;
 

@@ -55,6 +55,7 @@ export function CandidatePicker({ res, room, disabled, saved = [], onSave }: {
   const galleryUrls = res.candidates.filter((c) => c.gallery && !saved.includes(c.url)).map((c) => c.url);
   const kindLabel = (k: Kind | null) => (k && k !== 'product' ? t(`photo.kind.${k}` as TKey) : '');
   const off = disabled || busy;
+  const [zoom, setZoom] = useState<number | null>(null);
 
   async function save() {
     if (!toSave.length) return;
@@ -66,14 +67,18 @@ export function CandidatePicker({ res, room, disabled, saved = [], onSave }: {
   return (
     <>
       <div className="ph-grid">
-        {res.candidates.map((c) => {
+        {res.candidates.map((c, ci) => {
           const n = sel.indexOf(c.url);
           const done = saved.includes(c.url);
           return (
             <button type="button" key={c.url} disabled={done || off}
               className={`ph-c${n >= 0 ? ' sel' : ''}${c.best ? ' best' : ''}${done ? ' done' : ''}`}
               onClick={() => toggle(c.url)} title={c.reason || ''}>
-              <img src={c.preview || c.url} alt="" loading="lazy" referrerPolicy="no-referrer" />
+              <span className="ph-zoom" title={t('photo.zoom')}
+                onClick={(e) => { e.stopPropagation(); setZoom(ci); }}>
+                <img src={c.preview || c.url} alt="" loading="lazy" referrerPolicy="no-referrer" />
+                <i>🔍</i>
+              </span>
               <span className="ph-tags">
                 {c.best && <span className="ph-ai">AI ★</span>}
                 {c.gallery && <span className="ph-gal">{t('photo.forGallery')}</span>}
@@ -91,6 +96,7 @@ export function CandidatePicker({ res, room, disabled, saved = [], onSave }: {
           );
         })}
       </div>
+      {zoom !== null && <Lightbox images={res.candidates.map((c) => c.url)} start={zoom} onClose={() => setZoom(null)} />}
       <div className="ph-act">
         <button type="button" disabled={off || !toSave.length || toSave.length > room} onClick={save}>
           {busy ? t('photo.saving') : `${t('photo.saveSel')} (${toSave.length})`}
@@ -287,13 +293,13 @@ function Lightbox({ images, start, onClose }: { images: string[]; start: number;
         onTouchStart={(e) => { x0 = e.touches[0].clientX; }}
         onTouchEnd={(e) => { const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1); }}>
         {n > 1 && <button type="button" className="lb-nav prev" onClick={() => go(-1)}>‹</button>}
-        <img src={images[i]} alt="" />
+        <img src={images[i]} alt="" referrerPolicy="no-referrer" />
         {n > 1 && <button type="button" className="lb-nav next" onClick={() => go(1)}>›</button>}
         <div className="lb-n">{i + 1} / {n}</div>
       </div>
       {n > 1 && (
         <div className="lb-th" onClick={(e) => e.stopPropagation()}>
-          {images.map((s, j) => <img key={s} src={s} alt="" className={j === i ? 'on' : ''} onClick={() => setI(j)} />)}
+          {images.map((s, j) => <img key={s} src={s} alt="" referrerPolicy="no-referrer" className={j === i ? 'on' : ''} onClick={() => setI(j)} />)}
         </div>
       )}
     </div>, document.body);

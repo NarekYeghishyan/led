@@ -152,6 +152,7 @@ export function ProductsPage() {
   const brandSel = (params.get('brand') || '').split(',').filter(Boolean);
   const stockL: Record<string, string> = { in: t('products.inStock'), out: t('products.outOfStock') };
   const photoL: Record<string, string> = { yes: t('products.withPhotos'), no: t('products.noPhotos'), new: t('products.noPhotosNew') };
+  const oldL: Record<string, string> = { yes: px('oldYes'), manual: px('oldManual'), discount: px('oldDisc'), no: px('oldNo') };
   const discL: Record<string, string> = { '0': t('products.activeOnly'), '1': t('products.discOnly') };
   const siteCatName = (v: string) => v === 'none' ? t('products.noSiteCat') : (() => { const c = siteCats.ordered.find((x) => String(x.c.id) === v)?.c; return c ? c.nameRu || c.nameEn : v; })();
   const chips: { k: string; label: string; off: () => void }[] = [
@@ -162,6 +163,7 @@ export function ProductsPage() {
     ...(params.get('pmin') || params.get('pmax') ? [{ k: 'pr', label: `${params.get('pmin') ? fmt.num(Number(params.get('pmin')), 0) : '0'} – ${params.get('pmax') ? fmt.num(Number(params.get('pmax')), 0) : '∞'} ֏`, off: () => set({ pmin: '', pmax: '' }) }] : []),
     ...(params.get('stock') ? [{ k: 's', label: stockL[params.get('stock')!] || params.get('stock')!, off: () => set({ stock: '' }) }] : []),
     ...(params.get('photos') ? [{ k: 'p', label: `${px('photos')}: ${photoL[params.get('photos')!] || ''}`, off: () => set({ photos: '' }) }] : []),
+    ...(params.get('old') ? [{ k: 'o', label: `${px('old')}: ${oldL[params.get('old')!] || ''}`, off: () => set({ old: '' }) }] : []),
     ...(params.get('discontinued') ? [{ k: 'd', label: discL[params.get('discontinued')!] || '', off: () => set({ discontinued: '' }) }] : []),
   ];
   const resetAll = () => { setSearch(''); const n = new URLSearchParams(); for (const k of ['sort', 'dir', 'limit']) if (params.get(k)) n.set(k, params.get(k)!); setParams(n); };
@@ -212,6 +214,12 @@ export function ProductsPage() {
               <option value="yes">{t('products.withPhotos')}</option>
               <option value="no">{t('products.noPhotos')}</option>
               <option value="new">{t('products.noPhotosNew')}</option>
+            </select>
+          </Field>
+          <Field label={px('old')}>
+            <select value={params.get('old') || ''} onChange={(e) => set({ old: e.target.value })} className={params.get('old') ? 'on' : ''}>
+              <option value="">{px('oldAny')}</option>
+              {(['yes', 'manual', 'discount', 'no'] as const).map((v) => <option key={v} value={v}>{oldL[v]}</option>)}
             </select>
           </Field>
           <Field label={px('status')}>
@@ -268,7 +276,9 @@ export function ProductsPage() {
                 </td>
                 <td data-label={t('col.brand')}>{p.brand || '—'}</td>
                 <td data-label={t('col.price')} className="num">{fmt.num(p.price)} <span className="muted">{curSym(p.currencyName)}</span></td>
-                <td data-label={t('col.priceAmd')} className="num">{p.priceAmd == null ? '—' : fmt.num(p.priceAmd, 0)}</td>
+                <td data-label={t('col.priceAmd')} className="num">{p.priceAmd == null ? '—' : fmt.num(p.priceAmd, 0)}
+                  {p.discountPct ? <span className="tag ok" title={t('col.priceAmd')}>−{fmt.num(p.discountPct, 0)}%</span>
+                    : p.oldPrice && p.priceAmd != null && p.oldPrice > p.priceAmd ? <><br /><s className="muted small">{fmt.num(p.oldPrice, 0)}</s></> : null}</td>
                 <td data-label={t('f.priceListPrice')} className="num">{p.priceList === null ? '—' : fmt.num(p.priceList)}</td>
                 <td data-label={t('f.dealerPrice1')} className="num">{p.dealerPrice1 === null ? '—' : fmt.num(p.dealerPrice1)}</td>
                 <td data-label={t('col.stock')} className={`num ${p.quantity > 0 ? 'in' : 'out'}`}>{fmt.num(p.quantity, 3)}</td>

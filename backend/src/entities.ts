@@ -57,6 +57,7 @@ export class Product {
   /** { desc, title, meta: { hy, ru, en } } — description, SEO title, meta description per language (product-web.ts) */
   @Column({ type: 'jsonb', default: {} }) web: Record<string, Record<string, string>>;
   @Column({ name: 'old_price', type: 'numeric', precision: 14, scale: 2, nullable: true, transformer: numeric }) oldPrice: number | null; // ֏
+  @Column({ name: 'discount_pct', type: 'numeric', precision: 5, scale: 2, default: 0, transformer: numeric }) discountPct: number; // category discount %, set by discounts.ts
   /** admin corrections of the parsed specs: { key: value | '' (hide) } */
   @Column({ name: 'spec_edit', type: 'jsonb', default: {} }) specEdit: Record<string, string>;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt: Date;

@@ -53,7 +53,7 @@ export function Filters({ lang, base, q, brands, price, specs = [], total, child
       {brands.length > 0 && (
         <details open>
           <summary>{t(lang, 'brand')}</summary>
-          {brands.map((b) => {
+          {[...brands].sort((a, b) => a.v.localeCompare(b.v, "en", { sensitivity: "base" })).map((b) => {
             const on = sel.has(b.v.toLowerCase());
             const next = on ? q.brand.filter((x) => x.toLowerCase() !== b.v.toLowerCase()) : [...q.brand, b.v];
             return (

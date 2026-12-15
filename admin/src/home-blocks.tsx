@@ -78,7 +78,7 @@ export function HomeBlocksPage() {
     setBusy(true); setMsg(''); setErr('');
     try {
       const r = await api<{ data: Home }>('/admin/site-blocks/home', { method: 'PUT', body: JSON.stringify(h) });
-      setH(r.data); setMsg(tx('saved')); setMeta({ updatedAt: new Date().toISOString(), updatedBy: null });
+      setH(r.data); setMsg(tx('saved')); setTimeout(() => setMsg(''), 4000); setMeta({ updatedAt: new Date().toISOString(), updatedBy: null });
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   const tri = (v: L3, set: (v: L3) => void, ph = '') => (
@@ -203,7 +203,11 @@ export function HomeBlocksPage() {
           ))}
         </section>
       </div>
-      <p><button disabled={busy} onClick={save}>{busy ? tx('saving') : tx('save')}</button></p>
+      <div className="save-row">
+        <button disabled={busy} onClick={save}>{busy ? tx('saving') : tx('save')}</button>
+        {msg && <span className="save-note ok" role="status">✓ {msg}</span>}
+        {err && <span className="save-note bad" role="alert">⚠ {err}</span>}
+      </div>
     </>
   );
 }

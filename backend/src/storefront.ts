@@ -22,9 +22,17 @@ import { norm, search } from './search';
 const LOW_STOCK = 3; // "last N" on the site
 const MAX_LIMIT = 100; // configurator rows load a whole category
 const VISIBLE = `p.deleted_at IS NULL AND p.is_visible AND NOT p.discontinued AND p.price > 0 AND p.quantity > 0`;
+/** ֏ price before a category discount; $1 = currency ids, $2 = their rates (see rateParams()). */
+const BASE_PRICE = `(SELECT CASE WHEN r.rate = 1 THEN ROUND(p.price) ELSE ROUND(p.price * r.rate / 100) * 100 END
+    FROM unnest($1::int[], $2::numeric[]) AS r(cid, rate) WHERE r.cid = p.currency_external_id)`;
+/** Site price: base minus the product's category discount (products.discount_pct, discounts.ts), rounded to 100 ֏.
+ *  Orders re-price with this too, so the cart, checkout and the bank charge all use the discounted price.
+ *  With a discount, "oldPrice" = the base price (or a higher manual old price). */
+const SITE_PRICE = `(SELECT CASE WHEN p.discount_pct > 0 THEN ROUND(b * (100 - p.discount_pct) / 10000) * 100 ELSE b END
+    FROM (SELECT ${BASE_PRICE} AS b) z)`;
 const PUBLIC_COLS = `p.id, p.external_id AS "code", p.name, p.slug AS "customSlug", p.unit, p.quantity, p.images, p.barcode,
   p.web_description AS "description", p.seo_title AS "seoTitle", p.seo_description AS "seoDescription", p.weight, p.web,
-  p.old_price AS "oldPrice"`;
+  CASE WHEN p.discount_pct > 0 THEN GREATEST(COALESCE(p.old_price, 0), ${BASE_PRICE}) ELSE p.old_price END AS "oldPrice"`;
 
 // ---------------------------------------------------------------- slugs
 
@@ -123,8 +131,7 @@ export class StorefrontController {
   }
 
   /** SQL for the ֏ price; $1 = currency ids, $2 = their rates (see params()). */
-  private static PRICE = `(SELECT CASE WHEN r.rate = 1 THEN ROUND(p.price) ELSE ROUND(p.price * r.rate / 100) * 100 END
-    FROM unnest($1::int[], $2::numeric[]) AS r(cid, rate) WHERE r.cid = p.currency_external_id)`;
+  private static PRICE = SITE_PRICE;
 
   private async rateParams() {
     const m = await this.getRates();

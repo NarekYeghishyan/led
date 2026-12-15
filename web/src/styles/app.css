@@ -159,6 +159,9 @@ body:has(.sbar.show) .fab{bottom:92px}
 
 /* product gallery: ‹ › always visible on touch screens (hover-only arrows made iOS eat the first tap) */
 @media (hover:none){.stage .nav{opacity:1}}
+/* swipe: horizontal moves go to the gallery script (otherwise the browser starts a pan and cancels the touch → no touchend) */
+.stage{touch-action:pan-y}
+@media (hover:none),(max-width:860px){.stage .nav{width:48px;height:48px}.stage .nav.l{left:8px}.stage .nav.r{right:8px}}
 
 /* 404 page (components/NotFoundBody.tsx): "4 [unplugged monitor] 4", click the plug → screen lights up */
 .nf{padding:48px 16px 80px;text-align:center;display:flex;flex-direction:column;align-items:center}
