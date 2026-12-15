@@ -815,3 +815,4 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
 - 2026-12-15 — Home "Top builds" panel was empty on Armenian pages (since HY names 14.12: the build / configurator name rules got Armenian names). `swapHy` keeps the Russian name in `nameRu`; builds.ts / assembly.ts rules read it (`rn()`). Deployed.
 - 2026-12-15 — Home "Top builds" parts list: prices were cut under the scrollbar (grid column grew to the longest name) — `grid-template-columns:minmax(0,1fr)`, price `flex:none`, 18px gap before the scrollbar. Deployed.
 - 2026-12-15 — Home "Top builds": 10px gap under "Parts (8)"; parts list scrollbar thin, brand blue on a faint track (no arrow buttons). Deployed.
+- 2026-12-15 — Cart: gap above the delivery cost note. Checkout summary: item qty badge no longer clipped (`.co-its` padding); gap between the terms checkbox and the submit button; terms link (checkout + 1-click) underlined on hover only. Deployed.
