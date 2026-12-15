@@ -17,7 +17,7 @@
  * (hex, from the bank). Matches the spec's own example. Other algorithms (3DES / AES CBC MAC, RSA) are not implemented.
  *
  * Config (api env): EGW_URL, EGW_MERCHANT, EGW_TERMINAL, EGW_KEY — all four set = online payment is offered at checkout. Optional:
- * EGW_TRTYPE (0 default | 1 = one-stage purchase), EGW_CURRENCY (AMD), EGW_MERCH_NAME, EGW_MERCH_URL, EGW_COUNTRY, EGW_MERCH_GMT,
+ * EGW_KEY_TEXT (instead of EGW_KEY: a text key, e.g. ACBA's "merchantpass"), EGW_TRTYPE (0 default | 1 = one-stage purchase), EGW_CURRENCY (AMD), EGW_MERCH_NAME, EGW_MERCH_URL, EGW_COUNTRY, EGW_MERCH_GMT,
  * EGW_EMAIL (bank e-mails results there too), EGW_RESP_MAC (comma list: response P_SIGN fields, if the bank uses another order),
  * EGW_MINFO=0 (don't send browser / contact data for 3-D Secure in M_INFO).
  */
@@ -61,7 +61,9 @@ let warned = false;
 export function egwConfig(): EgwConfig | null {
   const e = process.env;
   const url = String(e.EGW_URL || '').trim(), merchant = String(e.EGW_MERCHANT || '').trim(), terminal = String(e.EGW_TERMINAL || '').trim();
-  const keyHex = String(e.EGW_KEY || '').replace(/\s/g, '');
+  // EGW_KEY = hex key (spec); EGW_KEY_TEXT = key given by the bank as a text password (its UTF-8 bytes are the HMAC key)
+  const keyText = String(e.EGW_KEY_TEXT || '');
+  const keyHex = keyText ? Buffer.from(keyText, 'utf8').toString('hex') : String(e.EGW_KEY || '').replace(/\s/g, '');
   if (!url || !merchant || !terminal || !keyHex) return null;
   // https only (http just for a local test gateway); key ≥ 112 bits (spec 3.1)
   const urlOk = /^https:\/\//i.test(url) || /^http:\/\/(127\.0\.0\.1|localhost)[:/]/i.test(url);
