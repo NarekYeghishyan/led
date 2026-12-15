@@ -71,7 +71,7 @@ export class AdminController {
     else if (q.photos === 'no') qb.andWhere(`p.images = '[]'::jsonb`);
     else if (q.photos === 'new') qb.andWhere(`p.images = '[]'::jsonb AND NOT EXISTS (SELECT 1 FROM product_photo_jobs j WHERE j.product_id = p.id)`);
     // "Старая цена": crossed-out price on the site — a manual old price above the site price, or a category discount
-    const OLD = `(p.discount_pct > 0 OR p.old_price > ${AMD})`;
+    const OLD = `(p.discount_pct > 0 OR COALESCE(p.old_price > ${AMD}, false))`;
     if (q.old === 'yes') qb.andWhere(OLD);
     else if (q.old === 'no') qb.andWhere(`NOT ${OLD}`);
     else if (q.old === 'manual') qb.andWhere(`p.old_price > ${AMD}`);
