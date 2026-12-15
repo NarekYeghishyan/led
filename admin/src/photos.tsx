@@ -120,7 +120,7 @@ export function ProductPhotos({ id, images: initial }: { id: number; images: str
   const [error, setError] = useState('');
   // last AI result per product survives a page refresh (localStorage, 7 days)
   const key = `led-photo-res-${id}`;
-  const [stored] = useState(() => { try { const v = JSON.parse(localStorage.getItem(key) || 'null'); return v && Date.now() - v.at < 7 * 864e5 ? v : null; } catch { return null; } });
+  const [stored] = useState(() => { try { const v = JSON.parse(localStorage.getItem(key) || 'null'); return v && Date.now() - v.at < 7 * 864e5 && Array.isArray(v.res?.candidates) && Array.isArray(v.res?.errors) && Array.isArray(v.saved) ? v : null; } catch { return null; } });
   const [res, setRes] = useState<SearchResult | null>(stored?.res ?? null);
   const [saved, setSaved] = useState<string[]>(stored?.saved ?? []);
   useEffect(() => {
