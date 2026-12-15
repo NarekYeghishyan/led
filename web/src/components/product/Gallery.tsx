@@ -18,13 +18,27 @@ export function Gallery({ images, alt, placeholder }: { images: string[]; alt: s
     return () => { removeEventListener('keydown', k); document.body.style.overflow = o; };
   });
   const many = pics.length > 1;
-  // ‹ › on the main photo: a tap acts on touchend (preventDefault drops the click that follows, so no double step) —
-  // on phones the arrows' hover-only look made iOS treat the first tap as hover and the click never came
+  // Pointer events work the same on iPhone, Android and desktop. One step per tap: pointerup acts on touch screens,
+  // click on a mouse / keyboard; a second call within 350 ms (the click that follows a tap) is ignored.
+  const last = useRef(0);
+  const step = (d: number) => { const now = Date.now(); if (now - last.current < 350) return; last.current = now; go(d); };
+  const swiped = useRef(0);
   const tap = (d: number) => ({
-    onClick: (e: React.MouseEvent) => { e.stopPropagation(); go(d); },
-    onTouchStart: (e: React.TouchEvent) => { e.stopPropagation(); },
-    onTouchEnd: (e: React.TouchEvent) => { e.stopPropagation(); e.preventDefault(); go(d); },
+    onPointerDown: (e: React.PointerEvent) => { e.stopPropagation(); },
+    onPointerUp: (e: React.PointerEvent) => { e.stopPropagation(); if (e.pointerType !== 'mouse') step(d); },
+    onClick: (e: React.MouseEvent) => { e.stopPropagation(); e.preventDefault(); step(d); },
   });
+  // swipe on the photo (main and full screen): touch-action:pan-y keeps vertical page scroll, sideways moves come here
+  const swipe = {
+    onPointerDown: (e: React.PointerEvent) => { if (e.pointerType !== 'mouse') x0.current = e.clientX; },
+    onPointerUp: (e: React.PointerEvent) => {
+      if (x0.current === null) return;
+      const d = e.clientX - x0.current; x0.current = null;
+      if (many && Math.abs(d) > 30) { swiped.current = Date.now(); step(d < 0 ? 1 : -1); }
+    },
+    onPointerCancel: () => { x0.current = null; },
+  };
+  const afterSwipe = () => Date.now() - swiped.current < 400;
   return (
     <div className="gal">
       <div className="thumbs">
@@ -34,9 +48,7 @@ export function Gallery({ images, alt, placeholder }: { images: string[]; alt: s
       </div>
       <div>
         <div className={`stage${images.length ? '' : ' ph'}`}
-          onClick={() => images.length && setLb(true)}
-          onTouchStart={(e) => { x0.current = e.touches[0].clientX; }}
-          onTouchEnd={(e) => { if (x0.current === null) return; const d = e.changedTouches[0].clientX - x0.current; x0.current = null; if (Math.abs(d) > 30) go(d < 0 ? 1 : -1); }}>
+          onClick={() => { if (images.length && !afterSwipe()) setLb(true); }} {...swipe}>
           <img src={pics[i]} alt={alt} />
           {many ? <>
             <button className="nav l" aria-label="prev" {...tap(-1)}><Icon name="chev" /></button>
@@ -47,12 +59,12 @@ export function Gallery({ images, alt, placeholder }: { images: string[]; alt: s
         {many ? <div className="dots">{pics.map((src, n) => <i key={src} className={n === i ? 'on' : undefined} />)}</div> : null}
       </div>
       {/* rendered into <body>: inside the gallery the sticky header and the buy box were painted over it */}
-      {lb ? createPortal(<div className="lb open" style={{ zIndex: 1000 }} onClick={() => setLb(false)}>
+      {lb ? createPortal(<div className="lb open" style={{ zIndex: 1000, touchAction: 'pan-y' }} onClick={() => { if (!afterSwipe()) setLb(false); }} {...swipe}>
         <img src={pics[i]} alt={alt} onClick={(e) => e.stopPropagation()} />
         <button className="x" aria-label="close">✕</button>
         {many ? <>
-          <button className="pv" aria-label="prev" onClick={(e) => { e.stopPropagation(); go(-1); }}>‹</button>
-          <button className="nx" aria-label="next" onClick={(e) => { e.stopPropagation(); go(1); }}>›</button>
+          <button className="pv" aria-label="prev" {...tap(-1)}>‹</button>
+          <button className="nx" aria-label="next" {...tap(1)}>›</button>
           <span className="c">{i + 1} / {pics.length}</span>
         </> : null}
       </div>, document.body) : null}

@@ -163,7 +163,8 @@ export function HoverFx() {
     };
     const down = (e: PointerEvent) => {
       const tg = e.target as Element;
-      const el = (tg.closest?.('.fx') as HTMLElement | null) || prepBtn(tg.closest?.('button,a') as FxEl | null);
+      // touch screens: never change a button's markup under the finger (iOS then drops the tap) — ripple only on prepared ones
+      const el = (tg.closest?.('.fx') as HTMLElement | null) || (e.pointerType === 'mouse' ? prepBtn(tg.closest?.('button,a') as FxEl | null) : null);
       if (!el) return;
       const r = el.getBoundingClientRect(), s = document.createElement('span');
       s.className = 'fx-r'; s.style.left = `${e.clientX - r.left}px`; s.style.top = `${e.clientY - r.top}px`;
