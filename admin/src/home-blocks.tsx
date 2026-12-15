@@ -14,6 +14,7 @@ interface Home {
   quick: { mode: 'auto' | 'manual'; items: { style: 'sale' | 'srv' | 'new'; title: L3; sub: L3; url: string }[] };
   tabs: string[]; hide: string[];
   catTops?: Record<string, number[]>;
+  credit?: { sum: number; rate: number | null };
 }
 interface Card { code: number; name: string; price: number; image: string | null }
 interface Cat { s: string; n: [string, string, string] }
@@ -37,7 +38,10 @@ const TX = {
   b_quick: ['Быстрые ссылки', 'Quick links'], b_stats: ['Счётчики (товары, бренды, категории)', 'Counters (products, brands, categories)'],
   b_trust: ['Преимущества (доставка, рассрочка, гарантия, шоурум)', 'Benefits row (delivery, instalments, warranty, showroom)'],
   b_best: ['Лучшие предложения', 'Best offers'], b_build: ['Конфигуратор и готовые сборки', 'Configurator and ready builds'],
-  b_credit: ['Рассрочка', 'Instalments'], b_b2b: ['Корпоративным клиентам', 'Business customers'], b_brands: ['Бренды', 'Brands'],
+  b_credit: ['Рассрочка', 'Instalments'],
+  cr: ['Рассрочка на главной: калькулятор', 'Home instalments: calculator'],
+  crNote: ['Сумма, с которой открывается калькулятор (посетитель может ввести свою). Пусто = цена товара из слайдера.', 'Sum the calculator starts with (visitors can type their own). Empty = price of a slider product.'],
+  crSum: ['Сумма, ֏', 'Sum, ֏'], crRate: ['Ставка в месяц, % (пусто = 1.2)', 'Monthly rate, % (empty = 1.2)'], b_b2b: ['Корпоративным клиентам', 'Business customers'], b_brands: ['Бренды', 'Brands'],
   tops: ['Каталог (/catalog): «Лучшие предложения»', 'Catalog (/catalog): "Top picks"'],
   topsNote: ['По 4 товара на раздел. Выберите товары (до 8, первые в наличии показываются по порядку); не хватает — добавятся автоматически. Пусто = автоматически.', '4 products per section. Pick products (up to 8; the first in stock are shown in order); missing ones are filled automatically. Empty = automatic.'],
   find: ['Найти товар в разделе (название или код)…', 'Find a product in the section (name or code)…'], none: ['Пусто — автоматически', 'Empty — automatic'],
@@ -168,6 +172,15 @@ export function HomeBlocksPage() {
               </div>
             );
           })}
+        </section>
+
+        <section className="card cu-form">
+          <h2>{tx('cr')}</h2>
+          <p className="muted small">{tx('crNote')}</p>
+          <label>{tx('crSum')}<input type="number" min={0} step={1000} value={h.credit?.sum || ''} placeholder="auto"
+            onChange={(e) => setH({ ...h, credit: { sum: Number(e.target.value) || 0, rate: h.credit?.rate ?? null } })} /></label>
+          <label>{tx('crRate')}<input type="number" min={0} max={10} step={0.1} value={h.credit?.rate ?? ''} placeholder="1.2"
+            onChange={(e) => setH({ ...h, credit: { sum: h.credit?.sum ?? 0, rate: e.target.value === '' ? null : Number(e.target.value) } })} /></label>
         </section>
 
         <section className="card cu-form" style={{ gridColumn: '1 / -1' }}>

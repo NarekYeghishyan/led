@@ -106,6 +106,7 @@ export interface HomeBlocks {
   quick: { mode: 'auto' | 'manual'; items: { style: 'sale' | 'srv' | 'new'; title: L3; sub: L3; url: string }[] };
   tabs: string[]; hide: string[];
   catTops?: Record<string, number[]>;
+  credit?: { sum: number; rate: number | null };
 }
 export const getHomeBlocks = () => get<HomeBlocks>('/shop/blocks/home', ['blocks'], 60);
 export const getByCodes = (codes: number[]) =>

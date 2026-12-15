@@ -142,13 +142,17 @@ export function BestTabs({ title, tabs, all, children }: { title: string; tabs: 
 
 /** Instalment calculator of the template (index.html #termR): price of a real in-stock product, term 3–36 months,
  *  monthly payment = price × (1 + 1.2 % × months) / months, rounded to 100 ֏ (the template's formula). */
-export function CreditCalc({ lang, price }: { lang: Lang; price: number }) {
+export function CreditCalc({ lang, price, rate }: { lang: Lang; price: number; rate: number }) {
   const [n, setN] = useState(24);
-  const pay = Math.round((price * (1 + 0.012 * n)) / n / 100) * 100;
+  const [txt, setTxt] = useState(String(price));
+  const sum = Math.min(100_000_000, Number(txt.replace(/\D/g, '')) || 0);
+  const pay = sum ? Math.round((sum * (1 + (rate / 100) * n)) / n / 100) * 100 : 0;
   return (
     <>
       <div className="calc">
-        <div><small>{t(lang, 'crCost')}</small><b>{money(price)}</b></div>
+        <div><small>{t(lang, 'crCost')}</small>
+          <label className="cr-in"><input inputMode="numeric" value={sum ? sum.toLocaleString('ru-RU').replace(/,/g, ' ') : ''} placeholder="0"
+            onChange={(e) => setTxt(e.target.value)} aria-label={t(lang, 'crCost')} /><span>֏</span></label></div>
         <div><small>{t(lang, 'crF3')}</small><b>{n} <span>{t(lang, 'crMo')}</span></b></div>
         <div><small>{t(lang, 'crPay')}</small><b style={{ color: 'var(--blue-600)' }}>{money(pay)}</b></div>
       </div>

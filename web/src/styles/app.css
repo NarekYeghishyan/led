@@ -317,3 +317,10 @@ footer{z-index:0}
 @media (max-width:1200px){.cx-jump{grid-template-columns:repeat(3,minmax(0,1fr))}.cx-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.cx-grid>:nth-child(4){display:none}}
 @media (max-width:1000px){.cx-sec,.cx-sec.alt{grid-template-columns:minmax(0,1fr)}.cx-sec.alt>.cg{order:0}.cx-sec>.cg{position:static}.cx-trust{grid-template-columns:repeat(2,minmax(0,1fr))}.cx-cta{grid-template-columns:minmax(0,1fr)}.cx-c{flex-wrap:wrap}}
 @media (max-width:600px){.cx-hero{padding:26px 18px 18px;border-radius:18px}.cx-jump{grid-template-columns:repeat(2,minmax(0,1fr))}.cx-stats div{min-width:0;flex:1}.cx-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cx-grid>:nth-child(4){display:flex}.cx-mh{flex-wrap:wrap}.cx-mh h2{font-size:20px}.cx-trust{grid-template-columns:minmax(0,1fr)}}
+
+/* home instalment calculator: editable sum */
+.cr-in{display:flex;align-items:center;gap:4px;border-bottom:2px solid var(--line);transition:border-color .2s}
+.cr-in:hover,.cr-in:focus-within{border-color:var(--blue-600)}
+.cr-in input{width:100%;min-width:0;border:0;background:none;outline:0;font:inherit;font-size:20px;font-weight:700;color:inherit;padding:2px 0}
+.cr-in span{font-size:18px;font-weight:700}
+@media (max-width:760px){.cr-in input{font-size:18px}}

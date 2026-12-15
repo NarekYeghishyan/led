@@ -54,6 +54,12 @@ function cleanHome(b: Record<string, unknown>) {
       .filter(([k, v]) => /^[a-z0-9-]{1,60}$/.test(k) && Array.isArray(v))
       .map(([k, v]) => [k, [...new Set((v as unknown[]).map((x) => Math.trunc(Number(x))).filter((x) => x > 0))].slice(0, 8)])
       .filter(([, v]) => (v as number[]).length)),
+    /** Home instalment calculator: start sum ֏ (0 = automatic: a slider product's price) and monthly rate % (null = 1.2) */
+    credit: (() => {
+      const c = (b.credit && typeof b.credit === 'object' ? b.credit : {}) as Record<string, unknown>;
+      const sum = Math.round(Number(c.sum) || 0); const rate = c.rate === '' || c.rate == null ? NaN : Number(c.rate);
+      return { sum: sum >= 1000 && sum <= 100_000_000 ? sum : 0, rate: Number.isFinite(rate) && rate >= 0 && rate <= 10 ? Math.round(rate * 100) / 100 : null };
+    })(),
   };
 }
 

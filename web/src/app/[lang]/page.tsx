@@ -184,7 +184,7 @@ export default async function Home({ params }: P) {
           <h3>{t(lang, 'crH')}</h3>
           <ul>{(['cr1', 'cr2', 'cr3'] as const).map((k) => <li key={k}><Icon name="check" />{t(lang, k)}</li>)}</ul>
           <a className="btn p" href={pageUrl(lang, 'credit')}>{t(lang, 'crGo')}</a>
-          {slides.length ? <CreditCalc lang={lang} price={(slides.find((x) => x.price >= 200000) ?? slides[0]).price} /> : null}
+          <CreditCalc lang={lang} rate={blocks?.credit?.rate ?? 1.2} price={blocks?.credit?.sum || (slides.find((x) => x.price >= 200000) ?? slides[0])?.price || 300000} />
         </div>
         ) : null}
       </section>
