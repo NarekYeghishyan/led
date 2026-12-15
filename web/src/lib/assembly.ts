@@ -23,10 +23,12 @@ const ROWS: Record<RowKey, { cat: string; ok?: (n: string) => boolean }> = {
 
 const spec = (p: ProductCard, k: string) => p.specs?.find((s) => s.k === k)?.v;
 const socket = (p: ProductCard) => {
-  const v = spec(p, 'socket') || /S-?(1700|1851|1200|115\d|AM[345])/i.exec(p.name)?.[1] || '';
+  const v = spec(p, 'socket') || /S-?(1700|1851|1200|115\d|AM[345])/i.exec(rn(p))?.[1] || '';
   return v.toUpperCase().replace(/^LGA/, '').replace(/^S-?/, '') || undefined;
 };
-const memType = (p: ProductCard) => (/\bD4\b|DDR4/i.test(p.name) ? 'DDR4' : /DDR5/i.test(p.name) ? 'DDR5' : /DDR3/i.test(p.name) ? 'DDR3' : spec(p, 'mem_type'));
+/** Russian name for the name rules (HY pages swap `name` to Armenian, see swapHy) */
+const rn = (p: ProductCard) => (p as ProductCard & { nameRu?: string }).nameRu || p.name;
+const memType = (p: ProductCard) => (/\bD4\b|DDR4/i.test(rn(p)) ? 'DDR4' : /DDR5/i.test(rn(p)) ? 'DDR5' : /DDR3/i.test(rn(p)) ? 'DDR3' : spec(p, 'mem_type'));
 function cpuW(n: string) {
   if (/i9|Ryzen 9/i.test(n)) return 150;
   if (/i7|Ryzen 7/i.test(n)) return /\d{4,5}K/i.test(n) ? 150 : 90;
@@ -43,12 +45,12 @@ function gpuW(n: string) {
 function part(k: RowKey, p: ProductCard): Part {
   const x: Part = { code: p.code, name: p.name, slug: p.slug, price: p.price, image: p.image, section: p.section };
   if (k === 'mb') { x.s = socket(p); x.m = memType(p); x.w = 40; }
-  if (k === 'cpu') { x.s = socket(p); x.w = cpuW(p.name); }
+  if (k === 'cpu') { x.s = socket(p); x.w = cpuW(rn(p)); }
   if (k === 'ram') { x.m = memType(p); x.w = 6; }
-  if (k === 'gpu') x.w = gpuW(p.name);
+  if (k === 'gpu') x.w = gpuW(rn(p));
   if (k === 'ssd' || k === 'hdd' || k === 'odd') x.w = 8;
   if (k === 'cool') x.w = 5;
-  if (k === 'psu') x.p = Number(/(\d{3,4})\s?W\b/.exec(p.name)?.[1] || spec(p, 'power_w')?.replace(/\D/g, '') || 0) || undefined;
+  if (k === 'psu') x.p = Number(/(\d{3,4})\s?W\b/.exec(rn(p))?.[1] || spec(p, 'power_w')?.replace(/\D/g, '') || 0) || undefined;
   return x;
 }
 
@@ -56,5 +58,5 @@ export async function getAssembly(): Promise<Record<RowKey, Part[]>> {
   const keys = Object.keys(ROWS) as RowKey[];
   const lists = await Promise.all(keys.map((k) =>
     getProducts({ cat: ROWS[k].cat, sort: 'cheap', limit: 100 }).then((r) => r.items).catch(() => [] as ProductCard[])));
-  return Object.fromEntries(keys.map((k, i) => [k, lists[i].filter((p) => !ROWS[k].ok || ROWS[k].ok!(p.name)).map((p) => part(k, p))])) as Record<RowKey, Part[]>;
+  return Object.fromEntries(keys.map((k, i) => [k, lists[i].filter((p) => !ROWS[k].ok || ROWS[k].ok!(rn(p))).map((p) => part(k, p))])) as Record<RowKey, Part[]>;
 }

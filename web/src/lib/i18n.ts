@@ -305,13 +305,13 @@ export function specValue(lang: Lang, k: string, v: string) {
 }
 
 
-/** HY pages: product `name` ← `nameHy` (Access Марка2, sent by the API) everywhere in an API answer. */
+/** HY pages: product `name` ← `nameHy` (the Russian original stays in `nameRu`: name rules in builds/assembly match it) (Access Марка2, sent by the API) everywhere in an API answer. */
 export function swapHy<T>(d: T): T {
   if (Array.isArray(d)) return d.map(swapHy) as T;
   if (d && typeof d === 'object') {
     const o: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(d)) o[k] = swapHy(v);
-    if (typeof o.nameHy === 'string' && o.nameHy && typeof o.name === 'string') o.name = o.nameHy;
+    if (typeof o.nameHy === 'string' && o.nameHy && typeof o.name === 'string') { o.nameRu = o.name; o.name = o.nameHy; }
     return o as T;
   }
   return d;

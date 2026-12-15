@@ -8,7 +8,7 @@ import { getProducts, type ProductCard } from './api';
 
 type Pick = 'cheap' | 'expensive';
 interface Rule { cat: string; q?: Record<string, string>; ok: (n: string, p: ProductCard) => boolean; pick?: Pick; optional?: boolean }
-export interface BuildPart { role: string; code: number; name: string; slug: string; price: number; image: string | null; section?: string | null }
+export interface BuildPart { role: string; code: number; name: string; slug: string; price: number; image: string | null; section?: string | null; ru?: string }
 export interface Build { k: 'office' | 'gamer' | 'pro'; parts: BuildPart[]; price: number; spec: string[] }
 
 const C = {
@@ -55,13 +55,17 @@ const TIERS: Record<Build['k'], Record<string, Rule>> = {
 
 /** short labels for the 4 spec chips: CPU, graphics, memory, storage */
 function specOf(parts: Record<string, BuildPart>): string[] {
-  const cpu = /Core (i\d) (\d{4,5}\w*)/.exec(parts.cpu.name);
-  const gpu = parts.gpu ? /(RTX ?\d{4}(?: Ti| Super)?)/i.exec(parts.gpu.name)?.[1]?.replace(/RTX ?/, 'RTX ') : null;
-  const vram = parts.gpu ? /(\d+)GB/.exec(parts.gpu.name)?.[1] : null;
-  const ram = /(\d+)GB (DDR\d)/.exec(parts.ram.name);
-  const ssd = /(\d+(?:GB|TB))/.exec(parts.ssd.name)?.[1]?.replace(/(GB|TB)/, ' $1');
+  const n = (r: string) => parts[r]?.ru || parts[r]?.name || '';
+  const cpu = /Core (i\d) (\d{4,5}\w*)/.exec(n('cpu'));
+  const gpu = parts.gpu ? /(RTX ?\d{4}(?: Ti| Super)?)/i.exec(n('gpu'))?.[1]?.replace(/RTX ?/, 'RTX ') : null;
+  const vram = parts.gpu ? /(\d+)GB/.exec(n('gpu'))?.[1] : null;
+  const ram = /(\d+)GB (DDR\d)/.exec(n('ram'));
+  const ssd = /(\d+(?:GB|TB))/.exec(n('ssd'))?.[1]?.replace(/(GB|TB)/, ' $1');
   return [cpu ? `Core ${cpu[1]}‑${cpu[2]}` : parts.cpu.name, gpu ? `${gpu}${vram ? ` ${vram} GB` : ''}` : 'Intel UHD', ram ? `${ram[1]} GB ${ram[2]}` : '', `${ssd} NVMe`];
 }
+
+/** Russian name for the name rules (HY pages swap `name` to Armenian, see swapHy) */
+const rn = (p: ProductCard) => (p as ProductCard & { nameRu?: string }).nameRu || p.name;
 
 export async function getBuilds(): Promise<Build[]> {
   const lists = new Map<string, Promise<ProductCard[]>>();
@@ -75,10 +79,10 @@ export async function getBuilds(): Promise<Build[]> {
     const parts: Record<string, BuildPart> = {};
     let missing = false;
     for (const [role, r] of Object.entries(TIERS[k])) {
-      const hits = (await list(r.cat, r.q)).filter((p) => r.ok(p.name, p));
+      const hits = (await list(r.cat, r.q)).filter((p) => r.ok(rn(p), p));
       const p = r.pick === 'expensive' ? hits[hits.length - 1] : hits[0];
       if (!p) { if (!r.optional) missing = true; continue; }
-      parts[role] = { role, code: p.code, name: p.name, slug: p.slug, price: p.price, image: p.image, section: p.section };
+      parts[role] = { role, code: p.code, name: p.name, ru: rn(p), slug: p.slug, price: p.price, image: p.image, section: p.section };
     }
     if (missing) continue;
     const arr = Object.values(parts);
