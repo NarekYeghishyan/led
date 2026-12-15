@@ -10,7 +10,7 @@ export const PF = {
   accessCat: ['Категория Access', 'Access category'], siteCat: ['Категория сайта', 'Site category'],
   stock: ['Остаток', 'Stock'], photos: ['Фото', 'Photos'], status: ['Статус', 'Status'], sort: ['Сортировка', 'Sort'],
   reset: ['Сбросить всё', 'Reset all'], found: ['Найдено', 'Found'], search: ['Поиск', 'Search'],
-  removed: ['удалённые', 'removed'], nothing: ['ничего не найдено', 'nothing found'],
+  removed: ['удалённые', 'removed'], stAll: ['Все', 'All'], stIn: ['Есть', 'In stock'], stOut: ['Нет', 'Out'], nothing: ['ничего не найдено', 'nothing found'],
 } as const;
 export type PFKey = keyof typeof PF;
 

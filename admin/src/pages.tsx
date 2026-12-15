@@ -196,7 +196,7 @@ export function ProductsPage() {
           </Field>
           <Field label={px('stock')}>
             <div className="seg">
-              {([['', t('products.anyStock')], ['in', t('products.inStock')], ['out', t('products.outOfStock')]] as const).map(([v, l]) => (
+              {([['', px('stAll')], ['in', px('stIn')], ['out', px('stOut')]] as const).map(([v, l]) => (
                 <button type="button" key={v} className={(params.get('stock') || '') === v ? 'on' : ''} onClick={() => set({ stock: v })}>{l}</button>
               ))}
             </div>
