@@ -856,3 +856,13 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   Not saved (25): Intel CPUs ×6 (tray / no official photos), WD SN3000 (SSDs moved to SanDisk, page not found), Ugreen 35265/55359 (page gone),
   ID-Cooling ×5, SVEN SPS-604/603 (not on sven.fi), uGo USL-1222, Fury NFU-2386 (no official page), Vention HFKBJ (SKU not listed),
   HP backpack, Lightwave TVs ×2, XYZ coolers ×2, AMD 8500G tray. Saved lists: `/root/led-photos-round5-20261216.jsonl`.
+- 2026-12-16 — **Trusted shops for AI photos** (client's list): admin "Фото товаров (AI)" → card «Доверенные магазины для фото» (on/off,
+  add / remove sites, "default list", Save; `GET/PUT /api/admin/photo-batch/shops`, app_settings 'photo_shops', logged `photo_shops`).
+  Default: newegg.com, citilink.ru, computeruniverse.net, bhphotovideo.com, nix.ru. `findPhotos` (photos.ts) searches them (OpenAI web
+  search limited to those sites) **only when Icecat + web search found nothing from the brand's own site**; their photos are marked
+  "магазин" and saved by the batch by themselves only with AI match ≥ 95 (match not raised like brand photos), else review.
+  Browser check: newegg and computeruniverse show a Cloudflare "verify you are human" page (not passed), so the server likely can't
+  read them either; citilink and nix open. **Round 6 by hand** (citilink, files `cdn.citilink.ru/…/width:1200/…/product-images/<uuid>.jpg`
+  download fine from the server): 3 saved — Accord ACC-W700P 16253, Arm Media LCD-T04 16262, Ugreen 50923 16304. Not on citilink / nix:
+  all 26 XYZ, CoolMate, Lightwave, Ice Shark, Gembird DVD-SATA-02, Ugreen 50246/90813, ID-Cooling DUET, Yandex Station Lite (only Lite 2).
+  List `/root/led-photos-round6-20261216.jsonl`. Deployed.
