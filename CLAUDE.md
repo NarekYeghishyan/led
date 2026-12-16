@@ -881,3 +881,11 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   SVEN not on sven.fi: RX-112, RX-113, RX-G730, RX-G975, RX-325, GC-2040, AP-151MV, SB-2055, KB-G9400, KB-G9700, Standard 301,
   KB-S300 and SF-05LU (pages exist, no photos in the model folder); Intel i3-14100F tray; Ugreen 80394, 25245, 10950.
   List `/root/led-photos-round8-20261216.jsonl`.
+- 2026-12-16 — **Product photos by hand, round 9** (ids 15968 → 15500). **20 saved**, cleaned results viewed: SVEN 19 from sven.fi
+  (KB-S320C 15525, HA-950 15527, speakers 120/190/300/318/340 15528–15533, MS-150/312/315 15536–15538, SPS-509/512/535/576/619/621
+  15540–15545, RX-260W 15546, AP-B630MV / AP-B650MV 15548/15549) + Logitech G432 15787 (`resource.logitech.com/content/dam/gaming/en/
+  products/g432/g432-gallery-1..4.png`). Not saved (30): SVEN MS-90 (not on sven.fi); Logitech G335 (gallery file names differ), B330
+  (404 on logitech.com); Ugreen ×4, ANC screens ×2, Cougar Archon 2, Lanberg cable, Arktek R5 230, WD 18 TB / 16 TB, XYZ ×4, Fury
+  NFU-1697, CM Force 500, Gembird cable, Digma bag, HP Victus 16-r0085cl, Hiper SM20000, Cactus CS-AIR750, Intel NUC, Gigabyte
+  B760M H DDR4 / B550M-K, Thermaltake TH420 (CL-W369), Razer Kraken X Lite — not tried this round.
+  List `/root/led-photos-round9-20261216.jsonl`.
