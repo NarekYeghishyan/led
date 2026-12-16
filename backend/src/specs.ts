@@ -79,6 +79,13 @@ export const SPECS: Record<string, SpecDef> = {
   video_out: { names: ['Видеовыходы', 'Վիդեոելքեր', 'Video outputs'], group: 'ports', noFilter: true },
   os: { names: ['Операционная система', 'Օպերացիոն համակարգ', 'Operating system'], group: 'main' },
   power_w: { names: ['Мощность', 'Հզորություն', 'Power'], group: 'power', num: true },
+  tws: { names: ['TWS (пара колонок)', 'TWS (զույգ բարձրախոս)', 'TWS pairing'], group: 'main' },
+  fm: { names: ['FM-радио', 'FM ռադիո', 'FM radio'], group: 'main' },
+  remote: { names: ['Пульт ДУ', 'Հեռակառավարման վահանակ', 'Remote control'], group: 'main' },
+  card_slot: { names: ['Слот microSD', 'microSD սլոտ', 'microSD slot'], group: 'ports' },
+  hdmi: { names: ['HDMI', 'HDMI', 'HDMI'], group: 'ports' },
+  optical: { names: ['Оптический вход', 'Օպտիկական մուտք', 'Optical input'], group: 'ports' },
+  display: { names: ['Дисплей', 'Էկրան', 'Display'], group: 'main' },
   sound_w: { names: ['Мощность звука', 'Ձայնի հզորություն', 'Sound output'], group: 'main', num: true },
   psu_w: { names: ['Мощность блока питания', 'Սնուցման բլոկի հզորություն', 'PSU power'], group: 'power', num: true },
   poe_w: { names: ['Бюджет PoE', 'PoE բյուջե', 'PoE budget'], group: 'power', num: true },
@@ -437,6 +444,12 @@ export function parseSpecs(name: string): Specs {
     const n = [...br.matchAll(/\b(\d)\s?x\s?(?:CEE|IEC|Schuko|Euro)/gi)].reduce((a, x) => a + Number(x[1]), 0);
     if (n) s.outlets = String(n);
   }
+  if (kind === 'speakers') {
+    const yes = (k: string, re: RegExp) => { if (has(re)) s[k] = 'yes'; };
+    yes('tws', /^TWS$/i); yes('fm', /^FM$/i); yes('remote', /^R\/C$|^ПДУ$|^Remote/i); yes('card_slot', /^micro\s?SD$|^TF$/i);
+    yes('hdmi', /^HDMI(\s?ARC)?$/i); yes('optical', /^Optical$/i); yes('display', /^Display$/i); if (has(/^(A?RGB|LED)$/i)) s.rgb = 'yes';
+    const mt = parts.find((p) => /^(MDF|Wood|Plastic|Metal)\b/i.test(p)); if (mt) s.material = mt;
+  }
   if (kind === 'speakers' || kind === 'powerbank') { const r = /\b(\d{3,6})\s?mAh\b/i.exec(all); if (r) s.battery_mah = `${r[1]} mAh`; }
   if (kind === 'powerbank') {
     const n = [...br.matchAll(/\b(\d)\s?x\s?USB/gi)].reduce((a, x) => a + Number(x[1]), 0);
@@ -471,6 +484,8 @@ const TAKEN: [RegExp, string][] = [
   [/^up\s*to\s*\d+\s?TB$/i, 'max_capacity'], [/^USB/i, 'usb'], [/^USB$|^Bluetooth|^3\.5\s?mm/i, 'conn'], [/keys?$/i, 'buttons'],
   [/Layout$/i, 'layout'], [/^Mechanical$/i, 'mech'], [/^[1-7]\.[01]$/, 'channels'], [/^\d\s?x\s?\d+(\.\d)?\s?W$|^\d+\s?W$/i, 'power_w'],
   [/Sockets?\b/i, 'outlets'], [/^\d+(\.\d+)?\s?m$/i, 'length'], [/^(Alkaline|Lithium|Li-?ion|NiMH|Zinc)$/i, 'chem'],
+  [/^TWS$/i, 'tws'], [/^FM$/i, 'fm'], [/^R\/C$|^ПДУ$|^Remote/i, 'remote'], [/^micro\s?SD$|^TF$/i, 'card_slot'], [/^HDMI(\s?ARC)?$/i, 'hdmi'],
+  [/^Optical$/i, 'optical'], [/^Display$/i, 'display'], [/^(A?RGB|LED)$/i, 'rgb'], [/^(MDF|Wood)\b/i, 'material'],
   [/^\d+\s?W$/i, 'sound_w'], [/^\d+\s?W$/i, 'psu_w'], [/^\d+\s?W$/i, 'poe_w'], [/^\d{3,6}\s?mAh$/i, 'battery_mah'],
   [/^\d\s?x\s?USB\s?\d\.\d$/i, 'front_usb'], [/^\d\s?x\s?PoE$/i, 'poe'], [/^\d\s?x\s?(CEE|IEC)/i, 'outlets'],
   [/^(Aluminum|Aluminium|ABS|Plastic|Metal|Steel)\b/i, 'material'], [/^\d{3,5}\s?MHz$/i, 'mhz'], [/^\d{2}:\d$/, 'aspect'],
