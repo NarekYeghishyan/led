@@ -29,15 +29,34 @@ export function Gallery({ images, alt, placeholder }: { images: string[]; alt: s
     onTouchStart: (e: React.TouchEvent) => { x0.current = e.touches[0].clientX; },
     onTouchEnd: (e: React.TouchEvent) => { if (x0.current === null) return; const d = e.changedTouches[0].clientX - x0.current; x0.current = null; if (many && Math.abs(d) > 40) { e.preventDefault(); go(d < 0 ? 1 : -1); } },
   };
+  // Thumbnail column: never taller than the main photo; scrolls inside, ▲ ▼ appear when photos don't fit.
+  const th = useRef<HTMLDivElement>(null);
+  const stg = useRef<HTMLDivElement>(null);
+  const [tc, setTc] = useState({ h: 0, up: false, dn: false });
+  const tcheck = () => { const t = th.current, s = stg.current; if (!t || !s) return; const h = s.offsetHeight; setTc({ h, up: t.scrollTop > 2, dn: t.scrollTop + t.clientHeight < t.scrollHeight - 2 }); };
+  useEffect(() => {
+    const s = stg.current; if (!s || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(tcheck); ro.observe(s); return () => ro.disconnect();
+  }, []);
+  useEffect(() => { // keep the active thumb visible
+    const t = th.current; const b = t?.children[i] as HTMLElement | undefined; if (!t || !b) return;
+    if (b.offsetTop < t.scrollTop) t.scrollTo({ top: b.offsetTop - 4, behavior: 'smooth' });
+    else if (b.offsetTop + b.offsetHeight > t.scrollTop + t.clientHeight) t.scrollTo({ top: b.offsetTop + b.offsetHeight - t.clientHeight + 4, behavior: 'smooth' });
+  }, [i]);
+  const tscroll = (d: number) => { const t = th.current; if (t) t.scrollBy({ top: d * (t.clientHeight - 60), behavior: 'smooth' }); };
   return (
     <div className="gal">
-      <div className="thumbs">
-        {many ? pics.map((src, n) => (
-          <button key={src} className={n === i ? 'on' : undefined} aria-label={String(n + 1)} onClick={() => show(n)}><img src={src} alt="" /></button>
-        )) : null}
+      <div className="thw" style={tc.h ? { height: tc.h } : undefined}>
+        {many && tc.up ? <button className="tha u" aria-label="up" onClick={() => tscroll(-1)}><Icon name="chev" /></button> : null}
+        <div className="thumbs" ref={th} onScroll={tcheck}>
+          {many ? pics.map((src, n) => (
+            <button key={src} className={n === i ? 'on' : undefined} aria-label={String(n + 1)} onClick={() => show(n)}><img src={src} alt="" /></button>
+          )) : null}
+        </div>
+        {many && tc.dn ? <button className="tha d" aria-label="down" onClick={() => tscroll(1)}><Icon name="chev" /></button> : null}
       </div>
       <div>
-        <div className={`stage${images.length ? '' : ' ph'}`}>
+        <div ref={stg} className={`stage${images.length ? '' : ' ph'}`}>
           <div className="trk" ref={trk} onScroll={onScroll} onClick={() => { if (images.length) setLb(true); }}>
             {pics.map((src, n) => <img key={src} src={src} alt={n ? '' : alt} draggable={false} loading={n ? 'lazy' : undefined} />)}
           </div>

@@ -335,3 +335,17 @@ footer{z-index:0}
 .fab{pointer-events:none}.fab>*{pointer-events:auto}
 .fab:not(.open) .fm{pointer-events:none;visibility:hidden}
 .fab.open .fm{visibility:visible}
+/* product gallery: thumbnail column as tall as the main photo, scrolls inside with ▲ ▼ */
+.gal{align-items:start}
+.thw{position:relative;min-height:0}
+.thw .thumbs{height:100%;overflow-y:auto;scrollbar-width:none;padding:2px 3px;margin:-2px -3px}
+.thw .thumbs::-webkit-scrollbar{display:none}
+.thw .thumbs button{flex:none}
+.tha{all:unset;cursor:pointer;position:absolute;left:0;right:0;height:30px;z-index:2;display:grid;place-items:center;color:var(--blue-600)}
+.tha.u{top:0;background:linear-gradient(#F3F7FA 45%,rgba(243,247,250,0))}
+.tha.d{bottom:0;background:linear-gradient(rgba(243,247,250,0),#F3F7FA 55%)}
+.tha svg{width:18px;height:18px;transform:rotate(-90deg);transition:.2s}
+.tha.d svg{transform:rotate(90deg)}
+.tha:hover svg{transform:rotate(-90deg) translateX(2px)}
+.tha.d:hover svg{transform:rotate(90deg) translateX(2px)}
+@media (max-width:860px){.thw{display:none}}
