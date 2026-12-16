@@ -922,3 +922,9 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   **317 saved** (up to 4 photos each, normal cleaning, all 201). Skipped: 11475 (A4 OP-720 page shows a speaker dock), 14817 (photo says
   another thickness), 12199 (Canyon bag, unsure). 28 not on led.am. List `/root/led-photos-round13-oldled-20261216.json`.
   Files are copied into our media volume, so nothing depends on led.am afterwards.
+- 2026-12-17 — **Watts by product type** (admin report "#w"; led.am also has per-category fields): `specs.ts` — speakers/soundbars
+  (`Колонк|Саундбар`) → `sound_w` "Мощность звука"; cases → `psu_w` "Мощность блока питания" + `front_usb`; PoE switches → `poe_w`
+  "Бюджет PoE"; new kinds stabilizer / charger / powerbank (`Источник питания` was wrongly ups) → `power_w`; `battery_mah`; stabilizer
+  outlets. Speaker features (yes/no): `tws`, `fm`, `remote` (R/C), `card_slot` (microSD/TF), `hdmi`, `optical`, `display`; LED/RGB → `rgb`;
+  MDF → `material`. **CI**: Docker Hub answered GitHub runners 429 — buildkit + base images now from `mirror.gcr.io` (build.yml,
+  all 3 Dockerfiles). API image before `/root/led-api-image-before-specs-w-*.txt`. Deployed.
