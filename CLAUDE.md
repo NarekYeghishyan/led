@@ -921,4 +921,4 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   `data-src="/img/product/big/<file>"` inside `.product_images` (not the "similar products" below). 320 found, viewed on contact sheets;
   **317 saved** (up to 4 photos each, normal cleaning, all 201). Skipped: 11475 (A4 OP-720 page shows a speaker dock), 14817 (photo says
   another thickness), 12199 (Canyon bag, unsure). 28 not on led.am. List `/root/led-photos-round13-oldled-20261216.json`.
-  **At go-live keep led.am's /img/product/ reachable until this is done — or nothing else depends on it now (files copied to our media).**
+  Files are copied into our media volume, so nothing depends on led.am afterwards.
