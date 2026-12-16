@@ -38,6 +38,7 @@ export function Gallery({ images, alt, placeholder }: { images: string[]; alt: s
     const s = stg.current; if (!s || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(tcheck); ro.observe(s); return () => ro.disconnect();
   }, []);
+  useEffect(() => { tcheck(); }, [tc.h, pics.length]); // after the column got its height
   useEffect(() => { // keep the active thumb visible
     const t = th.current; const b = t?.children[i] as HTMLElement | undefined; if (!t || !b) return;
     if (b.offsetTop < t.scrollTop) t.scrollTo({ top: b.offsetTop - 4, behavior: 'smooth' });
