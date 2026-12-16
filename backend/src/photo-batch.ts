@@ -10,13 +10,13 @@
  */
 import {
   BadRequestException, Body, Controller, Get, Injectable, Logger, NotFoundException, OnApplicationBootstrap,
-  OnApplicationShutdown, Param, ParseIntPipe, Post, Query, Req, ServiceUnavailableException, UseGuards,
+  OnApplicationShutdown, Param, ParseIntPipe, Post, Put, Query, Req, ServiceUnavailableException, UseGuards,
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { JwtGuard } from './auth';
 import { Product } from './entities';
-import { addPhotos, AI_PHOTOS_OFF_MSG, aiPhotosOff, findPhotos, PhotoCandidate, PhotoSearchResult, removePhotoFiles } from './photos';
+import { addPhotos, AI_PHOTOS_OFF_MSG, aiPhotosOff, DEFAULT_PHOTO_SHOPS, findPhotos, normShop, photoShops, PhotoCandidate, PhotoSearchResult, removePhotoFiles } from './photos';
 
 type Req = { user?: { email?: string } };
 const STATUSES = ['queued', 'running', 'saved', 'review', 'none', 'error', 'accepted', 'skipped'] as const;
@@ -33,8 +33,10 @@ const ELIGIBLE = `p.deleted_at IS NULL AND p.quantity > 0 AND p.images = '[]'::j
 /** Photos a clear case saves by itself, or [] when staff must decide. */
 export function autoPick(r: PhotoSearchResult): PhotoCandidate[] {
   const best = r.best >= 0 ? r.candidates[r.best] : null;
-  if (!best || !best.official || (best.match ?? 0) < AUTO_MATCH || (best.quality ?? 0) < AUTO_QUALITY) return [];
-  const extra = r.candidates.filter((c) => c !== best && c.gallery && c.official && c.kind === 'product' && (c.match ?? 0) >= AUTO_MATCH);
+  // trusted shop photos (client's list) count like the brand site; their match is never raised, so AI must say ≥ 95 itself
+  const trusted = (c: PhotoCandidate) => c.official || !!c.shop;
+  if (!best || !trusted(best) || (best.match ?? 0) < AUTO_MATCH || (best.quality ?? 0) < AUTO_QUALITY) return [];
+  const extra = r.candidates.filter((c) => c !== best && c.gallery && trusted(c) && c.kind === 'product' && (c.match ?? 0) >= AUTO_MATCH);
   return [best, ...extra.slice(0, AUTO_GALLERY)];
 }
 
@@ -86,7 +88,22 @@ export class PhotoBatchService implements OnApplicationBootstrap, OnApplicationS
     if (rows.length) { this.log.log(`auto: queued ${rows.length} new / back-in-stock products`); this.kick(); }
   }
 
+  /** Trusted shops for photos (app_settings 'photo_shops' {on, sites}); no row = the client's 5 default sites. */
+  async setShops(on: boolean, sites: string[], by: string) {
+    const before = { ...photoShops, sites: [...photoShops.sites] };
+    const clean = [...new Set((sites || []).map(normShop).filter(Boolean))].slice(0, 30);
+    photoShops.on = on; photoShops.sites = clean;
+    await this.ds.query(`INSERT INTO app_settings (key, data, updated_at, updated_by) VALUES ('photo_shops', $1, now(), $2)
+      ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, updated_at = now(), updated_by = EXCLUDED.updated_by`, [JSON.stringify(photoShops), by]);
+    await this.ds.query(`INSERT INTO change_log (entity, action, name, changes) VALUES ('photo_shops', 'updated', 'Фото: доверенные магазины', $1)`,
+      [JSON.stringify({ by: [null, by], on: [before.on, on], sites: [before.sites.join(', '), clean.join(', ')] })]);
+    return this.shops();
+  }
+  shops() { return { on: photoShops.on, sites: photoShops.sites, defaults: DEFAULT_PHOTO_SHOPS }; }
+
   async onApplicationBootstrap() {
+    const [sh] = await this.ds.query(`SELECT data FROM app_settings WHERE key = 'photo_shops'`).catch(() => []);
+    if (sh?.data) { photoShops.on = sh.data.on !== false; photoShops.sites = Array.isArray(sh.data.sites) ? sh.data.sites.map(normShop).filter(Boolean) : []; }
     const [r] = await this.ds.query(`SELECT data FROM app_settings WHERE key = 'photo_auto'`).catch(() => []);
     if (r?.data) this.sw = { on: !!r.data.on, since: r.data.since || null };
     this.tick = setInterval(() => this.autoQueue().catch((e) => this.log.error(`auto: ${(e as Error).message}`)), 10 * 60_000);
@@ -236,6 +253,14 @@ export class PhotoBatchController {
 
   @Post('stop')
   stop() { return this.svc.stop(); }
+
+  @Get('shops')
+  shops() { return this.svc.shops(); }
+
+  @Put('shops')
+  setShops(@Body() b: { on?: boolean; sites?: string[] }, @Req() req: Req) {
+    return this.svc.setShops(b?.on !== false, Array.isArray(b?.sites) ? b.sites.map(String) : [], req.user?.email || 'admin');
+  }
 
   /** Saves the photos staff picked. Body: { urls, main? }. */
   @Post('jobs/:id/accept')

@@ -514,13 +514,36 @@ export async function openai(body: Record<string, unknown>, timeoutMs = 120000):
   };
 }
 
-async function openaiSearchOnce(id: Ident, prompt: string): Promise<Candidate[]> {
+async function openaiSearchOnce(id: Ident, prompt: string, only?: (u: string) => boolean, source = 'web'): Promise<Candidate[]> {
   const r = await openai({ tools: [{ type: 'web_search' }], reasoning: { effort: 'low' }, input: prompt }, 75000);
   const found = [...r.urls, ...(r.text.match(/https?:\/\/[^\s)\]>"']+/g) || [])]
     .map((u) => u.replace(/[.,;]+$/, '').replace(/[?&]utm_source=openai$/, ''));
-  const pages = [...new Set(found)].slice(0, 10);
+  const pages = [...new Set(found)].filter((u) => !only || only(u)).slice(0, 10);
   const lists = await Promise.allSettled(pages.map((u) => fromUrl(u, id.codes)));
-  return lists.flatMap((l) => (l.status === 'fulfilled' ? l.value : [])).map((c) => ({ ...c, source: 'web' }));
+  return lists.flatMap((l) => (l.status === 'fulfilled' ? l.value : [])).map((c) => ({ ...c, source }));
+}
+
+/**
+ * Trusted shops (admin "Фото товаров (AI)" → «Доверенные магазины», app_settings 'photo_shops', loaded by PhotoBatchService):
+ * the client trusts their product photos. Searched only when Icecat + web search gave no photo from the brand's own site.
+ */
+export const DEFAULT_PHOTO_SHOPS = ['newegg.com', 'citilink.ru', 'computeruniverse.net', 'bhphotovideo.com', 'nix.ru'];
+export const photoShops = { on: true, sites: [...DEFAULT_PHOTO_SHOPS] };
+export const normShop = (s: string) => {
+  const t = String(s || '').trim().toLowerCase().replace(/^[a-z]+:\/\//, '').split(/[/?#]/)[0].replace(/^www\./, '');
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(t) ? t : '';
+};
+const onShop = (u: string | null) => {
+  const h = host(u).replace(/^www\./, '');
+  return !!h && photoShops.sites.some((s) => h === s || h.endsWith('.' + s));
+};
+
+async function shopSearch(id: Ident): Promise<Candidate[]> {
+  const sites = photoShops.sites;
+  return openaiSearchOnce(id, `Product from a computer store: ${describe(id)}.
+Find the product page of EXACTLY this model (same model / part number, same colour) on these online shops only: ${sites.join(', ')}.
+Search each of these sites by the model / part number (e.g. "site:${sites[0]} <model>"). Give up to 10 product page URLs from these
+sites, one per line, URLs only. No other sites, no search or category pages.`, onShop, 'shop');
 }
 
 /** OpenAI web search, two differently worded searches at the same time (results vary per run). */
@@ -644,6 +667,8 @@ export interface PhotoCandidate {
   match: number | null; quality: number | null; kind: Kind | null; reason: string | null; best: boolean; gallery: boolean;
   /** Icecat or the brand's own site */
   official: boolean;
+  /** from one of the client's trusted shops (photoShops) */
+  shop?: boolean;
 }
 export interface PhotoSearchResult {
   query: string; ident: { brand: string | null; model: string; code: string | null; gtin: string | null };
@@ -681,6 +706,13 @@ export async function findPhotos(p: Product, manualUrl?: string): Promise<PhotoS
       found = [...found, ...await collect(searchOpenAI() ? [openaiSearch(ident), googleCse(q), brave(q)]
         : searchApi ? [googleCse(q), brave(q), geminiSearch(ident)] : [geminiGuess(ident)])];
       mark(`web ${found.length}`);
+    }
+    // nothing from Icecat or the brand's own site → the client's trusted shops
+    const bk = ident.brand ? norm(ident.brand) : '';
+    const brandHit = found.some((c) => c.source === 'icecat' || (bk.length >= 3 && [c.page || null, c.url].some((u) => norm(host(u)).includes(bk))));
+    if (!brandHit && photoShops.on && photoShops.sites.length && searchOpenAI()) {
+      found = [...found, ...await collect([shopSearch(ident)])];
+      mark(`shops ${found.length}`);
     }
   }
   const result = (candidates: PhotoCandidate[], rankedBy: string | null = null): PhotoSearchResult => ({
@@ -730,6 +762,7 @@ export async function findPhotos(p: Product, manualUrl?: string): Promise<PhotoS
       url: g.f.url, preview: g.c.preview || g.f.url, page: g.c.page || null, source: g.c.source,
       width: g.info.width, height: g.info.height, bytes: g.f.body.length,
       match, quality: r?.quality ?? null, kind: r?.kind ?? null, reason: r?.reason ?? null, best: false, gallery: false, official,
+      shop: !official && (g.c.source === 'shop' || onShop(g.c.page || null) || onShop(g.f.url)),
     };
   });
   const sc = new Map(candidates.map((c, i) => [c, score({ ...c, whiteBg: usable[i].info.whiteBg })]));

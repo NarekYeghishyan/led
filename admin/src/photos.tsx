@@ -7,7 +7,7 @@ import type { TKey } from './i18n';
 type Kind = 'product' | 'box' | 'infographic' | 'lifestyle' | 'logo' | 'other';
 export interface Candidate {
   url: string; preview: string; page: string | null; source: string; width: number; height: number; bytes: number;
-  match: number | null; quality: number | null; kind: Kind | null; reason: string | null; best: boolean; gallery: boolean; official?: boolean;
+  match: number | null; quality: number | null; kind: Kind | null; reason: string | null; best: boolean; gallery: boolean; official?: boolean; shop?: boolean;
 }
 export interface SearchResult {
   query: string; candidates: Candidate[]; best: number; errors: string[]; ms: number; rankedBy?: string | null;
@@ -82,7 +82,7 @@ export function CandidatePicker({ res, room, disabled, saved = [], onSave }: {
               <span className="ph-tags">
                 {c.best && <span className="ph-ai">AI ★</span>}
                 {c.gallery && <span className="ph-gal">{t('photo.forGallery')}</span>}
-                {c.source === 'icecat' ? <span className="ph-src">Icecat</span> : c.official ? <span className="ph-src">{t('photo.official')}</span> : null}
+                {c.source === 'icecat' ? <span className="ph-src">Icecat</span> : c.official ? <span className="ph-src">{t('photo.official')}</span> : c.shop ? <span className="ph-src shop">{t('photo.shop')}</span> : null}
               </span>
               <span className="ph-chk">{done ? '✓' : n >= 0 ? (n === 0 && asMain ? '★' : n + 1) : ''}</span>
               <span className="ph-meta">

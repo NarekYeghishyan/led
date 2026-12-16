@@ -75,6 +75,8 @@ export function PhotoBatchPage() {
         <span className="muted">{st?.autoSw?.on && st.autoSw.since ? t('pb.autoOn', { since: fmt.date(st.autoSw.since) }) : t('pb.autoOff')}</span>
       </div></section>
 
+      <ShopsCard />
+
       <div className="pc-tiles">
         <div className="pc-tile info"><b>{st ? fmt.num(st.inStock, 0) : '…'}</b><span>{t('pb.t.inStock')}</span></div>
         <Link to="/products?stock=in&photos=yes" className="pc-tile ok"><b>{st ? fmt.num(st.withPhotos, 0) : '…'}</b><span>{t('pb.t.withPhotos')} →</span></Link>
@@ -186,6 +188,57 @@ function JobCard({ j, busy, run, post }: {
         {['review', 'none', 'error'].includes(j.status) && (
           <button type="button" className="ghost" disabled={busy} onClick={() => run(() => post(`jobs/${j.id}/skip`))}>{t('pb.skip')}</button>
         )}
+      </div>
+    </section>
+  );
+}
+
+/** Trusted shops (backend photos.ts photoShops): searched only when no photo from Icecat / the brand's own site was found. */
+function ShopsCard() {
+  const { t } = useT();
+  const [d, setD] = useState<{ on: boolean; sites: string[]; defaults: string[] } | null>(null);
+  const [sites, setSites] = useState<string[]>([]);
+  const [on, setOn] = useState(true);
+  const [add, setAdd] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState<{ ok: boolean; text: string } | null>(null);
+  const load = (x: { on: boolean; sites: string[]; defaults: string[] }) => { setD(x); setSites(x.sites); setOn(x.on); };
+  useEffect(() => { api<{ on: boolean; sites: string[]; defaults: string[] }>('/admin/photo-batch/shops').then(load).catch(() => undefined); }, []);
+  const clean = (v: string) => v.trim().toLowerCase().replace(/^[a-z]+:\/\//, '').split(/[/?#]/)[0].replace(/^www\./, '');
+  const doAdd = () => {
+    const v = clean(add);
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(v)) { setRes({ ok: false, text: t('ps.bad') }); return; }
+    if (!sites.includes(v)) setSites([...sites, v]);
+    setAdd(''); setRes(null);
+  };
+  const dirty = !!d && (on !== d.on || sites.join() !== d.sites.join());
+  async function save() {
+    setBusy(true); setRes(null);
+    try { load(await api('/admin/photo-batch/shops', { method: 'PUT', body: JSON.stringify({ on, sites }) })); setRes({ ok: true, text: t('ps.saved') }); }
+    catch (e) { setRes({ ok: false, text: (e as Error).message }); } finally { setBusy(false); }
+  }
+  if (!d) return null;
+  return (
+    <section className="card ps-card">
+      <div className="ps-head">
+        <b>{t('ps.title')}</b>
+        <label className="check pc-sw"><input type="checkbox" checked={on} disabled={busy} onChange={(e) => setOn(e.target.checked)} /> {t('ps.on')}</label>
+      </div>
+      <p className="muted small">{t('ps.note')}</p>
+      <div className="ps-chips">
+        {sites.map((s) => (
+          <span key={s} className="ps-chip"><a href={`https://${s}`} target="_blank" rel="noreferrer">{s}</a>
+            <button type="button" title={t('ps.remove')} disabled={busy} onClick={() => setSites(sites.filter((x) => x !== s))}>×</button></span>
+        ))}
+        {!sites.length && <span className="muted small">{t('ps.empty')}</span>}
+      </div>
+      <div className="ps-add">
+        <input value={add} placeholder="example.com" disabled={busy} onChange={(e) => setAdd(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); doAdd(); } }} />
+        <button type="button" className="secondary" disabled={busy || !add.trim()} onClick={doAdd}>+ {t('ps.add')}</button>
+        <button type="button" className="secondary" disabled={busy || sites.join() === d.defaults.join()} onClick={() => setSites(d.defaults)}>{t('ps.reset')}</button>
+        <button type="button" disabled={busy || !dirty} onClick={save}>{t('ps.save')}</button>
+        {res && <span className={res.ok ? 'ok-text' : 'error-text'}>{res.text}</span>}
       </div>
     </section>
   );
