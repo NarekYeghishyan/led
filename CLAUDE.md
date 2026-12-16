@@ -845,3 +845,14 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   colour in the name), Crucial CB ×2, Patriot SODIMM, Thermaltake J26, Intel tray i7-14700 (as in earlier rounds); ITK ×2, PROFI ×2, Noname
   cable (no site found). Saved list: `/root/led-photos-round4-20261216.jsonl`. SSH note: `scp` hangs today — send files with
   `tar cf - … | ssh mynewserver 'tar xf - -C /tmp/ph …'`.
+- 2026-12-16 — **Product photos by hand, round 5** (next 50 of the "без фото, ещё не искали" list, ids 16568 → 16375, no AI). **25 of 50 saved**,
+  every photo checked on a sheet and the cleaned results viewed: ExeGate 16568/16567; WD 16545 (Elements Portable), 16544 (Elements Desktop),
+  16504 (Blue 4 TB); ASRock PG-1600G 16521 / PG-1300G 16520 (`www.asrock.com/Power-Supply/photo/<model>%28L<n>%29.png` — pg.asrock.com
+  redirects in a loop for the server); PNY CS900 16518; SVEN 16490/16489/16488/16487 mice + PS-770 16486 (`sven.fi/upload/iblock_photos/<cat>/<model>/NNN-photo-big.*`);
+  Natec 16483/16480/16475/16473 (natec-zone.com; only `media/cache/natec_product_thumb/…` 515 px downloads, `product_banner_hi_res` = 404 for the server);
+  TP-Link 16455; HP 527sf 16448 + 524sh 16445 (`hp.widen.net`, silver — HP makes them only in silver, Access name says Black);
+  Samsung S33GF 16446; Acer X1123HP 16393 / X139 16394 (Acer's family photos); Logitech Brio 4K 16396, G502 Hero 16514
+  (`resource.logitech.com/content/dam/gaming/en/products/g502-hero/g502-hero-gallery-N.png` works without logitechg.com).
+  Not saved (25): Intel CPUs ×6 (tray / no official photos), WD SN3000 (SSDs moved to SanDisk, page not found), Ugreen 35265/55359 (page gone),
+  ID-Cooling ×5, SVEN SPS-604/603 (not on sven.fi), uGo USL-1222, Fury NFU-2386 (no official page), Vention HFKBJ (SKU not listed),
+  HP backpack, Lightwave TVs ×2, XYZ coolers ×2, AMD 8500G tray. Saved lists: `/root/led-photos-round5-20261216.jsonl`.
