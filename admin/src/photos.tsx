@@ -130,8 +130,17 @@ export function ProductPhotos({ id, images: initial }: { id: number; images: str
   const [res, setRes] = useState<SearchResult | null>(stored?.res ?? null);
   const [saved, setSaved] = useState<string[]>(stored?.saved ?? []);
   useEffect(() => {
+    if (jobId) return; // a batch job's result lives on the server
     try { if (res) localStorage.setItem(key, JSON.stringify({ at: res === stored?.res ? stored.at : (res as { at?: number }).at ?? Date.now(), res, saved })); else localStorage.removeItem(key); } catch { /* quota */ }
   }, [res, saved]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a batch job waiting for review ("Фото товаров (AI)") — its candidates are shown here too; saving confirms the job
+  const [jobId, setJobId] = useState<number | null>(null);
+  useEffect(() => {
+    if (stored) return;
+    api<{ job: { id: number; result: SearchResult; saved: string[] } | null }>(`/admin/photo-batch/product/${id}`)
+      .then((r) => { if (r.job && Array.isArray(r.job.result?.candidates) && r.job.result.candidates.length) { setJobId(r.job.id); setRes(r.job.result); setSaved(r.job.saved || []); } })
+      .catch(() => undefined);
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [secs, setSecs] = useState(0);
   const [up, setUp] = useState({ n: 0, of: 0 }); // upload progress: file n of `of`
   const [drag, setDrag] = useState(false);
@@ -149,7 +158,7 @@ export function ProductPhotos({ id, images: initial }: { id: number; images: str
 
   const [view, setView] = useState<number | null>(null);
   async function search() {
-    setBusy('search'); setError(''); setRes(null); setSaved([]);
+    setBusy('search'); setError(''); setRes(null); setSaved([]); setJobId(null);
     try {
       setRes({ ...(await api<SearchResult>(`/admin/products/${id}/photo-search`, { method: 'POST', body: JSON.stringify({ url: url.trim() || undefined }) })), at: Date.now() } as SearchResult);
     } catch (e) { setError((e as Error).message); } finally { setBusy(''); }
@@ -158,7 +167,8 @@ export function ProductPhotos({ id, images: initial }: { id: number; images: str
   async function save(urls: string[], main: boolean) {
     setError('');
     try {
-      const r = await api<{ images: string[] }>(`/admin/products/${id}/images`, { method: 'POST', body: JSON.stringify({ urls, main }) });
+      const path = jobId ? `/admin/photo-batch/jobs/${jobId}/accept` : `/admin/products/${id}/images`;
+      const r = await api<{ images: string[] }>(path, { method: 'POST', body: JSON.stringify({ urls, main }) });
       setImages(r.images); setSaved((s) => [...s, ...urls]);
     } catch (e) { setError((e as Error).message); }
   }
@@ -265,6 +275,7 @@ export function ProductPhotos({ id, images: initial }: { id: number; images: str
 
       {res && (
         <div className="ph-res">
+          {jobId && <p className="tag warn">{t('photo.fromBatch')}</p>}
           <ResultInfo res={res} />
           <CandidatePicker key={res.ms} res={res} room={MAX_PHOTOS - images.length} disabled={!!busy} saved={saved} onSave={save} />
           {res.candidates.length > 0 && <p className="muted small">{t('photo.selHint')}</p>}

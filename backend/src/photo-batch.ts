@@ -243,6 +243,16 @@ export class PhotoBatchController {
     return { items: rows, total, page: pg, size };
   }
 
+  /** Latest batch job of one product that still waits for staff (review / none), with its AI result — shown on the product card. */
+  @Get('product/:productId')
+  async forProduct(@Param('productId', ParseIntPipe) productId: number) {
+    const [j] = await this.ds.query(`
+      SELECT id, status, result, saved, finished_at AS "finishedAt" FROM product_photo_jobs
+      WHERE product_id = $1 AND status IN ('review', 'none') AND result IS NOT NULL
+      ORDER BY id DESC LIMIT 1`, [productId]);
+    return { job: j || null };
+  }
+
   @Post('start')
   start(@Body() b: { limit?: number; auto?: boolean }, @Req() req: Req) {
     return this.svc.start(Number(b?.limit) || 10, b?.auto !== false, req.user?.email || null);
