@@ -422,7 +422,7 @@ export function parseSpecs(name: string): Specs {
     const c = /\b(Alkaline|Lithium|Li-?ion|NiMH|Zinc)\b/i.exec(all);
     if (c) s.chem = c[1][0].toUpperCase() + c[1].slice(1).toLowerCase();
   }
-  // ---- 2026-12-17: watts mean different things per product type (led.am too: speakers "Мощность звука", PSU "Мощность")
+  // ---- 2026-12-17 (admin report "#w"): watts mean different things per product type (led.am too: speakers "Мощность звука", PSU "Мощность")
   const wIn = (x: string) => { const r = /(?:^|[\s(,])(\d{1,4})\s?W\b/i.exec(x); return r ? `${Number(r[1])} W` : ''; };
   const br = m ? m[2] : '';
   if (kind === 'speakers' && s.power_w) { s.sound_w = s.power_w; delete s.power_w; }
