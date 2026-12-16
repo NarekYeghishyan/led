@@ -346,6 +346,6 @@ footer{z-index:0}
 .tha.d{bottom:-2px;align-items:flex-end;background:linear-gradient(rgba(243,247,250,0),#F3F7FA 70%)}
 .tha i{width:30px;height:30px;border-radius:50%;background:#fff;border:1px solid var(--line);box-shadow:0 4px 12px rgba(14,26,46,.14);display:grid;place-items:center;color:var(--blue-600);transition:.2s}
 .tha:hover i{background:var(--blue-600);color:#fff;border-color:var(--blue-600)}
-.tha svg{width:16px;height:16px;transform:rotate(-90deg)}
-.tha.d svg{transform:rotate(90deg)}
+.tha svg{width:16px;height:16px;transform:rotate(180deg)}
+.tha.d svg{transform:none}
 @media (max-width:860px){.thw{display:none}}
