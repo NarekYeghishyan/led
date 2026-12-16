@@ -897,3 +897,10 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   NKA-1202 (not on natec-zone); Fury ×2; Razer ×2; AMD CPUs ×6 (tray / box); Xiaomi monitor, Canon MG2541S, MikroTik hEX S, CrownMicro ×4,
   ID-Cooling ×2, Thermaltake GF A3 1200W, WD SN850X, Patriot PTP512GPEC, AgeStar, Arm Media, Hiper, Rocketek, Lanberg, Ugreen 40259.
   List `/root/led-photos-round10-20261216.jsonl`.
+- 2026-12-16 — **Product photos by hand, round 11** (ids 14989 → 14584). **5 saved**, cleaned results viewed: Natec Mantis 2 14716,
+  Silkworm 14718, Fowler Slim 14719 (natec-zone.com); Logitech F310 14984 and, from round 10, G402 15496
+  (`resource.logitech.com/content/dam/gaming/en/products/<model>/<model>-gallery-N.png`; g102 / g102-lightsync names don't work).
+  Not saved: Natec Grayling (site has 45/65 W only, ours 90 W), Wallaroo (site code NTO-1304, ours NTO-2051); the rest not tried
+  (Intel tray ×7, Patriot SODIMM ×4, Oklick ×6, A4Tech ×2, Samsung S24C310, Optoma HD28e, Gigabyte H610M K / GP-UD1300GM, Deepcool
+  AS500 Plus, MikroTik CRS125, Aerocool, Xilence, Arktek ×2, Crucial BX500, ID-Cooling ×2, Ice Shark ×2, others).
+  List `/root/led-photos-round11-20261216.jsonl`.
