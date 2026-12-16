@@ -832,3 +832,16 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
 - 2026-12-15 — Product gallery, take 3: the main photo is now a **native horizontal scroll track with scroll-snap** (`.stage .trk`, all photos side by side) — the phone's own scrolling does the swipe, no gesture code; arrows/thumbs scroll the track, the counter/dots follow the scroll; full screen: touch swipe + arrows. Not yet confirmed on the owner's phone. Deployed.
 - 2026-12-15 — **Back-in-stock = new for automation.** Auto AI photos (switch on) now also queue products that came (back) into stock since the last 10-min run, not only products created after `since` (in-stock id list kept in `app_settings` 'photo_auto_stock'; first run only records it; products with an earlier photo job are not retried). SEO texts template runs every 10 min (was 30). Specs (name parser), site category (rules / AI on in-stock) and texts already covered re-stocked products. Deployed.
 - 2026-12-15 — **Phone gallery right arrow, real cause found**: the floating contact button's menu items (`.fm`, invisible while closed but still tappable) and the `.fab` column box sat over the right half of the gallery and caught taps in the lower part. `.fab` now lets taps through (`pointer-events:none`, children auto), closed `.fm` hidden (app.css). Deployed.
+- 2026-12-16 — **Product photos by hand, round 4** (owner: first 50 of the 610 "без фото, ещё не искали", newest first, no AI). Pages found
+  in Chrome, every photo viewed on a sheet, saved with `POST /api/admin/products/:id/images` (normal cleaning). **21 of 50 saved** (~55 photos):
+  Kingston Fury Beast RGB kit 105051; Orico 16679/16678 (H8BY), 16676, 16674, 16673, 16672 (black version), 16667, 16663, 16662 (rose gold) —
+  orico.cc search `/index/product/search.html?keywords=<model>`, gallery = `/storage/images/product/<date>/<hash>.jpg` (skip the first 3
+  menu images); WD 16681 (exact 8 TB Red Pro), 16684 My Book, 16680 Elements Desktop; Razer BlackShark V2 X 16590; SVEN 370 16649;
+  Canon LBP6030B 16604; HP Laser 108w 16729 (hp.com/my-en, files `my-media.apjonlinecdn.com/catalog/product/4/Z/…`); ExeGate 16569–16572
+  (`exegate.ru/images/catalogue/preview2/<num>_<n>.jpg`). Not saved (29): ASUS PA602 TG ARGB (code …B09000 not on asus.com, only …B08000
+  without ARGB), Orico AXM2-G2 (site has only V1 with silicone case), A2L-20, GQA15-20 (not on orico.cc); Toshiba N300 ×2 (only the retail
+  box photo, ours are bulk); Ugreen 65024/55655 (not on ugreen.com); CoolMate ×5 (no official site); Mushkin (site SSL error); ID-Cooling
+  AS-140-K (page has no readable images); SVEN SV1270 (site too slow); HP 15-fd2015st (retail SKU, not on hp.com); Logitech M196/M241 (no
+  colour in the name), Crucial CB ×2, Patriot SODIMM, Thermaltake J26, Intel tray i7-14700 (as in earlier rounds); ITK ×2, PROFI ×2, Noname
+  cable (no site found). Saved list: `/root/led-photos-round4-20261216.jsonl`. SSH note: `scp` hangs today — send files with
+  `tar cf - … | ssh mynewserver 'tar xf - -C /tmp/ph …'`.
