@@ -79,6 +79,10 @@ export const SPECS: Record<string, SpecDef> = {
   video_out: { names: ['Видеовыходы', 'Վիդեոելքեր', 'Video outputs'], group: 'ports', noFilter: true },
   os: { names: ['Операционная система', 'Օպերացիոն համակարգ', 'Operating system'], group: 'main' },
   power_w: { names: ['Мощность', 'Հզորություն', 'Power'], group: 'power', num: true },
+  sound_w: { names: ['Мощность звука', 'Ձայնի հզորություն', 'Sound output'], group: 'main', num: true },
+  psu_w: { names: ['Мощность блока питания', 'Սնուցման բլոկի հզորություն', 'PSU power'], group: 'power', num: true },
+  poe_w: { names: ['Бюджет PoE', 'PoE բյուջե', 'PoE budget'], group: 'power', num: true },
+  battery_mah: { names: ['Ёмкость аккумулятора', 'Մարտկոցի տարողություն', 'Battery capacity'], group: 'power', num: true },
   power_va: { names: ['Мощность (ВА)', 'Հզորություն (ՎԱ)', 'Power (VA)'], group: 'power', num: true },
   cert: { names: ['Сертификат 80+', '80+ սերտիֆիկատ', '80+ certificate'], group: 'power' },
   atx_ver: { names: ['Стандарт ATX', 'ATX ստանդարտ', 'ATX standard'], group: 'power' },
@@ -92,6 +96,7 @@ export const SPECS: Record<string, SpecDef> = {
   wifi: { names: ['Wi-Fi', 'Wi-Fi', 'Wi-Fi'], group: 'ports' },
   wireless: { names: ['Беспроводная', 'Անլար', 'Wireless'], group: 'ports' },
   usb: { names: ['USB', 'USB', 'USB'], group: 'ports' },
+  front_usb: { names: ['USB на передней панели', 'USB առջևի վահանակին', 'Front USB'], group: 'ports', noFilter: true },
   conn: { names: ['Подключение', 'Միացում', 'Connection'], group: 'ports' },
   buttons: { names: ['Кнопки', 'Կոճակներ', 'Buttons'], group: 'main', num: true },
   layout: { names: ['Раскладка', 'Դասավորություն', 'Layout'], group: 'main' },
@@ -165,7 +170,8 @@ const KINDS: [RegExp, string][] = [
   [/^Процессор/i, 'cpu'], [/^Мат\.? ?плата|^Материнская/i, 'board'], [/^Блок питания/i, 'psu'], [/^Накопитель/i, 'ssd'],
   [/^Жесткий диск внешний корпус/i, 'enclosure'], [/^Жесткий диск/i, 'hdd'], [/^Флешка|^Карта памяти/i, 'flash'],
   [/^Видеокарта/i, 'gpu'], [/^Коммуникатор USB|^Карт-ридер|^Док-станция/i, 'hub'], [/^Коммуникатор/i, 'switch'],
-  [/^ИБП|^Источник/i, 'ups'], [/^Кулер/i, 'cooler'], [/^Колонки|^Акустическ/i, 'speakers'], [/^Наушники|^Гарнитура/i, 'headset'],
+  [/^Источник питания|^Внешний аккумулятор|^Power\s?bank/i, 'powerbank'], [/^ИБП|^Источник/i, 'ups'],
+  [/^(Автоматический\s+)?Стабилизатор/i, 'stabilizer'], [/^Зарядное устройство/i, 'charger'], [/^Кулер/i, 'cooler'], [/^Колонк|^Акустическ|^Саундбар/i, 'speakers'], [/^Наушники|^Гарнитура/i, 'headset'],
   [/^Сетевая карта/i, 'netcard'], [/^Точка доступа|^Роутер|^Маршрутизатор/i, 'router'], [/^Сетевой фильтр|^Удлинитель сетевой/i, 'surge'],
   [/^Веб-?камера/i, 'webcam'], [/^Батарейк|^Аккумулятор AA/i, 'battery'], [/^Мышь/i, 'mouse'], [/^Клавиатура/i, 'keyboard'], [/^Корпус/i, 'case'], [/^Кабель|^Удлинитель|^Переходник|^Адаптер/i, 'cable'],
 ];
@@ -416,8 +422,29 @@ export function parseSpecs(name: string): Specs {
     const c = /\b(Alkaline|Lithium|Li-?ion|NiMH|Zinc)\b/i.exec(all);
     if (c) s.chem = c[1][0].toUpperCase() + c[1].slice(1).toLowerCase();
   }
+  // ---- 2026-12-17: watts mean different things per product type (led.am too: speakers "Мощность звука", PSU "Мощность")
+  const wIn = (x: string) => { const r = /(?:^|[\s(,])(\d{1,4})\s?W\b/i.exec(x); return r ? `${Number(r[1])} W` : ''; };
+  const br = m ? m[2] : '';
+  if (kind === 'speakers' && s.power_w) { s.sound_w = s.power_w; delete s.power_w; }
+  if (kind === 'case') {
+    const pw = wIn(br); if (pw) { s.psu_w = pw; s.psu = 'yes'; }
+    const fu = parts.filter((p) => /^\d\s?x\s?USB\s?\d\.\d$/i.test(p)).map((p) => p.replace(/^(\d)\s?x\s?USB\s?/i, '$1×USB '));
+    if (fu.length) s.front_usb = fu.join(', ');
+  }
+  if (kind === 'switch' && s.poe === 'yes') { const pw = wIn(br); if (pw) s.poe_w = pw; }
+  if (['stabilizer', 'charger', 'powerbank'].includes(kind || '')) { const pw = wIn(br); if (pw) s.power_w = pw; }
+  if (kind === 'stabilizer') {
+    const n = [...br.matchAll(/\b(\d)\s?x\s?(?:CEE|IEC|Schuko|Euro)/gi)].reduce((a, x) => a + Number(x[1]), 0);
+    if (n) s.outlets = String(n);
+  }
+  if (kind === 'speakers' || kind === 'powerbank') { const r = /\b(\d{3,6})\s?mAh\b/i.exec(all); if (r) s.battery_mah = `${r[1]} mAh`; }
+  if (kind === 'powerbank') {
+    const n = [...br.matchAll(/\b(\d)\s?x\s?USB/gi)].reduce((a, x) => a + Number(x[1]), 0);
+    if (n) s.ports = String(n);
+  }
+  if (kind === 'charger') { const u = usbOf(br); if (u) s.usb = u; }
   const mat = parts.find((p) => /^(Aluminum|Aluminium|ABS|Plastic|Metal|Steel)\b/i.test(p) && p.length <= 30);
-  if (mat && ['hub', 'enclosure', 'case', 'cable'].includes(kind || '')) s.material = mat.replace(/\u200b/g, '').replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\bAbs\b/g, 'ABS');
+  if (mat && ['hub', 'enclosure', 'case', 'cable', 'switch'].includes(kind || '')) s.material = mat.replace(/\u200b/g, '').replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\bAbs\b/g, 'ABS');
 
   if (/\b(A?RGB)\b/.test(all) && ['case', 'mouse', 'keyboard'].includes(kind || '')) s.rgb = 'RGB';
 
@@ -444,6 +471,8 @@ const TAKEN: [RegExp, string][] = [
   [/^up\s*to\s*\d+\s?TB$/i, 'max_capacity'], [/^USB/i, 'usb'], [/^USB$|^Bluetooth|^3\.5\s?mm/i, 'conn'], [/keys?$/i, 'buttons'],
   [/Layout$/i, 'layout'], [/^Mechanical$/i, 'mech'], [/^[1-7]\.[01]$/, 'channels'], [/^\d\s?x\s?\d+(\.\d)?\s?W$|^\d+\s?W$/i, 'power_w'],
   [/Sockets?\b/i, 'outlets'], [/^\d+(\.\d+)?\s?m$/i, 'length'], [/^(Alkaline|Lithium|Li-?ion|NiMH|Zinc)$/i, 'chem'],
+  [/^\d+\s?W$/i, 'sound_w'], [/^\d+\s?W$/i, 'psu_w'], [/^\d+\s?W$/i, 'poe_w'], [/^\d{3,6}\s?mAh$/i, 'battery_mah'],
+  [/^\d\s?x\s?USB\s?\d\.\d$/i, 'front_usb'], [/^\d\s?x\s?PoE$/i, 'poe'], [/^\d\s?x\s?(CEE|IEC)/i, 'outlets'],
   [/^(Aluminum|Aluminium|ABS|Plastic|Metal|Steel)\b/i, 'material'], [/^\d{3,5}\s?MHz$/i, 'mhz'], [/^\d{2}:\d$/, 'aspect'],
 ];
 export function otherOf(name: string, specs: Specs = parseSpecs(name)): string {
