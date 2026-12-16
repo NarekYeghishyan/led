@@ -29,3 +29,4 @@ access.txt
 
 # stray root file
 /logo.png
+.claude/settings.local.json

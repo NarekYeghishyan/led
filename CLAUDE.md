@@ -904,3 +904,4 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   (Intel tray ×7, Patriot SODIMM ×4, Oklick ×6, A4Tech ×2, Samsung S24C310, Optoma HD28e, Gigabyte H610M K / GP-UD1300GM, Deepcool
   AS500 Plus, MikroTik CRS125, Aerocool, Xilence, Arktek ×2, Crucial BX500, ID-Cooling ×2, Ice Shark ×2, others).
   List `/root/led-photos-round11-20261216.jsonl`.
+- 2026-12-16 — Admin product card shows the **batch AI photo job waiting for review** ("Фото товаров (AI)" status review / none): its candidates appear in the photos card with a yellow note (`GET /api/admin/photo-batch/product/:productId`); saving there goes through `POST /api/admin/photo-batch/jobs/:id/accept`, so the job leaves the review list. A new "Подобрать фото (AI)" search replaces it. Checked: 16654 → job 51, 2 candidates. Deployed.
