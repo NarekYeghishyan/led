@@ -904,4 +904,14 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   (Intel tray ×7, Patriot SODIMM ×4, Oklick ×6, A4Tech ×2, Samsung S24C310, Optoma HD28e, Gigabyte H610M K / GP-UD1300GM, Deepcool
   AS500 Plus, MikroTik CRS125, Aerocool, Xilence, Arktek ×2, Crucial BX500, ID-Cooling ×2, Ice Shark ×2, others).
   List `/root/led-photos-round11-20261216.jsonl`.
+- 2026-12-16 — **Product photos by hand, round 12: the whole "без фото, ещё не искали" list (441) through citilink.ru** (owner OK'd
+  shop photos when the official site has none; rule: exact model + colour, code checked in the slug, no watermark, product not banner).
+  Method: a hidden iframe on citilink `/search/?text=<code>` one at a time in the ACTIVE tab (results come by GraphQL, plain HTML has no
+  links; background tabs are throttled); product pages give signed image URLs `cdn.citilink.ru/<sig>/…/width:1200/height:750/plain/product-images/<uuid>.jpg`
+  (size can't be changed — 403), the server downloads them fine. 273 searched (own builds, CoolMate, XYZ, Lightwave, Ice Shark, Noname not).
+  **93 saved** (2–3 photos each: Intel/AMD CPUs, boards, GPUs, cases, printers, mice, keyboards, coolers, PSUs…); cleaned main photos
+  viewed. Skipped for colour / variant mismatch: DeathAdder (white), Digma R-270, Oklick 305M/147M, Frost X05 3 g, A4Tech pink, SE-226-XT
+  SNOW, K580 RU layout, K120 RU layout, M100 (white/black vs our grey), H110 (ours silver), OP-720 (ours PS/2), Genius HS-02B/HS-04S
+  (only purple). ~348 left. Note: `products.images` is jsonb — `images->>0` is the main photo (not `images[1]`).
+  List `/root/led-photos-round12-20261216.jsonl` (93 lines).
 - 2026-12-16 — Admin product card shows the **batch AI photo job waiting for review** ("Фото товаров (AI)" status review / none): its candidates appear in the photos card with a yellow note (`GET /api/admin/photo-batch/product/:productId`); saving there goes through `POST /api/admin/photo-batch/jobs/:id/accept`, so the job leaves the review list. A new "Подобрать фото (AI)" search replaces it. Checked: 16654 → job 51, 2 candidates. Deployed.
