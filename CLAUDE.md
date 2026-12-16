@@ -873,3 +873,11 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   16116 / 16117 (white), cable 16119, M49P 16120. Not saved (27): Orico not on orico.cc (TWU32, W5P ×3, PW7U, CL7U, PAPW4A, FAX3,
   CC240 ×2, TBZ4 ×2, CAF31, VS10), PFB-A24 white 16104 and CDX-60CC black 16118 (site shows only the other colour); Lightwave ×9,
   Thermaltake W0750RE, no-name Euro adapter. List `/root/led-photos-round7-20261216.jsonl`.
+- 2026-12-16 — **Product photos by hand, round 8** (ids 16079 → 15974; 18 Orico + 29 SVEN). **31 saved**, cleaned results viewed.
+  Orico 16 (orico.cc as in round 7): 16056, 16057, 16059, 16062–16064, 16066–16071, 16073, 16075, MH4PU silver 16077, MH5PC 16079.
+  SVEN 15 (sven.fi: product links collected from the 52 `/en/catalog/<cat>.htm` pages; on a product page keep only
+  `/upload/iblock_photos/<cat>/<model>/NNN-photo-big.*` — the page also lists other models): 15978, 15991, 15995, 15997, 16000, 16002,
+  16006–16010, 16013, 16015, 16016, 16025. Not saved (19): Orico MH4PU black 16076 (site shows silver only), MH4PC-10 (not on orico.cc);
+  SVEN not on sven.fi: RX-112, RX-113, RX-G730, RX-G975, RX-325, GC-2040, AP-151MV, SB-2055, KB-G9400, KB-G9700, Standard 301,
+  KB-S300 and SF-05LU (pages exist, no photos in the model folder); Intel i3-14100F tray; Ugreen 80394, 25245, 10950.
+  List `/root/led-photos-round8-20261216.jsonl`.
