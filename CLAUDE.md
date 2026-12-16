@@ -889,3 +889,11 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   NFU-1697, CM Force 500, Gembird cable, Digma bag, HP Victus 16-r0085cl, Hiper SM20000, Cactus CS-AIR750, Intel NUC, Gigabyte
   B760M H DDR4 / B550M-K, Thermaltake TH420 (CL-W369), Razer Kraken X Lite — not tried this round.
   List `/root/led-photos-round9-20261216.jsonl`.
+- 2026-12-16 — **Product photos by hand, round 10** (ids 15499 → 14996). **11 saved**, cleaned results viewed. Natec 7 (`natec-zone.com/product/<slug>`,
+  bags via `/category/en-bags`; page text checked for the code): Doberman 15074, Nanger 15073, mouse pads World 15071 / Science 15070,
+  Adder mic 15067, coolers Oriole 15066 / Dipper 2 15079. Logitech 4 (product pages fetched from a logitech.com tab, colour folder picked):
+  M510 15494 (1 photo; its other gallery files are blank), MX Anywhere 3S black 15495, K780 dark grey / speckled white 15391, M650 graphite
+  15262. Not tried / not found (39): Logitech M535, K580, MK295/470/330/220, G402, G102 (page slugs not found); Natec Beira, Impala 2, Prati
+  NKA-1202 (not on natec-zone); Fury ×2; Razer ×2; AMD CPUs ×6 (tray / box); Xiaomi monitor, Canon MG2541S, MikroTik hEX S, CrownMicro ×4,
+  ID-Cooling ×2, Thermaltake GF A3 1200W, WD SN850X, Patriot PTP512GPEC, AgeStar, Arm Media, Hiper, Rocketek, Lanberg, Ugreen 40259.
+  List `/root/led-photos-round10-20261216.jsonl`.
