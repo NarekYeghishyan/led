@@ -866,3 +866,10 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   download fine from the server): 3 saved — Accord ACC-W700P 16253, Arm Media LCD-T04 16262, Ugreen 50923 16304. Not on citilink / nix:
   all 26 XYZ, CoolMate, Lightwave, Ice Shark, Gembird DVD-SATA-02, Ugreen 50246/90813, ID-Cooling DUET, Yandex Station Lite (only Lite 2).
   List `/root/led-photos-round6-20261216.jsonl`. Deployed.
+- 2026-12-16 — **Product photos by hand, round 7** (ids 16167 → 16080; 39 of 50 are Orico). **23 saved** from orico.cc (search
+  `/index/product/search.html?keywords=<code without -BK/-BP/-EP/-EU/-HW>`, open each result's detail page and keep the one whose text
+  has the code; gallery `/storage/images/product/<date>/<hash>.jpg`, first 3 = menu pictures; colour checked: white versions on black-hub
+  pages left out): hubs 16080–16085, 16092–16095, 16098, 16099, dock 16101, stands 16102, 16103, 16105–16107, sound card 16109, chargers
+  16116 / 16117 (white), cable 16119, M49P 16120. Not saved (27): Orico not on orico.cc (TWU32, W5P ×3, PW7U, CL7U, PAPW4A, FAX3,
+  CC240 ×2, TBZ4 ×2, CAF31, VS10), PFB-A24 white 16104 and CDX-60CC black 16118 (site shows only the other colour); Lightwave ×9,
+  Thermaltake W0750RE, no-name Euro adapter. List `/root/led-photos-round7-20261216.jsonl`.
