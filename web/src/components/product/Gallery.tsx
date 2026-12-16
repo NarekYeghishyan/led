@@ -48,13 +48,13 @@ export function Gallery({ images, alt, placeholder }: { images: string[]; alt: s
   return (
     <div className="gal">
       <div className="thw" style={tc.h ? { height: tc.h } : undefined}>
-        {many && tc.up ? <button className="tha u" aria-label="up" onClick={() => tscroll(-1)}><Icon name="chev" /></button> : null}
+        {many && tc.up ? <button className="tha u" aria-label="up" onClick={() => tscroll(-1)}><i><Icon name="chev" /></i></button> : null}
         <div className="thumbs" ref={th} onScroll={tcheck}>
           {many ? pics.map((src, n) => (
             <button key={src} className={n === i ? 'on' : undefined} aria-label={String(n + 1)} onClick={() => show(n)}><img src={src} alt="" /></button>
           )) : null}
         </div>
-        {many && tc.dn ? <button className="tha d" aria-label="down" onClick={() => tscroll(1)}><Icon name="chev" /></button> : null}
+        {many && tc.dn ? <button className="tha d" aria-label="down" onClick={() => tscroll(1)}><i><Icon name="chev" /></i></button> : null}
       </div>
       <div>
         <div ref={stg} className={`stage${images.length ? '' : ' ph'}`}>

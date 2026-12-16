@@ -341,11 +341,11 @@ footer{z-index:0}
 .thw .thumbs{height:100%;overflow-y:auto;scrollbar-width:none;padding:2px 3px;margin:-2px -3px}
 .thw .thumbs::-webkit-scrollbar{display:none}
 .thw .thumbs button{flex:none}
-.tha{all:unset;cursor:pointer;position:absolute;left:0;right:0;height:30px;z-index:2;display:grid;place-items:center;color:var(--blue-600)}
-.tha.u{top:0;background:linear-gradient(#F3F7FA 45%,rgba(243,247,250,0))}
-.tha.d{bottom:0;background:linear-gradient(rgba(243,247,250,0),#F3F7FA 55%)}
-.tha svg{width:18px;height:18px;transform:rotate(-90deg);transition:.2s}
+.tha{all:unset;cursor:pointer;position:absolute;left:0;right:0;height:44px;z-index:2;display:flex;justify-content:center}
+.tha.u{top:-2px;align-items:flex-start;background:linear-gradient(#F3F7FA 30%,rgba(243,247,250,0))}
+.tha.d{bottom:-2px;align-items:flex-end;background:linear-gradient(rgba(243,247,250,0),#F3F7FA 70%)}
+.tha i{width:30px;height:30px;border-radius:50%;background:#fff;border:1px solid var(--line);box-shadow:0 4px 12px rgba(14,26,46,.14);display:grid;place-items:center;color:var(--blue-600);transition:.2s}
+.tha:hover i{background:var(--blue-600);color:#fff;border-color:var(--blue-600)}
+.tha svg{width:16px;height:16px;transform:rotate(-90deg)}
 .tha.d svg{transform:rotate(90deg)}
-.tha:hover svg{transform:rotate(-90deg) translateX(2px)}
-.tha.d:hover svg{transform:rotate(90deg) translateX(2px)}
 @media (max-width:860px){.thw{display:none}}
