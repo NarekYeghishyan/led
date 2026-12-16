@@ -916,3 +916,9 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   List `/root/led-photos-round12-20261216.jsonl` (93 lines).
 - 2026-12-16 — Admin product card shows the **batch AI photo job waiting for review** ("Фото товаров (AI)" status review / none): its candidates appear in the photos card with a yellow note (`GET /api/admin/photo-batch/product/:productId`); saving there goes through `POST /api/admin/photo-batch/jobs/:id/accept`, so the job leaves the review list. A new "Подобрать фото (AI)" search replaces it. Checked: 16654 → job 51, 2 candidates. Deployed.
 - 2026-12-16 — Product gallery (desktop): the thumbnail column is never taller than the main photo (height from a ResizeObserver on `.stage`), scrolls inside with hidden scrollbar; round ▲ ▼ buttons (`.thw`, `.tha` in app.css) appear only when thumbs don't fit, the active thumb scrolls into view. `Gallery.tsx`. Checked on 17773 (8 photos). Deployed.
+- 2026-12-16 — **Product photos, round 13: from the old site led.am** (owner's request, the store's own photos). For the 348 in-stock
+  products still without photos: led.am `/ru/search.html?term=<barcode or name>` → link ending `_<Access code>.html` → gallery
+  `data-src="/img/product/big/<file>"` inside `.product_images` (not the "similar products" below). 320 found, viewed on contact sheets;
+  **317 saved** (up to 4 photos each, normal cleaning, all 201). Skipped: 11475 (A4 OP-720 page shows a speaker dock), 14817 (photo says
+  another thickness), 12199 (Canyon bag, unsure). 28 not on led.am. List `/root/led-photos-round13-oldled-20261216.json`.
+  **At go-live keep led.am's /img/product/ reachable until this is done — or nothing else depends on it now (files copied to our media).**
