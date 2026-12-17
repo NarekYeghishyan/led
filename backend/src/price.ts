@@ -11,7 +11,7 @@ export const BASE_PRICE = `(CASE WHEN jsonb_typeof(p.raw->'ЦенаПрайса'
 /** The product's special price is in force (products.special_now, discounts.ts) and really below the base price. */
 export const SPECIAL_ON = `(COALESCE(p.special_now, 0) > 0 AND p.special_now < ${BASE_PRICE})`;
 /** A percent discount is in force (own or by a rule) and not replaced by a special price. */
-export const PCT_ON = `(p.discount_pct > 0 AND NOT ${SPECIAL_ON})`;
+export const PCT_ON = `(p.discount_pct > 0 AND ${BASE_PRICE} > 0 AND NOT ${SPECIAL_ON})`;
 /** Site price: the special price as it is, else base minus the discount (products.discount_pct) rounded to 100 ֏, else base. */
 export const SITE_PRICE = `(CASE WHEN ${SPECIAL_ON} THEN ROUND(p.special_now) WHEN p.discount_pct > 0 THEN ROUND(${BASE_PRICE} * (100 - p.discount_pct) / 10000) * 100 ELSE ${BASE_PRICE} END)`;
 /** Crossed-out price: the base price (or a higher manual old price) under a special price / discount, else the manual old price. */
