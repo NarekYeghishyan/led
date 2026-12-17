@@ -71,6 +71,8 @@ export class AdminController {
     if (q.pmax && Number.isFinite(pmax)) qb.andWhere(`${AMD} <= :pmax`, { pmax });
     if (q.stock === 'in') qb.andWhere('p.quantity > 0');
     if (q.stock === 'out') qb.andWhere('p.quantity <= 0');
+    if (q.pl === 'yes') qb.andWhere('p.in_price_list'); // Access Прайс-Лист; no = not on the site
+    else if (q.pl === 'no') qb.andWhere('NOT p.in_price_list');
     if (q.discontinued === '0') qb.andWhere('p.discontinued = false');
     if (q.discontinued === '1') qb.andWhere('p.discontinued = true');
 

@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 export const PF = {
+  pl: ['Прайс-лист', 'Price list'], plYes: ['В прайс-листе', 'In price list'], plNo: ['Не в прайс-листе', 'Not in price list'],
   brand: ['Бренд', 'Brand'], allBrands: ['Все бренды', 'All brands'], noBrand: ['Без бренда', 'No brand'],
   findBrand: ['Найти бренд…', 'Find brand…'], clear: ['Очистить', 'Clear'], done: ['Готово', 'Done'],
   accessCat: ['Категория Access', 'Access category'], siteCat: ['Категория сайта', 'Site category'],

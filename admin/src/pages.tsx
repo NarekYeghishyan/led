@@ -164,6 +164,7 @@ export function ProductsPage() {
     ...(params.get('stock') ? [{ k: 's', label: stockL[params.get('stock')!] || params.get('stock')!, off: () => set({ stock: '' }) }] : []),
     ...(params.get('photos') ? [{ k: 'p', label: `${px('photos')}: ${photoL[params.get('photos')!] || ''}`, off: () => set({ photos: '' }) }] : []),
     ...(params.get('old') ? [{ k: 'o', label: `${px('old')}: ${oldL[params.get('old')!] || ''}`, off: () => set({ old: '' }) }] : []),
+    ...(params.get('pl') ? [{ k: 'pl', label: px(params.get('pl') === 'no' ? 'plNo' : 'plYes'), off: () => set({ pl: '' }) }] : []),
     ...(params.get('discontinued') ? [{ k: 'd', label: discL[params.get('discontinued')!] || '', off: () => set({ discontinued: '' }) }] : []),
   ];
   // ticked products (kept while paging) → a new discount rule; without ticks: the chosen brands / site category
@@ -228,6 +229,13 @@ export function ProductsPage() {
             <select value={params.get('old') || ''} onChange={(e) => set({ old: e.target.value })} className={params.get('old') ? 'on' : ''}>
               <option value="">{px('oldAny')}</option>
               {(['yes', 'special', 'discount', 'manual', 'planned', 'no'] as const).map((v) => <option key={v} value={v}>{oldL[v]}</option>)}
+            </select>
+          </Field>
+          <Field label={px('pl')}>
+            <select value={params.get('pl') || ''} onChange={(e) => set({ pl: e.target.value })} className={params.get('pl') ? 'on' : ''}>
+              <option value="">{px('stAll')}</option>
+              <option value="yes">{px('plYes')}</option>
+              <option value="no">{px('plNo')}</option>
             </select>
           </Field>
           <Field label={px('status')}>
