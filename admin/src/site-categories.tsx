@@ -7,13 +7,14 @@ import { IconPicker, IconSvg, type SiteIcon } from './site-icons';
 import { RulesEditor } from './rules';
 
 import { CategoryFilters } from './category-filters';
+import { WarrantySelect } from './warranty';
 
 /** Storefront catalog tree (backend/src/site-categories.ts). Section → group → item. */
 
 export interface SiteCat {
   id: number; parentId: number | null; sort: number; slug: string; nameRu: string; nameHy: string; nameEn: string;
   icon: string | null; promoRu: string | null; promoHy: string | null; promoEn: string | null; isVisible: boolean;
-  accessCategoryIds: number[]; matchRules: MatchRule[]; filterKeys: string[] | null; productCount: number; inStockCount: number; updatedAt: string;
+  accessCategoryIds: number[]; matchRules: MatchRule[]; filterKeys: string[] | null; warranty: number | null; productCount: number; inStockCount: number; updatedAt: string;
 }
 type Draft = Omit<SiteCat, 'id' | 'sort' | 'productCount' | 'inStockCount' | 'updatedAt'> & { id?: number };
 
@@ -21,7 +22,7 @@ const MAX_DEPTH = 3;
 
 const empty = (parentId: number | null): Draft => ({
   parentId, slug: '', nameRu: '', nameHy: '', nameEn: '', icon: parentId === null ? 'pc' : null,
-  promoRu: '', promoHy: '', promoEn: '', isVisible: true, accessCategoryIds: [], matchRules: [], filterKeys: null,
+  promoRu: '', promoHy: '', promoEn: '', isVisible: true, accessCategoryIds: [], matchRules: [], filterKeys: null, warranty: null,
 });
 
 export function SiteCategoriesPage() {
@@ -230,6 +231,8 @@ function Editor({ draft, setDraft, busy, msg, err, onSubmit, onDelete, cats, byI
         </select>
       </label>
       <label className="check"><input type="checkbox" checked={draft.isVisible} onChange={(e) => set({ isVisible: e.target.checked })} />{t('sc.visible')}</label>
+      <WarrantySelect value={draft.warranty ?? null} onChange={(warranty) => set({ warranty })} hint={t('sc.warHint')}
+        from={(() => { for (let c = parent; c; c = c.parentId === null ? undefined : byId.get(c.parentId)) if (c.warranty !== null) return { months: c.warranty, category: label(c) }; return null; })()} />
 
       <h2>{t('sc.access')}</h2>
       <p className="muted small">{t('sc.accessNote')}</p>

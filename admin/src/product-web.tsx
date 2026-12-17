@@ -6,11 +6,13 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
 import { useI18n } from './i18n';
+import { WarrantySelect } from './warranty';
 
 type L3 = 'hy' | 'ru' | 'en';
 type Web = Partial<Record<'desc' | 'title' | 'meta', Partial<Record<L3, string>>>>;
 export interface WebFields { id: number; isVisible: boolean; inPriceList: boolean; slug: string | null; web: Web; oldPrice: number | null; specEdit: Record<string, string>;
-  specialPrice: number | null; ownDiscount: number | null; promoFrom: string | null; promoTo: string | null }
+  specialPrice: number | null; ownDiscount: number | null; promoFrom: string | null; promoTo: string | null;
+  warranty: number | null; categoryWarranty: { months: number; category: string } | null }
 interface SpecKey { k: string; names: [string, string, string]; group: string; options?: string[] }
 type Auto = Record<'_brand' | '_other' | '_barcode' | '_weight' | '_code', string>;
 interface SpecInfo { url: string; autoSlug: string; parsed: Record<string, string>; auto: Auto; keys: SpecKey[] }
@@ -29,6 +31,7 @@ const TX = {
   visible: ['Показывать на сайте', 'Show on the website'],
   noList: ['Не показывается на сайте: в Access «Прайс-Лист» = Нет. Включите его в программе магазина — товар вернётся на сайт сам.', 'Not on the website: «Прайс-Лист» is off in Access. Turn it on in the store program and the product comes back by itself.'],
   slug: ['URL (slug)', 'URL slug'], slugHint: ['пусто = из названия', 'empty = from the name'], slugNow: ['Сейчас на сайте', 'Live link'],
+  warHint: ['своё значение важнее, чем у категории', 'the product’s own value wins over the category’s'],
   promo: ['Специальная цена и скидка', 'Special price and discount'],
   special: ['Специальная цена, ֏', 'Special price, ֏'], specialHint: ['цена на сайте вместо обычной; обычная зачёркнута', 'site price instead of the normal one, which is crossed out'],
   specialBad: ['не действует: должна быть меньше обычной цены', 'not used: must be below the normal price'],
@@ -53,7 +56,7 @@ const LANGS: [L3, string][] = [['hy', 'HY'], ['ru', 'RU'], ['en', 'EN']];
 export function ProductWeb({ p, price, onSaved }: { p: WebFields; price: number | null; onSaved?: () => void }) {
   const { lang } = useI18n();
   const tx = (k: keyof typeof TX) => TX[k][lang === 'ru' ? 0 : 1];
-  const [f, setF] = useState(() => ({ isVisible: p.isVisible, slug: p.slug || '', oldPrice: p.oldPrice ? String(p.oldPrice) : '', web: p.web || {}, specEdit: p.specEdit || {},
+  const [f, setF] = useState(() => ({ warranty: p.warranty, isVisible: p.isVisible, slug: p.slug || '', oldPrice: p.oldPrice ? String(p.oldPrice) : '', web: p.web || {}, specEdit: p.specEdit || {},
     specialPrice: p.specialPrice ? String(p.specialPrice) : '', ownDiscount: p.ownDiscount ? String(p.ownDiscount) : '', promoFrom: p.promoFrom || '', promoTo: p.promoTo || '' }));
   const [tab, setTab] = useState<L3>('hy');
   const [specs, setSpecs] = useState<SpecInfo | null>(null);
@@ -126,6 +129,7 @@ export function ProductWeb({ p, price, onSaved }: { p: WebFields; price: number 
           {specs && <small className="muted">{tx('slugNow')}: <a href={specs.url} target="_blank" rel="noreferrer" style={{ wordBreak: 'break-all' }}>{location.origin}{specs.url}</a></small>}</label>
         <label>{tx('old')}<input inputMode="numeric" value={f.oldPrice} onChange={(e) => setF({ ...f, oldPrice: e.target.value })} />
           <small className={old && price && old <= price ? 'error' : 'muted'}>{tx('oldHint')}</small></label>
+        <WarrantySelect value={f.warranty} from={p.categoryWarranty} onChange={(warranty) => setF({ ...f, warranty })} hint={tx('warHint')} />
       </div>
       <h2>{tx('promo')}</h2>
       <div className="cu-grid">

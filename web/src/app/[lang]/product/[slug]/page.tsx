@@ -9,7 +9,7 @@ import { brandSlug } from '@/lib/brands';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { cache } from 'react';
 import { getCredit, getProduct, NotFound, resolvePath, webText } from '@/lib/api';
-import { href, money, pick, specValue, t, type Lang, type TKey } from '@/lib/i18n';
+import { href, money, pick, specValue, t, warrantyText, type Lang, type TKey } from '@/lib/i18n';
 import { ProductCard, splitName } from '@/components/ProductCard';
 import { Gallery } from '@/components/product/Gallery';
 import { BuyActions } from '@/components/product/BuyBox';
@@ -56,11 +56,14 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
   const lang = l as Lang;
   const p = await load(lang, slug);
   const { title } = splitName(p.name);
+  // "Official warranty" in the default description only when the admin didn't set "without warranty"
+  const auto = t(lang, 'prodDesc', { name: p.name, price: money(p.price) });
+  const autoDesc = p.warranty === 0 ? auto.replace(new RegExp(`${t(lang, 'pkWarranty')}, (.)`), (_, c: string) => c.toUpperCase()) : auto;
   const langs = Object.fromEntries((['hy', 'ru', 'en'] as Lang[]).map((x) => [x, href(x, `/product/${p.slug}`)]));
   const img = p.images[0];
   return {
     title: webText(p, 'title', lang, p.seoTitle) || `${title} — ${money(p.price)} — ${t(lang, 'buyIn')}`,
-    description: webText(p, 'meta', lang, p.seoDescription) || t(lang, 'prodDesc', { name: p.name, price: money(p.price) }),
+    description: webText(p, 'meta', lang, p.seoDescription) || autoDesc,
     alternates: { canonical: langs[lang], languages: { ...langs, 'x-default': langs.hy } },
     openGraph: { type: 'website', title, url: SITE + langs[lang], images: img ? [{ url: img.startsWith('http') ? img : SITE + img }] : undefined },
     robots: INDEXABLE ? undefined : { index: false, follow: true },
@@ -79,6 +82,7 @@ export default async function ProductPage({ params }: P) {
     .filter((x, _, a) => !(x.k === 'cpu' && a.some((y) => y.k === 'cpu_model'))).slice(0, 4);
   const other = p.other !== undefined ? (p.other ? [p.other] : []) : leftovers(spec, p.specs.map((x) => x.v));
   const abs = (u: string) => (u.startsWith('http') ? u : SITE + u);
+  const warranty = p.warranty === null || p.warranty === undefined ? null : warrantyText(lang, p.warranty);
   const leaf = p.breadcrumb[p.breadcrumb.length - 1];
 
   const crumbs = [{ name: t(lang, 'home'), url: '/' }, ...p.breadcrumb.map((c) => ({ name: pick(c.name, lang), url: href(lang, `/${c.path}`) }))];
@@ -87,7 +91,8 @@ export default async function ProductPage({ params }: P) {
       ...(p.barcode ? { gtin: p.barcode } : {}), ...(p.brand ? { brand: { '@type': 'Brand', name: p.brand } } : {}),
       image: (p.images.length ? p.images : [placeholder]).map(abs), ...(desc ? { description: desc.slice(0, 5000) } : {}),
       offers: { '@type': 'Offer', url: SITE + url, priceCurrency: 'AMD', price: String(p.price), availability: 'https://schema.org/InStock',
-        itemCondition: 'https://schema.org/NewCondition', seller: { '@type': 'Organization', name: 'LED Computers' } } },
+        itemCondition: 'https://schema.org/NewCondition', seller: { '@type': 'Organization', name: 'LED Computers' },
+        ...(p.warranty ? { warranty: { '@type': 'WarrantyPromise', durationOfWarranty: { '@type': 'QuantitativeValue', value: p.warranty, unitCode: 'MON' } } } : {}) } },
     { '@context': 'https://schema.org', '@type': 'BreadcrumbList',
       itemListElement: [...crumbs, { name: title, url }].map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, item: SITE + c.url })) },
   ];
@@ -133,7 +138,7 @@ export default async function ProductPage({ params }: P) {
           <ul className="perks">
             <li><Icon name="truck" /><span><b>{t(lang, 'pkDelivery')}</b><span>{t(lang, 'pkDeliveryT')}</span></span></li>
             <li><Icon name="store" /><span><b>{t(lang, 'pkPickup')}</b><span>{t(lang, 'pkPickupT')}</span></span></li>
-            <li><Icon name="shield" /><span><b>{t(lang, 'pkWarranty')}</b><span>{t(lang, 'pkWarrantyT')}</span></span></li>
+            <li><Icon name="shield" /><span><b>{t(lang, warranty ? 'warranty' : 'pkWarranty')}</b><span>{warranty || t(lang, 'pkWarrantyT')}</span></span></li>
             <li><Icon name="card" /><span><b>{t(lang, 'pkPay')}</b><span>{t(lang, 'pkPayT')}</span></span></li>
           </ul>
         </aside>
@@ -151,6 +156,7 @@ export default async function ProductPage({ params }: P) {
                     ...(p.brand ? [[t(lang, 'spBrand'), p.brand]] : []),
                     ...(other.length ? [[t(lang, 'spOther'), other.join(', ')]] : []),
                   ] : g === 'body' ? [
+                    ...(warranty ? [[t(lang, 'warranty'), warranty]] : []),
                     ...(p.weight ? [[t(lang, 'spWeight'), String(p.weight)]] : []),
                     ...(p.barcode ? [[t(lang, 'spBarcode'), p.barcode]] : []),
                     [t(lang, 'spCode'), String(p.code)],

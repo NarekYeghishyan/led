@@ -1,6 +1,6 @@
 /**
  * Admin: a product's web fields (plan step 8) — PATCH /api/admin/products/:id/web
- *   { isVisible?, slug?, web?: { desc, title, meta: { hy, ru, en } }, oldPrice?: number|null (֏),
+ *   { isVisible?, slug?, warranty?: months|null, web?: { desc, title, meta: { hy, ru, en } }, oldPrice?: number|null (֏),
  *     specialPrice?: number|null (֏), ownDiscount?: number|null (%), promoFrom?, promoTo?: 'YYYY-MM-DD'|null (period of both, discounts.ts), specEdit?: { key: value|'' } }
  * Access fields are never touched (read-only). Every change → change_log (entity 'product_web'); the storefront is refreshed.
  * GET …/web/specs → what the name parser reads (the admin shows parsed vs corrected values) + the list of spec keys, and the
@@ -16,6 +16,7 @@ import { identify, openai } from './photos';
 import { translit } from './storefront';
 import { checkPeriod, dateOrNull, DiscountsService, pctOf } from './discounts';
 import { revalidateSite } from './revalidate';
+import { monthsOrNull } from './warranty';
 import { dropSpecEdits, ledValuesOf, loadSpecEdits } from './spec-edits';
 
 type Req = { user?: { email?: string } };
@@ -92,7 +93,7 @@ export class ProductWebController {
   async save(@Param('id', ParseIntPipe) id: number, @Body() b: Record<string, unknown>, @Req() req: Req) {
     await loadSpecEdits(this.ds); // own keys from "Характеристики" must be known before spec_edit is checked
     const [p] = await this.ds.query(`SELECT id, external_id, name, is_visible, slug, web, old_price::float AS old_price, spec_edit,
-      special_price::float AS special_price, own_discount::float AS own_discount, promo_from::text AS promo_from, promo_to::text AS promo_to FROM products WHERE id = $1`, [id]);
+      special_price::float AS special_price, own_discount::float AS own_discount, promo_from::text AS promo_from, promo_to::text AS promo_to, warranty FROM products WHERE id = $1`, [id]);
     if (!p) throw new NotFoundException();
     const set: Record<string, unknown> = {};
     if (b.isVisible !== undefined) set.is_visible = !!b.isVisible;
@@ -119,6 +120,7 @@ export class ProductWebController {
       if (n !== null && !(n > 0)) throw new BadRequestException('Old price must be a positive number');
       set.old_price = n;
     }
+    if (b.warranty !== undefined) set.warranty = monthsOrNull(b.warranty);
     const empty = (v: unknown) => v === null || v === '' || v === 0;
     if (b.specialPrice !== undefined) {
       const n = empty(b.specialPrice) ? null : Math.round(Number(b.specialPrice));

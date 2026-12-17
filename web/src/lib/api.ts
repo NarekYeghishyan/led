@@ -72,6 +72,8 @@ export interface ProductDetail {
   web?: Partial<Record<'desc' | 'title' | 'meta', Partial<Record<'hy' | 'ru' | 'en', string>>>>;
   oldPrice?: number | null;
   special?: boolean;
+  /** months; 0 = without warranty; null = not set in the admin (API since 2026-12-17) */
+  warranty?: number | null;
 }
 /** admin text in the visitor's language, else hy → ru → en, else the old single-language field */
 export const webText = (p: ProductDetail, k: 'desc' | 'title' | 'meta', lang: 'hy' | 'ru' | 'en', old: string | null) => {

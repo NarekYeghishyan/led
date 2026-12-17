@@ -1,6 +1,7 @@
 import { Controller, Get, NotFoundException, Param, ParseIntPipe, Query, UseGuards } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { categoryWarranty } from './warranty';
 import { JwtGuard } from './auth';
 import { Category, ChangeLog, Currency, Product, SyncLog } from './entities';
 import { agentState } from './sync';
@@ -112,7 +113,7 @@ export class AdminController {
       `SELECT data->'ЦенаПрайса' AS pl, data->'Диллерская цена1' AS d1, data->'Диллерская цена2' AS d2
        FROM mirror_rows WHERE tbl = 'Товары' AND key = $1`, [String(p.externalId)]);
     const n = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number(v));
-    return { ...p, category, currency, priceList: n(m?.pl), dealerPrice1: n(m?.d1), dealerPrice2: n(m?.d2) };
+    return { ...p, categoryWarranty: await categoryWarranty(this.ds, id), category, currency, priceList: n(m?.pl), dealerPrice1: n(m?.d1), dealerPrice2: n(m?.d2) };
   }
 
   @Get('categories')

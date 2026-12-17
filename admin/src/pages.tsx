@@ -332,7 +332,7 @@ interface ProductFull {
   syncedAt: string | null; createdAt: string; categoryExternalId: number | null; currencyExternalId: number | null;
   category: { name: string } | null; currency: { name: string } | null;
   slug: string | null; isVisible: boolean; images: string[]; webDescription: string | null;
-  web: WebFields['web']; oldPrice: number | null; specialPrice: number | null; ownDiscount: number | null; promoFrom: string | null; promoTo: string | null; specEdit: Record<string, string>;
+  web: WebFields['web']; warranty: number | null; categoryWarranty: WebFields['categoryWarranty']; oldPrice: number | null; specialPrice: number | null; ownDiscount: number | null; promoFrom: string | null; promoTo: string | null; specEdit: Record<string, string>;
   priceList: number | null; dealerPrice1: number | null; dealerPrice2: number | null;
 }
 

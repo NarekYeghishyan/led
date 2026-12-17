@@ -20,6 +20,7 @@ import { facetMatch, facetValues, FILTER_ONLY, otherOf, SPEC_GROUPS, SPECS, SPEC
 import { loadSpecEdits, specEditsOf } from './spec-edits';
 import { OLD_PRICE, ON_SALE, SELLABLE, SITE_PRICE, SPECIAL_ON } from './price';
 import { norm, search } from './search';
+import { categoryWarranty } from './warranty';
 
 const LOW_STOCK = 3; // "last N" on the site
 const MAX_LIMIT = 100; // configurator rows load a whole category
@@ -27,7 +28,7 @@ const VISIBLE = SELLABLE;
 /** Orders re-price with SITE_PRICE too, so the cart, checkout and the bank charge all use the discounted price.
  *  With a discount, "oldPrice" = the base price (or a higher manual old price). */
 const PUBLIC_COLS = `p.id, p.external_id AS "code", p.name, p.slug AS "customSlug", p.unit, p.quantity, p.images, p.barcode,
-  p.web_description AS "description", p.seo_title AS "seoTitle", p.seo_description AS "seoDescription", p.weight, p.web,
+  p.web_description AS "description", p.seo_title AS "seoTitle", p.seo_description AS "seoDescription", p.weight, p.web, p.warranty,
   ${OLD_PRICE} AS "oldPrice", ${SPECIAL_ON} AS "special"`;
 
 // ---------------------------------------------------------------- slugs
@@ -555,6 +556,7 @@ export class StorefrontController {
       other: fix('_other', otherOf(p.name, specsOf(p.name))),
       description: p.description || null, seoTitle: p.seoTitle || null, seoDescription: p.seoDescription || null,
       web: p.web || {}, oldPrice: oldOf(p.oldPrice, Number(p.price)), special: !!p.special,
+      warranty: p.warranty ?? (await categoryWarranty(this.ds, p.id))?.months ?? null, // months, 0 = without, null = not set
       weight: fix('_weight', p.weight), section: best?.[0]?.slug ?? null,
       specs: Object.entries(specsOf(p.name)).filter(([k]) => !FILTER_ONLY.has(k)).sort(([a], [b]) => SPEC_KEYS.indexOf(a) - SPEC_KEYS.indexOf(b)).map(([k, v]) => ({ k, v, names: SPECS[k].names, group: SPECS[k].group })), groups: SPEC_GROUPS, breadcrumb: best ? this.crumbs(best) : [], similar,
     };

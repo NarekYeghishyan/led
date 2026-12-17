@@ -133,6 +133,7 @@ const T = {
   pkPickupT: ['Կիևյան 11‑34, 10:00–19:00', 'Киевяна 11‑34, 10:00–19:00', '11‑34 Kievyan St, 10:00–19:00'],
   pkWarranty: ['Պաշտոնական երաշխիք', 'Официальная гарантия', 'Official warranty'],
   pkWarrantyT: ['Արտադրողի երաշխիք', 'Гарантия производителя', 'Manufacturer warranty'],
+  noWarranty: ['Առանց երաշխիքի', 'Без гарантии', 'Without warranty'],
   pkPay: ['Վճարում', 'Оплата', 'Payment'],
   pkPayT: ['Կանխիկ, քարտ, Idram, անկանխիկ, ապառիկ', 'Наличные, карта, Idram, безнал, рассрочка', 'Cash, card, Idram, bank transfer, instalments'],
   specsH: ['Բնութագրեր', 'Характеристики', 'Specifications'],
@@ -344,3 +345,12 @@ export function swapHy<T>(d: T): T {
 }
 /** browser: is this an Armenian page (`<html lang="hy">`)? */
 export const pageHy = () => typeof document !== 'undefined' && document.documentElement.lang === 'hy';
+
+/** 12 → «12 месяцев», 0 → «Без гарантии» */
+export const warrantyText = (lang: Lang, n: number) => {
+  if (!n) return t(lang, 'noWarranty');
+  if (lang === 'hy') return `${n} ամիս`;
+  if (lang === 'en') return `${n} month${n === 1 ? '' : 's'}`;
+  const p = new Intl.PluralRules('ru').select(n);
+  return `${n} ${p === 'one' ? 'месяц' : p === 'few' ? 'месяца' : 'месяцев'}`;
+};

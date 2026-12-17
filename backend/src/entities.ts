@@ -58,6 +58,7 @@ export class Product {
   @Column({ type: 'jsonb', default: {} }) web: Record<string, Record<string, string>>;
   @Column({ name: 'old_price', type: 'numeric', precision: 14, scale: 2, nullable: true, transformer: numeric }) oldPrice: number | null; // ֏
   @Column({ name: 'discount_pct', type: 'numeric', precision: 5, scale: 2, default: 0, transformer: numeric }) discountPct: number; // discount % in force today (own or rule), set by discounts.ts
+  @Column({ type: 'int', nullable: true }) warranty: number | null; // months, 0 = none, null = from the site category (warranty.ts)
   @Column({ name: 'special_price', type: 'numeric', precision: 14, scale: 2, nullable: true, transformer: numeric }) specialPrice: number | null; // ֏, with the period below
   @Column({ name: 'own_discount', type: 'numeric', precision: 5, scale: 2, nullable: true, transformer: numeric }) ownDiscount: number | null; // %
   @Column({ name: 'promo_from', type: 'date', nullable: true }) promoFrom: string | null; // period of specialPrice / ownDiscount, both days included
