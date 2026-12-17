@@ -7,7 +7,7 @@
  * Old /?lang=ru links → 301 /ru (web/src/proxy.ts).
  */
 import type { Metadata } from 'next';
-import { getByCodes, getCategories, getHomeBlocks, getProducts, type HomeBlocks, type CatNode, type ProductCard as Card, type ProductList } from '@/lib/api';
+import { getByCodes, getCategories, getCredit, getHomeBlocks, getProducts, type HomeBlocks, type CatNode, type ProductCard as Card, type ProductList } from '@/lib/api';
 import { href, pick, t, type Lang } from '@/lib/i18n';
 import { ProductCard, splitName } from '@/components/ProductCard';
 import { Icon } from '@/components/Icon';
@@ -54,7 +54,7 @@ const countLeaves = (n: CatNode[]): number => n.reduce((s, c) => s + (c.c?.lengt
 
 export default async function Home({ params }: P) {
   const lang = (await params).lang as Lang;
-  const [{ cats, all, fresh, bySection, blocks, manual }, builds] = await Promise.all([load(), getBuilds().catch(() => [])]);
+  const [{ cats, all, fresh, bySection, blocks, manual }, builds, credit] = await Promise.all([load(), getBuilds().catch(() => []), getCredit()]);
   const url = (p: Card) => href(lang, `/product/${p.slug}`);
   const img = (p: Card) => p.image || `/img/placeholder/${p.section || 'default'}.svg`;
 
@@ -182,9 +182,9 @@ export default async function Home({ params }: P) {
         <div className="credit">
           <span className="eyebrow">{t(lang, 'crEyebrow')}</span>
           <h3>{t(lang, 'crH')}</h3>
-          <ul>{(['cr1', 'cr2', 'cr3'] as const).map((k) => <li key={k}><Icon name="check" />{t(lang, k)}</li>)}</ul>
+          <ul>{(['cr1', 'cr2', 'cr3'] as const).map((k) => <li key={k}><Icon name="check" />{t(lang, k, { n: credit.months })}</li>)}</ul>
           <a className="btn p" href={pageUrl(lang, 'credit')}>{t(lang, 'crGo')}</a>
-          <CreditCalc lang={lang} rate={blocks?.credit?.rate ?? 1.2} price={blocks?.credit?.sum || (slides.find((x) => x.price >= 200000) ?? slides[0])?.price || 300000} />
+          <CreditCalc lang={lang} credit={credit} price={credit.sum || (slides.find((x) => x.price >= 200000) ?? slides[0])?.price || 300000} />
         </div>
         ) : null}
       </section>

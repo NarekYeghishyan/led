@@ -7,6 +7,7 @@
  * Admin: GET/PUT /api/admin/site-blocks/:key (logged in change_log, entity 'site_block'); site: GET /api/shop/blocks/:key.
  * 'info': { [page]: { [hy|ru|en]: { title, h1, lead, html } } } — edited texts of the info pages (empty field = template
  *   text). html goes through html-clean.ts (formatting only).
+ * 'credit': { on, rate, months, min, round, sum, tip } — instalment settings (admin "Рассрочка", formula in web/src/lib/credit.ts).
  * Data is cleaned against a whitelist — nothing but these fields is stored.
  */
 import { BadRequestException, Body, Controller, Get, Header, Param, Put, Req, UseGuards } from '@nestjs/common';
@@ -19,7 +20,7 @@ import { cleanHtml } from './html-clean';
 type Req = { user?: { email?: string } };
 type L3 = Record<'hy' | 'ru' | 'en', string>;
 export const HOME_BLOCKS = ['cfgPromo', 'gaming', 'quick', 'stats', 'trust', 'best', 'build', 'credit', 'b2b', 'brands'] as const;
-const KEYS = ['home', 'info'] as const;
+const KEYS = ['home', 'info', 'credit'] as const;
 /** info pages whose texts the admin can edit (the storefront InfoPage keys; login/account pages are forms, not texts) */
 export const INFO_PAGES = ['credit', 'about', 'buy', 'order', 'pay', 'delivery', 'warranty', 'exchange', 'contacts'] as const;
 
@@ -54,12 +55,6 @@ function cleanHome(b: Record<string, unknown>) {
       .filter(([k, v]) => /^[a-z0-9-]{1,60}$/.test(k) && Array.isArray(v))
       .map(([k, v]) => [k, [...new Set((v as unknown[]).map((x) => Math.trunc(Number(x))).filter((x) => x > 0))].slice(0, 8)])
       .filter(([, v]) => (v as number[]).length)),
-    /** Home instalment calculator: start sum ֏ (0 = automatic: a slider product's price) and monthly rate % (null = 1.2) */
-    credit: (() => {
-      const c = (b.credit && typeof b.credit === 'object' ? b.credit : {}) as Record<string, unknown>;
-      const sum = Math.round(Number(c.sum) || 0); const rate = c.rate === '' || c.rate == null ? NaN : Number(c.rate);
-      return { sum: sum >= 1000 && sum <= 100_000_000 ? sum : 0, rate: Number.isFinite(rate) && rate >= 0 && rate <= 10 ? Math.round(rate * 100) / 100 : null };
-    })(),
   };
 }
 
@@ -77,7 +72,18 @@ function cleanInfo(b: Record<string, unknown>) {
   }
   return out;
 }
-const clean = (key: string, b: Record<string, unknown>) => (key === 'info' ? cleanInfo(b) : cleanHome(b));
+/** 'credit' (admin "Рассрочка"): monthly payment on the product page + home calculator; defaults = old led.am's formula. */
+function cleanCredit(b: Record<string, unknown>) {
+  const n = (v: unknown, def: number, lo: number, hi: number) => { const x = v == null || v === '' ? NaN : Number(v); return Number.isFinite(x) && x >= lo && x <= hi ? x : def; };
+  return {
+    on: b.on !== false, rate: Math.round(n(b.rate, 1.25, 0, 10) * 1000) / 1000, months: Math.round(n(b.months, 36, 3, 60)), min: Math.round(n(b.min, 30000, 0, 100_000_000)),
+    round: b.round === 'near' ? 'near' : 'up',
+    /** start sum of the home calculator, 0 = price of a slider product */
+    sum: Math.round(n(b.sum, 0, 1000, 100_000_000)),
+    tip: txt(b.tip, 300),
+  };
+}
+const clean = (key: string, b: Record<string, unknown>) => (key === 'info' ? cleanInfo(b) : key === 'credit' ? cleanCredit(b) : cleanHome(b));
 
 @Controller('admin/site-blocks')
 @UseGuards(JwtGuard)

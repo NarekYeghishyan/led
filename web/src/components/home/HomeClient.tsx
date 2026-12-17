@@ -11,6 +11,7 @@ import { add, toast, type StoreItem } from '@/lib/store';
 import { Icon } from '../Icon';
 import type { Build } from '@/lib/builds';
 import { GM_ART, GM_ICON, GM_TOP } from './art';
+import { monthly, type Credit } from '@/lib/credit';
 
 export type Slide = { tag: string; title: string; spec: string; price: number; img: string; url: string; item: StoreItem };
 const DUR = 6000;
@@ -140,14 +141,13 @@ export function BestTabs({ title, tabs, all, children }: { title: string; tabs: 
   );
 }
 
-/** Instalment calculator of the template (index.html #termR): price of a real in-stock product, term 3–36 months,
- *  monthly payment = price × (1 + 1.2 % × months) / months, rounded to 100 ֏ (the template's formula). */
+/** Instalment calculator: rate, longest term, rounding and start sum from the admin "Рассрочка" page (lib/credit.ts). */
 const fmtSum = (v: number) => String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-export function CreditCalc({ lang, price, rate }: { lang: Lang; price: number; rate: number }) {
-  const [n, setN] = useState(24);
+export function CreditCalc({ lang, price, credit }: { lang: Lang; price: number; credit: Credit }) {
+  const [n, setN] = useState(credit.months);
   const [txt, setTxt] = useState(String(price));
   const sum = Math.min(100_000_000, Number(txt.replace(/\D/g, '')) || 0);
-  const pay = sum ? Math.round((sum * (1 + (rate / 100) * n)) / n / 100) * 100 : 0;
+  const pay = sum ? monthly(sum, credit, n) : 0;
   return (
     <>
       <div className="calc">
@@ -158,8 +158,8 @@ export function CreditCalc({ lang, price, rate }: { lang: Lang; price: number; r
         <div><small>{t(lang, 'crPay')}</small><b style={{ color: 'var(--blue-600)' }}>{money(pay)}</b></div>
       </div>
       <div className="range">
-        <input type="range" min={3} max={36} step={3} value={n} onChange={(e) => setN(Number(e.target.value))} aria-label={t(lang, 'crF3')} />
-        <div><span>3</span><span>36</span></div>
+        <input type="range" min={3} max={credit.months} step={credit.months % 3 ? 1 : 3} value={n} onChange={(e) => setN(Number(e.target.value))} aria-label={t(lang, 'crF3')} />
+        <div><span>3</span><span>{credit.months}</span></div>
       </div>
     </>
   );

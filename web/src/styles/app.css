@@ -349,3 +349,13 @@ footer{z-index:0}
 .tha svg{width:16px;height:16px;transform:rotate(180deg)}
 .tha.d svg{transform:none}
 @media (max-width:860px){.thw{display:none}}
+
+/* product page: monthly instalment under the price; a tap / click on the line opens the hint (no hover needed) */
+.mo{margin:2px 0 12px}
+.mo summary{display:inline-flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer;list-style:none}
+.mo summary::-webkit-details-marker{display:none}
+.mo summary b{font-size:15px;font-weight:700;color:var(--blue-600)}
+.mo summary i{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--muted);color:var(--muted);font-size:11px;font-weight:700;line-height:1;font-style:normal;transition:.2s}
+.mo summary:hover i,.mo[open] summary i{background:var(--blue-600);border-color:var(--blue-600);color:#fff}
+.mo p{margin:6px 0 0;padding:10px 12px;border-radius:10px;background:var(--blue-50,#EEF5FF);font-size:12.5px;line-height:1.5}
+.mo p a{color:var(--blue-600);font-weight:600;white-space:nowrap}

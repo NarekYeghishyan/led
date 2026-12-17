@@ -17,6 +17,7 @@ import { AiTextsPage } from './ai-texts';
 import { StaffPage } from './staff';
 import { TelegramPage } from './telegram';
 import { DiscountsPage } from './discounts';
+import { CreditPage } from './credit';
 import './styles.css';
 
 function Login() {
@@ -101,6 +102,7 @@ function Layout() {
           <NavLink to="/customers"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-6"/></svg>{t('nav.customers')}</NavLink>
           <NavLink to="/home"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6"/></svg>{t('nav.home')}</NavLink>
           <NavLink to="/discounts"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/></svg>{lang === 'ru' ? 'Скидки' : 'Discounts'}</NavLink>
+          <NavLink to="/credit"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v13H3zM3 10h18M7 15h4"/></svg>{lang === 'ru' ? 'Рассрочка' : 'Instalments'}</NavLink>
           <NavLink to="/pages"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7"/></svg>{t('nav.pages')}</NavLink>
           <NavLink to="/site-categories"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6v4H4zM14 5h6v4h-6zM14 15h6v4h-6zM7 9v8h7M7 13h7"/></svg>{t('nav.siteCategories')}</NavLink>
           <NavLink to="/product-categories"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>{t('nav.productCategories')}</NavLink>
@@ -156,6 +158,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="staff" element={<StaffPage />} />
             <Route path="telegram" element={<TelegramPage />} />
             <Route path="discounts" element={<DiscountsPage />} />
+            <Route path="credit" element={<CreditPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

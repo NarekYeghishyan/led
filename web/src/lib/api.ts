@@ -2,6 +2,7 @@
  * NestJS API client — server side only (pages and layouts). The browser never calls API_ORIGIN.
  * Cached with tags: NestJS can refresh them through /internal/revalidate (tags 'categories', 'products').
  */
+import { CREDIT_DEFAULT, type Credit } from './credit';
 import 'server-only';
 import { headers } from 'next/headers';
 import { swapHy } from './i18n';
@@ -106,9 +107,10 @@ export interface HomeBlocks {
   quick: { mode: 'auto' | 'manual'; items: { style: 'sale' | 'srv' | 'new'; title: L3; sub: L3; url: string }[] };
   tabs: string[]; hide: string[];
   catTops?: Record<string, number[]>;
-  credit?: { sum: number; rate: number | null };
 }
 export const getHomeBlocks = () => get<HomeBlocks>('/shop/blocks/home', ['blocks'], 60);
+/** Instalment settings (admin "Рассрочка"); the API being unreachable must not break a page → defaults. */
+export const getCredit = (): Promise<Credit> => get<Credit>('/shop/blocks/credit', ['blocks'], 60).catch(() => CREDIT_DEFAULT);
 export const getByCodes = (codes: number[]) =>
   get<{ items: ProductCard[] }>(`/shop/products/by-ids?codes=${codes.join(',')}`, ['products'], 60);
 /** Info page texts edited in the admin "Страницы сайта": { page: { hy|ru|en: { title?, h1?, lead?, html? } } } */

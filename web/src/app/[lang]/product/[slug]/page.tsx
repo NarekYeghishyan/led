@@ -8,12 +8,14 @@ import type { Metadata } from 'next';
 import { brandSlug } from '@/lib/brands';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { cache } from 'react';
-import { getProduct, NotFound, resolvePath, webText } from '@/lib/api';
+import { getCredit, getProduct, NotFound, resolvePath, webText } from '@/lib/api';
 import { href, money, pick, specValue, t, type Lang, type TKey } from '@/lib/i18n';
 import { ProductCard, splitName } from '@/components/ProductCard';
 import { Gallery } from '@/components/product/Gallery';
 import { BuyActions } from '@/components/product/BuyBox';
 import { Icon } from '@/components/Icon';
+import { monthly } from '@/lib/credit';
+import { pageUrl } from '@/lib/pages';
 import '@/styles/product.css';
 
 type P = { params: Promise<{ lang: string; slug: string }> };
@@ -68,7 +70,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
 export default async function ProductPage({ params }: P) {
   const { lang: l, slug } = await params;
   const lang = l as Lang;
-  const p = await load(lang, slug);
+  const [p, credit] = await Promise.all([load(lang, slug), getCredit()]);
   const { title, spec } = splitName(p.name);
   const url = href(lang, `/product/${p.slug}`);
   const desc = webText(p, 'desc', lang, p.description);
@@ -117,6 +119,12 @@ export default async function ProductPage({ params }: P) {
         <aside className="buy">
           <div>
             <div className="now"><b>{money(p.price)}</b>{p.oldPrice ? <><s>{money(p.oldPrice)}</s><em>−{Math.round((1 - p.price / p.oldPrice) * 100)}%</em></> : null}</div>
+            {credit.on && p.price >= credit.min ? (
+              <details className="mo">
+                <summary><b>{t(lang, 'moFrom', { sum: money(monthly(p.price, credit, credit.months)) })}</b><i aria-hidden="true">i</i></summary>
+                <p>{credit.tip[lang] || t(lang, 'moTip')} {t(lang, 'moCalc', { n: credit.months })} <a href={pageUrl(lang, 'credit')}>{t(lang, 'crGo')}</a></p>
+              </details>
+            ) : null}
             <div className="avail"><i></i><b>{t(lang, 'inStockLong')}</b>
               <span>{p.stock.state === 'low' ? ` · ${t(lang, 'lastN', { n: p.stock.qty })}` : ` ${t(lang, 'inStockN', { n: p.stock.qty })}`}</span></div>
             <BuyActions lang={lang} item={item} max={p.stock.qty} phone={PHONE} />

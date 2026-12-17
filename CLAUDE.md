@@ -966,3 +966,8 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
 - 2026-12-17 — **Colours copied from led.am** (owner's decision, no photo check): 286 in-stock products whose name has no colour, in `backend/src/led-values.ts` (a colour in the name or an admin correction wins).
   New value "Transparent" (specs labels in i18n.ts and seo-texts.ts). 16825 / 16859 follow the code in the name (-CR, -SV); 17469 (WD Blue, "red" on led.am) left without a colour.
   "Pentium Gold" is no longer read as a gold colour. Images before: `/root/led-images-before-ledcolours-*.txt`. Deployed.
+- 2026-12-17 — **Instalments page in the admin** ("Рассрочка" `/admin/credit`, `admin/src/credit.tsx`, super admin): show on the product page, monthly rate 1.25 %, term 36 months, minimum price 30 000 ֏,
+  rounding up / nearest 100 ֏, "i" hint HY/RU/EN, start sum of the home calculator; live check of a price. Stored in `site_blocks` 'credit' (`cleanCredit`), public `GET /api/shop/blocks/credit`.
+  Formula = old led.am (worked out from 96 products, all match): price × (1 + rate × months) / months, rounded up (`web/src/lib/credit.ts`, copied in credit.tsx — keep in step). Product page: "от 1 700 ֏/мес."
+  under the price, tap opens the hint; not on the cards. Home calculator uses the same settings (its own rate field removed from "Главная страница"). To confirm with the client: are 1.25 % / 36 months still valid.
+  Old led.am's menu contains hidden hacker links ("Php Shell", "instagram hack") — the client should be told. Images before: `/root/led-images-before-credit-*.txt`. Deployed.
