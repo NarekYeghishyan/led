@@ -82,7 +82,7 @@ export default async function Home({ params }: P) {
   const net = cats.find((c) => c.s === 'network-equipment');
   const netI = cats.findIndex((c) => c.s === 'network-equipment');
   const netBrands = netI >= 0 ? bySection[netI].facets.brands.slice(0, 3).map((b) => b.v).join(' · ') : '';
-  const brands = all.facets.brands.slice(0, 12);
+  const brands = all.facets.brands.filter((b) => b.v !== 'LED Computers').slice(0, 12); // own builds are not a partner brand (owner)
 
   // "Best offers" tabs: the admin's order ('new' + section slugs), else New + every section
   const tabKeys = (blocks?.tabs.length ? blocks.tabs : ['new', ...cats.map((c) => c.s)]).filter((k) => k === 'new' || cats.some((c) => c.s === k));
