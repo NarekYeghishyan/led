@@ -707,3 +707,11 @@ a.pc-tile { text-decoration: none; } a.pc-tile:hover { border-color: var(--accen
 .ps-add input { width: 220px; }
 .ps-add .ok-text { color: #2e9e5b; font-size: 13px; }
 .ps-add .error-text { color: #c53030; font-size: 13px; }
+
+/* Warranty: typed months + quick picks */
+.war { display: grid; gap: 6px; align-content: start; }
+.war-q { display: flex; flex-wrap: wrap; gap: 6px; }
+.war-q button { background: var(--tint); color: var(--accent); border: 1px solid transparent; border-radius: 999px; padding: 3px 10px; font-size: 12px; min-height: 0; box-shadow: none; }
+.war-q button:hover { border-color: var(--accent); }
+.war-q button.on { background: var(--accent); color: var(--accent-ink); }
+.war-bad { color: #c53030; }

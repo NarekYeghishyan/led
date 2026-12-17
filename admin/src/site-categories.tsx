@@ -7,7 +7,7 @@ import { IconPicker, IconSvg, type SiteIcon } from './site-icons';
 import { RulesEditor } from './rules';
 
 import { CategoryFilters } from './category-filters';
-import { WarrantySelect } from './warranty';
+import { WarrantyField } from './warranty';
 
 /** Storefront catalog tree (backend/src/site-categories.ts). Section → group → item. */
 
@@ -231,7 +231,7 @@ function Editor({ draft, setDraft, busy, msg, err, onSubmit, onDelete, cats, byI
         </select>
       </label>
       <label className="check"><input type="checkbox" checked={draft.isVisible} onChange={(e) => set({ isVisible: e.target.checked })} />{t('sc.visible')}</label>
-      <WarrantySelect value={draft.warranty ?? null} onChange={(warranty) => set({ warranty })} hint={t('sc.warHint')}
+      <WarrantyField value={draft.warranty ?? null} onChange={(warranty) => set({ warranty })} hint={t('sc.warHint')}
         from={(() => { for (let c = parent; c; c = c.parentId === null ? undefined : byId.get(c.parentId)) if (c.warranty !== null) return { months: c.warranty, category: label(c) }; return null; })()} />
 
       <h2>{t('sc.access')}</h2>

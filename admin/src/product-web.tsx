@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
 import { useI18n } from './i18n';
-import { WarrantySelect } from './warranty';
+import { WarrantyField } from './warranty';
 
 type L3 = 'hy' | 'ru' | 'en';
 type Web = Partial<Record<'desc' | 'title' | 'meta', Partial<Record<L3, string>>>>;
@@ -129,7 +129,7 @@ export function ProductWeb({ p, price, onSaved }: { p: WebFields; price: number 
           {specs && <small className="muted">{tx('slugNow')}: <a href={specs.url} target="_blank" rel="noreferrer" style={{ wordBreak: 'break-all' }}>{location.origin}{specs.url}</a></small>}</label>
         <label>{tx('old')}<input inputMode="numeric" value={f.oldPrice} onChange={(e) => setF({ ...f, oldPrice: e.target.value })} />
           <small className={old && price && old <= price ? 'error' : 'muted'}>{tx('oldHint')}</small></label>
-        <WarrantySelect value={f.warranty} from={p.categoryWarranty} onChange={(warranty) => setF({ ...f, warranty })} hint={tx('warHint')} />
+        <WarrantyField value={f.warranty} from={p.categoryWarranty} onChange={(warranty) => setF({ ...f, warranty })} hint={tx('warHint')} />
       </div>
       <h2>{tx('promo')}</h2>
       <div className="cu-grid">
