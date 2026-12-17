@@ -980,3 +980,4 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   DB backup `/root/led-db-backup-20261217-1634-pre-promos.dump`, images `/root/led-images-before-promos-*.txt`. Deployed.
 - 2026-12-17 — Admin "Категории сайта" → Filters: switching "Автоматически" → "Свой список" ticks exactly what the category page shows now (the parent's list when inherited, else the automatic one);
   "Свой список" can't be chosen before the specs are loaded (it gave an empty list). "Экран" filter was twice on the Ноутбуки section (led-filters.ts lists are now de-duplicated). Deployed.
+- 2026-12-17 — Admin products list: header «Цена прайса / ֏ (цена на сайте)» on two lines (narrower column). Deployed.

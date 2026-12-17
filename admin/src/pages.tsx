@@ -273,7 +273,7 @@ export function ProductsPage() {
               {COLS.map((c) => (
                 <th key={c.key} className={`${c.num ? 'num' : ''} ${c.sort ? 'sortable' : ''}`}
                   onClick={() => c.sort && set({ sort: c.sort, dir: sort === c.sort && dir === 'asc' ? 'desc' : 'asc' })}>
-                  {t(c.label)}{sort === c.sort ? (dir === 'asc' ? ' ▲' : ' ▼') : ''}
+                  {t(c.label).split(/, (?=֏ \()/).map((x, i) => (i ? <span key={i}><br />{x}</span> : x))}{sort === c.sort ? (dir === 'asc' ? ' ▲' : ' ▼') : ''}
                 </th>
               ))}
             </tr>
