@@ -695,7 +695,7 @@ export function parseSpecs(name: string): Specs {
 
   // ---- colour: last part that starts with a known colour
   for (const p of [...parts].reverse()) {
-    if (/switch(es)?$/i.test(p)) continue; // "Red switches" = key switches, not the keyboard's colour
+    if (/switch(es)?$|Pentium/i.test(p)) continue; // "Pentium Gold" is a CPU; "Red switches" = key switches, not the keyboard's colour
     const ru = COLORS_RU.find(([re]) => re.test(p)); if (ru) { s.color = ru[1]; break; }
     const c = COLORS.find((x) => new RegExp(`^${x}\\b`, 'i').test(p) || new RegExp(`\\b${x}$`, 'i').test(p));
     if (c && p.length <= 24) { s.color = c === 'Grey' ? 'Gray' : c; break; }
@@ -705,7 +705,7 @@ export function parseSpecs(name: string): Specs {
     if (c) s.color = c === 'Grey' ? 'Gray' : c;
   }
   if (!s.color && !['hdd', 'ssd'].includes(kind || '')) { // colour before the brackets: "Корпус XYZ ATOM Black (…)"; not "80+ Gold", not WD "Red" / "Blue" drives
-    const h = name.replace(/\([^()]*\)\s*$/, '').replace(/80\s?\+\s*\w+/g, ' ');
+    const h = name.replace(/\([^()]*\)\s*$/, '').replace(/Pentium\s+Gold/gi, ' ').replace(/80\s?\+\s*\w+/g, ' ');
     const at = COLORS.map((x) => ({ x, i: h.search(new RegExp(`(?<=[\\s\\-/])${x}(?=$|[\\s,/\\-])`, 'i')) })).filter((y) => y.i > 0).sort((a, b) => a.i - b.i)[0];
     if (at) s.color = at.x === 'Grey' ? 'Gray' : at.x;
   }

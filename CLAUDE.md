@@ -963,3 +963,6 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   Resolution filter merges "FHD" and "1920×1080". `backend/src/led-values.ts`: values typed by hand on led.am that our names lack (ready-made PCs, laptop memory type, fan size / speed,
   bag material, ports, paper) — lowest priority, under the name parser and admin corrections; colours and single-CPU cores not copied (many typing errors).
   Images before: `/root/led-images-before-ledfilters-*.txt`. Deployed.
+- 2026-12-17 — **Colours copied from led.am** (owner's decision, no photo check): 286 in-stock products whose name has no colour, in `backend/src/led-values.ts` (a colour in the name or an admin correction wins).
+  New value "Transparent" (specs labels in i18n.ts and seo-texts.ts). 16825 / 16859 follow the code in the name (-CR, -SV); 17469 (WD Blue, "red" on led.am) left without a colour.
+  "Pentium Gold" is no longer read as a gold colour. Images before: `/root/led-images-before-ledcolours-*.txt`. Deployed.

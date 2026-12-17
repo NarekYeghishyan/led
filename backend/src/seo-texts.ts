@@ -252,7 +252,7 @@ const COLORS: Record<string, [string, string]> = {
   Black: ['чёрный', 'սև'], White: ['белый', 'սպիտակ'], Silver: ['серебристый', 'արծաթագույն'], Gray: ['серый', 'մոխրագույն'],
   Blue: ['синий', 'կապույտ'], Red: ['красный', 'կարմիր'], Green: ['зелёный', 'կանաչ'], Pink: ['розовый', 'վարդագույն'],
   Gold: ['золотистый', 'ոսկեգույն'], Purple: ['фиолетовый', 'մանուշակագույն'], Yellow: ['жёлтый', 'դեղին'], Orange: ['оранжевый', 'նարնջագույն'],
-  Rose: ['розовый', 'վարդագույն'], Multicolor: ['разноцветный', 'բազմագույն'],
+  Rose: ['розовый', 'վարդագույն'], Multicolor: ['разноцветный', 'բազմագույն'], Transparent: ['прозрачный', 'թափանցիկ'],
 };
 /** boolean specs said as a word in the short summary (wireless: yes → "wireless") */
 const FLAG: Record<string, L3> = { wireless: ['беспроводная', 'անլար', 'wireless'], touch: ['сенсорный', 'սենսորային', 'touch'],
