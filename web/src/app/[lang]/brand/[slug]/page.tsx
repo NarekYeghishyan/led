@@ -33,7 +33,7 @@ export async function generateMetadata({ params, searchParams }: P): Promise<Met
   const { b } = await brandOf(slug);
   if (!b) return {};
   const q = parseQuery(await searchParams);
-  const filtered = !!(q.cat || q.min || q.max || q.sort || q.page || Object.keys(q.specs).length);
+  const filtered = !!(q.cat || q.min || q.max || q.sale || q.sort || q.page || Object.keys(q.specs).length);
   const langs = Object.fromEntries((['hy', 'ru', 'en'] as Lang[]).map((x) => [x, href(x, `/brand/${slug}`)]));
   return {
     title: t(lang, 'brTitle', { b: b.name }), description: t(lang, 'brLead', { b: b.name, n: b.n }),
@@ -51,7 +51,7 @@ export default async function BrandPage({ params, searchParams }: P) {
   const base = href(lang, `/brand/${slug}`);
   const specs = Object.fromEntries(Object.entries(q.specs).map(([k, v]) => [k, v.join(',')]));
   const [data, whole]: [ProductList, ProductList] = await Promise.all([
-    getProducts({ ...specs, brand: b.name, cat: q.cat, min: q.min, max: q.max, sort: q.sort, page: q.page, limit: PER_PAGE }),
+    getProducts({ ...specs, brand: b.name, cat: q.cat, min: q.min, max: q.max, sale: q.sale ? 1 : undefined, sort: q.sort, page: q.page, limit: PER_PAGE }),
     getProducts({ brand: b.name, limit: 1 }),
   ]);
   const cats = whole.facets.cats || [];
@@ -63,6 +63,7 @@ export default async function BrandPage({ params, searchParams }: P) {
       return vs.map((v) => ({ label: `${f ? `${pick(f.names, lang)}: ` : ''}${specValue(lang, k, v)}`, change: withSpec(q, k, v) }));
     }),
     ...(q.min || q.max ? [{ label: `${q.min ? money(q.min) : '0'} — ${q.max ? money(q.max) : '∞'}`, change: { min: undefined, max: undefined } }] : []),
+    ...(q.sale ? [{ label: t(lang, 'saleOnly'), change: { sale: undefined } }] : []),
   ];
   const others = brands.filter((x) => x.slug !== slug).slice(0, 8);
 
@@ -94,7 +95,7 @@ export default async function BrandPage({ params, searchParams }: P) {
         </div>
       ) : null}
       <div className="cat-body">
-        <Filters lang={lang} base={base} q={q} brands={[]} price={data.facets.price} specs={data.facets.specs} total={data.total} />
+        <Filters lang={lang} base={base} q={q} brands={[]} price={data.facets.price} specs={data.facets.specs} sale={data.facets.sale} total={data.total} />
         <div className="results">
           <Toolbar lang={lang} base={base} q={q} chips={chips} />
           <FiltersButton lang={lang} count={chips.length} />

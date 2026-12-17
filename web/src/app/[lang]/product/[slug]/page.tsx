@@ -118,6 +118,7 @@ export default async function ProductPage({ params }: P) {
 
         <aside className="buy">
           <div>
+            {p.special && p.oldPrice ? <span className="spec-pr">{t(lang, 'specialPrice')}</span> : null}
             <div className="now"><b>{money(p.price)}</b>{p.oldPrice ? <><s>{money(p.oldPrice)}</s><em>−{Math.round((1 - p.price / p.oldPrice) * 100)}%</em></> : null}</div>
             {credit.on && p.price >= credit.min ? (
               <details className="mo">

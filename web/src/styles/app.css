@@ -359,3 +359,7 @@ footer{z-index:0}
 .mo summary:hover i,.mo[open] summary i{background:var(--blue-600);border-color:var(--blue-600);color:#fff}
 .mo p{margin:6px 0 0;padding:10px 12px;border-radius:10px;background:var(--blue-50,#EEF5FF);font-size:12.5px;line-height:1.5}
 .mo p a{color:var(--blue-600);font-weight:600;white-space:nowrap}
+/* discounts and special prices: filter row + label over the product page price */
+.filters .ck-sale{margin:10px 0 4px;font-weight:600}
+.ck-sale em{color:#fff;background:var(--accent)}
+.spec-pr{display:inline-block;margin-bottom:6px;font-size:12px;font-weight:700;padding:3px 9px;border-radius:6px;color:#fff;background:var(--accent)}

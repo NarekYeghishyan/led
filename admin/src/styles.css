@@ -669,6 +669,8 @@ a.pc-tile { text-decoration: none; } a.pc-tile:hover { border-color: var(--accen
 .dc-cats { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
 .dc-x { border: 0; background: none; padding: 0 0 0 6px; color: inherit; cursor: pointer; font-size: 15px; line-height: 1; }
 .dc-pct input { max-width: 120px; }
+.dc-dates { display: flex; flex-wrap: wrap; gap: 12px; }
+.dc-form .bp { max-width: 420px; }
 .dc-act { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .dc-list { display: grid; gap: 10px; max-width: 1000px; }
 .dc-item { display: flex; gap: 16px; align-items: center; padding: 14px 16px; }

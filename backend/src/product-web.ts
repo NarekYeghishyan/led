@@ -1,6 +1,7 @@
 /**
  * Admin: a product's web fields (plan step 8) — PATCH /api/admin/products/:id/web
- *   { isVisible?, slug?, web?: { desc, title, meta: { hy, ru, en } }, oldPrice?: number|null (֏), specEdit?: { key: value|'' } }
+ *   { isVisible?, slug?, web?: { desc, title, meta: { hy, ru, en } }, oldPrice?: number|null (֏),
+ *     specialPrice?: number|null (֏), ownDiscount?: number|null (%), promoFrom?, promoTo?: 'YYYY-MM-DD'|null (period of both, discounts.ts), specEdit?: { key: value|'' } }
  * Access fields are never touched (read-only). Every change → change_log (entity 'product_web'); the storefront is refreshed.
  * GET …/web/specs → what the name parser reads (the admin shows parsed vs corrected values) + the list of spec keys, and the
  *   automatic values of the product page's other rows (brand, leftover "feature" text, part number, weight, code).
@@ -13,6 +14,7 @@ import { JwtGuard } from './auth';
 import { EXTRA_KEYS, FILTER_ONLY, otherOf, parseSpecs, SPECS, SPEC_KEYS, SPEC_OPTIONS } from './specs';
 import { identify, openai } from './photos';
 import { translit } from './storefront';
+import { checkPeriod, dateOrNull, DiscountsService, pctOf } from './discounts';
 import { revalidateSite } from './revalidate';
 import { dropSpecEdits, ledValuesOf, loadSpecEdits } from './spec-edits';
 
@@ -59,7 +61,7 @@ Answer with JSON only: {"desc":{"hy":"","ru":"","en":""},"title":{"hy":"","ru":"
 @Controller('admin/products')
 @UseGuards(JwtGuard)
 export class ProductWebController {
-  constructor(@InjectDataSource() private ds: DataSource) {}
+  constructor(@InjectDataSource() private ds: DataSource, private discounts: DiscountsService) {}
 
   @Get(':id/web/specs')
   async specs(@Param('id', ParseIntPipe) id: number) {
@@ -89,7 +91,8 @@ export class ProductWebController {
   @Patch(':id/web')
   async save(@Param('id', ParseIntPipe) id: number, @Body() b: Record<string, unknown>, @Req() req: Req) {
     await loadSpecEdits(this.ds); // own keys from "Характеристики" must be known before spec_edit is checked
-    const [p] = await this.ds.query(`SELECT id, external_id, name, is_visible, slug, web, old_price, spec_edit FROM products WHERE id = $1`, [id]);
+    const [p] = await this.ds.query(`SELECT id, external_id, name, is_visible, slug, web, old_price::float AS old_price, spec_edit,
+      special_price::float AS special_price, own_discount::float AS own_discount, promo_from::text AS promo_from, promo_to::text AS promo_to FROM products WHERE id = $1`, [id]);
     if (!p) throw new NotFoundException();
     const set: Record<string, unknown> = {};
     if (b.isVisible !== undefined) set.is_visible = !!b.isVisible;
@@ -116,6 +119,16 @@ export class ProductWebController {
       if (n !== null && !(n > 0)) throw new BadRequestException('Old price must be a positive number');
       set.old_price = n;
     }
+    const empty = (v: unknown) => v === null || v === '' || v === 0;
+    if (b.specialPrice !== undefined) {
+      const n = empty(b.specialPrice) ? null : Math.round(Number(b.specialPrice));
+      if (n !== null && !(n > 0 && n < 1e11)) throw new BadRequestException('Специальная цена: положительное число');
+      set.special_price = n;
+    }
+    if (b.ownDiscount !== undefined) set.own_discount = empty(b.ownDiscount) ? null : pctOf(b.ownDiscount);
+    if (b.promoFrom !== undefined) set.promo_from = dateOrNull(b.promoFrom);
+    if (b.promoTo !== undefined) set.promo_to = dateOrNull(b.promoTo);
+    checkPeriod(set.promo_from !== undefined ? set.promo_from : p.promo_from, set.promo_to !== undefined ? set.promo_to : p.promo_to);
     if (b.specEdit !== undefined) {
       const e = (b.specEdit || {}) as Record<string, unknown>;
       const out: Record<string, string> = {};
@@ -138,6 +151,7 @@ export class ProductWebController {
         [p.external_id, p.name, JSON.stringify({ ...changes, by: [null, req.user?.email ?? 'admin'] })]);
     }
     if (set.spec_edit !== undefined) dropSpecEdits();
+    await this.discounts.refresh(); // special price / discount in force from this moment
     revalidateSite(['products']);
     return { ok: true };
   }

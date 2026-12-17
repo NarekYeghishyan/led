@@ -9,7 +9,8 @@ import { useI18n } from './i18n';
 
 type L3 = 'hy' | 'ru' | 'en';
 type Web = Partial<Record<'desc' | 'title' | 'meta', Partial<Record<L3, string>>>>;
-export interface WebFields { id: number; isVisible: boolean; slug: string | null; web: Web; oldPrice: number | null; specEdit: Record<string, string> }
+export interface WebFields { id: number; isVisible: boolean; slug: string | null; web: Web; oldPrice: number | null; specEdit: Record<string, string>;
+  specialPrice: number | null; ownDiscount: number | null; promoFrom: string | null; promoTo: string | null }
 interface SpecKey { k: string; names: [string, string, string]; group: string; options?: string[] }
 type Auto = Record<'_brand' | '_other' | '_barcode' | '_weight' | '_code', string>;
 interface SpecInfo { url: string; autoSlug: string; parsed: Record<string, string>; auto: Auto; keys: SpecKey[] }
@@ -27,6 +28,13 @@ const TX = {
   note: ['Эти поля видит только сайт; данные магазина (Access) не меняются. Пустое поле = текст по умолчанию.', 'Only the website uses these; store data (Access) is not changed. Empty field = default text.'],
   visible: ['Показывать на сайте', 'Show on the website'],
   slug: ['URL (slug)', 'URL slug'], slugHint: ['пусто = из названия', 'empty = from the name'], slugNow: ['Сейчас на сайте', 'Live link'],
+  promo: ['Специальная цена и скидка', 'Special price and discount'],
+  special: ['Специальная цена, ֏', 'Special price, ֏'], specialHint: ['цена на сайте вместо обычной; обычная зачёркнута', 'site price instead of the normal one, which is crossed out'],
+  specialBad: ['не действует: должна быть меньше обычной цены', 'not used: must be below the normal price'],
+  disc: ['Скидка, %', 'Discount, %'], discHint: ['от 1 до 90; важнее скидок из раздела «Скидки»', '1 to 90; wins over the rules on the Discounts page'],
+  from: ['Действует с', 'Valid from'], to: ['по (включительно)', 'to (inclusive)'],
+  promoNote: ['После последнего дня обычная цена вернётся сама. Без дат — действует постоянно. Если заполнены и цена, и скидка, действует специальная цена.', 'After the last day the normal price returns by itself. No dates = always. If both are filled, the special price is used.'],
+  now: ['Обычная цена', 'Normal price'], onSite: ['в период акции', 'during the promo'],
   old: ['Старая цена, ֏ (скидка)', 'Old price, ֏ (sale)'], oldHint: ['показывается зачёркнутой, только если больше текущей цены', 'shown crossed out only when above the current price'],
   desc: ['Описание', 'Description'], seoT: ['SEO заголовок', 'SEO title'], seoD: ['SEO описание', 'SEO description'],
   specs: ['Характеристики', 'Specs'], specsMore: ['Показать все', 'Show all'], specsLess: ['Свернуть ▴', 'Show less ▴'], specsNote: ['Все строки таблицы «Характеристики» на странице товара, в том же порядке. Серым — значение по умолчанию (из названия или из Access). Введите значение, чтобы исправить; «скрыть» убирает строку с сайта.', 'Every row of the product page spec table, in the same order. Grey: the default value (from the name or Access). Type a value to correct it; "hide" removes the row from the site.'],
@@ -38,12 +46,14 @@ const TX = {
   aiNote: ['AI получает только название, бренд, характеристики и категорию (без цен).', 'The AI gets only the name, brand, specs and category (no prices).'],
   save: ['Сохранить', 'Save'], saving: ['Сохранение…', 'Saving…'], saved: ['Сохранено — сайт обновится через несколько секунд', 'Saved — the website updates in a few seconds'],
 } as const;
+const num = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const LANGS: [L3, string][] = [['hy', 'HY'], ['ru', 'RU'], ['en', 'EN']];
 
 export function ProductWeb({ p, price, onSaved }: { p: WebFields; price: number | null; onSaved?: () => void }) {
   const { lang } = useI18n();
   const tx = (k: keyof typeof TX) => TX[k][lang === 'ru' ? 0 : 1];
-  const [f, setF] = useState(() => ({ isVisible: p.isVisible, slug: p.slug || '', oldPrice: p.oldPrice ? String(p.oldPrice) : '', web: p.web || {}, specEdit: p.specEdit || {} }));
+  const [f, setF] = useState(() => ({ isVisible: p.isVisible, slug: p.slug || '', oldPrice: p.oldPrice ? String(p.oldPrice) : '', web: p.web || {}, specEdit: p.specEdit || {},
+    specialPrice: p.specialPrice ? String(p.specialPrice) : '', ownDiscount: p.ownDiscount ? String(p.ownDiscount) : '', promoFrom: p.promoFrom || '', promoTo: p.promoTo || '' }));
   const [tab, setTab] = useState<L3>('hy');
   const [specs, setSpecs] = useState<SpecInfo | null>(null);
   const [extra, setExtra] = useState('');
@@ -56,10 +66,14 @@ export function ProductWeb({ p, price, onSaved }: { p: WebFields; price: number 
   const save = async () => {
     setBusy(true); setMsg(''); setErr('');
     try {
-      await api(`/admin/products/${p.id}/web`, { method: 'PATCH', body: JSON.stringify({ ...f, oldPrice: f.oldPrice.trim() === '' ? null : Number(f.oldPrice.replace(/\s/g, '')) }) });
+      await api(`/admin/products/${p.id}/web`, { method: 'PATCH', body: JSON.stringify({ ...f, oldPrice: f.oldPrice.trim() === '' ? null : Number(f.oldPrice.replace(/\s/g, '')),
+        specialPrice: special || null, ownDiscount: disc || null, promoFrom: f.promoFrom || null, promoTo: f.promoTo || null }) });
       setMsg(tx('saved')); onSaved?.();
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
+  const special = Number(f.specialPrice.replace(/\s/g, ''));
+  const disc = Number(f.ownDiscount.replace(',', '.'));
+  const promoPrice = !price ? null : special > 0 && special < price ? special : disc >= 1 && disc <= 90 ? Math.round(price * (100 - disc) / 10000) * 100 : null;
   const [aiBusy, setAiBusy] = useState(false);
   const fillAi = async () => {
     const has = (['desc', 'title', 'meta'] as const).some((k) => LANGS.some(([l]) => f.web[k]?.[l]));
@@ -111,6 +125,16 @@ export function ProductWeb({ p, price, onSaved }: { p: WebFields; price: number 
         <label>{tx('old')}<input inputMode="numeric" value={f.oldPrice} onChange={(e) => setF({ ...f, oldPrice: e.target.value })} />
           <small className={old && price && old <= price ? 'error' : 'muted'}>{tx('oldHint')}</small></label>
       </div>
+      <h2>{tx('promo')}</h2>
+      <div className="cu-grid">
+        <label>{tx('special')}<input inputMode="numeric" value={f.specialPrice} onChange={(e) => setF({ ...f, specialPrice: e.target.value.replace(/[^\d\s]/g, '') })} />
+          <small className={special && price && special >= price ? 'error' : 'muted'}>{tx(special && price && special >= price ? 'specialBad' : 'specialHint')}</small></label>
+        <label>{tx('disc')}<input inputMode="decimal" value={f.ownDiscount} onChange={(e) => setF({ ...f, ownDiscount: e.target.value.replace(/[^\d.,]/g, '') })} />
+          <small className="muted">{tx('discHint')}</small></label>
+        <label>{tx('from')}<input type="date" value={f.promoFrom} max={f.promoTo || undefined} onChange={(e) => setF({ ...f, promoFrom: e.target.value })} /></label>
+        <label>{tx('to')}<input type="date" value={f.promoTo} min={f.promoFrom || undefined} onChange={(e) => setF({ ...f, promoTo: e.target.value })} /></label>
+      </div>
+      <p className="muted small">{price ? <>{tx('now')}: <b>{num(price)} ֏</b>{promoPrice ? <> → {tx('onSite')} <b>{num(promoPrice)} ֏</b></> : null}. </> : null}{tx('promoNote')}</p>
       <div className="seg" role="tablist" style={{ display: 'flex', gap: 6 }}>
         {LANGS.map(([l, n]) => (
           <button type="button" key={l} className={tab === l ? '' : 'ghost'} onClick={() => setTab(l)}

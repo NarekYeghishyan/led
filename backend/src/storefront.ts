@@ -18,7 +18,7 @@ import { identify } from './photos';
 import { autoOrder, autoShow } from './led-filters';
 import { facetMatch, facetValues, FILTER_ONLY, otherOf, SPEC_GROUPS, SPECS, SPEC_KEYS, specNum, specsOf } from './specs';
 import { loadSpecEdits, specEditsOf } from './spec-edits';
-import { BASE_PRICE, SELLABLE, SITE_PRICE } from './price';
+import { OLD_PRICE, ON_SALE, SELLABLE, SITE_PRICE, SPECIAL_ON } from './price';
 import { norm, search } from './search';
 
 const LOW_STOCK = 3; // "last N" on the site
@@ -28,7 +28,7 @@ const VISIBLE = SELLABLE;
  *  With a discount, "oldPrice" = the base price (or a higher manual old price). */
 const PUBLIC_COLS = `p.id, p.external_id AS "code", p.name, p.slug AS "customSlug", p.unit, p.quantity, p.images, p.barcode,
   p.web_description AS "description", p.seo_title AS "seoTitle", p.seo_description AS "seoDescription", p.weight, p.web,
-  CASE WHEN p.discount_pct > 0 THEN GREATEST(COALESCE(p.old_price, 0), ${BASE_PRICE}) ELSE p.old_price END AS "oldPrice"`;
+  ${OLD_PRICE} AS "oldPrice", ${SPECIAL_ON} AS "special"`;
 
 // ---------------------------------------------------------------- slugs
 
@@ -98,7 +98,7 @@ const stockOf = (qty: number): { qty: number; state: StockState } => {
 const SORTS = ['default', 'cheap', 'expensive', 'new', 'name'] as const;
 type Sort = (typeof SORTS)[number];
 
-type Row = { id: number; code: number; name: string; price: number; quantity: number; hasImg: boolean };
+type Row = { id: number; code: number; name: string; price: number; quantity: number; hasImg: boolean; sale: boolean };
 
 @Controller('shop')
 export class StorefrontController {
@@ -172,8 +172,8 @@ export class StorefrontController {
   // ---------------------------------------------------------------- list
 
   /**
-   * GET /api/shop/products?cat=section/group/sub&q=words&brand=Lenovo,HP&min=&max=&sort=&page=&limit=
-   * → { items, total, page, pages, limit, facets: { brands, price }, category: { path, children } | null }
+   * GET /api/shop/products?cat=section/group/sub&q=words&brand=Lenovo,HP&min=&max=&sale=1&sort=&page=&limit=
+   * → { items, total, page, pages, limit, facets: { brands, price, sale }, category: { path, children } | null }
    * Facets ignore their own filter (brand counts ignore the brand filter, the price range ignores min/max).
    */
   @Get('products')
@@ -218,7 +218,7 @@ export class StorefrontController {
     }
     let rows: Row[] = (await this.ds.query(
       `SELECT p.id, p.external_id AS code, p.name, ${SITE_PRICE} AS price, p.quantity::float AS quantity,
-         (jsonb_array_length(p.images) > 0) AS "hasImg"
+         (jsonb_array_length(p.images) > 0) AS "hasImg", ${ON_SALE} AS sale
        FROM products p WHERE ${where.join(' AND ')}`, params))
       .map((r: Row) => ({ ...r, price: Number(r.price) }))
       .filter((r: Row) => r.price > 0);
@@ -234,6 +234,10 @@ export class StorefrontController {
       score = r.hits; fix = r.fix;
       rows = rows.filter((x) => r.hits.has(x.id));
     }
+    // "discounts and special prices" filter: its count ignores the filter itself, every other count follows it
+    const onlySale = qs.sale === '1';
+    const beforeSale = rows;
+    if (onlySale) rows = rows.filter((r) => r.sale);
     const words = q.trim() ? [q] : [];
 
     // brand / price filters + facets (brand comes from the name: the Access brand column is empty)
@@ -288,6 +292,7 @@ export class StorefrontController {
         brands: [...brandCount].map(([v, n]) => ({ v, n })).sort((a, b) => b.n - a.n || a.v.localeCompare(b.v)),
         price: { min: Number.isFinite(lo) ? lo : 0, max: hi },
         specs: specFacets,
+        sale: beforeSale.filter((r) => r.sale && inPrice(r) && inBrand(r) && inSpecs(r)).length,
         cats: score || want.size ? await this.catFacet(hit.map((r) => r.id)) : [],
       },
       category, fix,
@@ -396,7 +401,7 @@ export class StorefrontController {
     await loadHyNames(this.ds);
     return ids.map((id) => byId.get(id)).filter((r): r is NonNullable<typeof r> => !!r).map((r) => ({
       code: r.code, slug: slugOf(r), name: r.name, nameHy: hyOf(r.code), brand: brandOf(r.name), price: Number(r.price), unit: r.unit,
-      stock: stockOf(r.quantity), image: r.images?.[0] ?? null, section: sectionOf(r.id), oldPrice: oldOf(r.oldPrice, Number(r.price)),
+      stock: stockOf(r.quantity), image: r.images?.[0] ?? null, section: sectionOf(r.id), oldPrice: oldOf(r.oldPrice, Number(r.price)), special: !!r.special,
       specs: cardSpecs(r.name, allSpecs),
     }));
   }
@@ -549,7 +554,7 @@ export class StorefrontController {
       stock: stockOf(p.quantity), images: p.images || [], barcode: fix('_barcode', p.barcode),
       other: fix('_other', otherOf(p.name, specsOf(p.name))),
       description: p.description || null, seoTitle: p.seoTitle || null, seoDescription: p.seoDescription || null,
-      web: p.web || {}, oldPrice: oldOf(p.oldPrice, Number(p.price)),
+      web: p.web || {}, oldPrice: oldOf(p.oldPrice, Number(p.price)), special: !!p.special,
       weight: fix('_weight', p.weight), section: best?.[0]?.slug ?? null,
       specs: Object.entries(specsOf(p.name)).filter(([k]) => !FILTER_ONLY.has(k)).sort(([a], [b]) => SPEC_KEYS.indexOf(a) - SPEC_KEYS.indexOf(b)).map(([k, v]) => ({ k, v, names: SPECS[k].names, group: SPECS[k].group })), groups: SPEC_GROUPS, breadcrumb: best ? this.crumbs(best) : [], similar,
     };

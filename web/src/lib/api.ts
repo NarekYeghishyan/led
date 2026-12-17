@@ -20,6 +20,8 @@ export interface ProductCard {
   stock: { qty: number; state: StockState }; image: string | null; section: string | null;
   specs?: { k: string; v: string; names: string[] }[];
   oldPrice?: number | null;
+  /** the admin's special price is in force (API since 2026-12-17) */
+  special?: boolean;
 }
 export interface Crumb { slug: string; path: string; name: string[] }
 /** Spec filter from the API: key, label [ru, hy, en], values with counts (counts ignore the key's own selection). */
@@ -27,7 +29,7 @@ export interface SpecFacet { k: string; names: string[]; values: { v: string; n:
 export interface Spec { k: string; v: string; names: string[]; group: string }
 export interface ProductList {
   items: ProductCard[]; total: number; page: number; pages: number; limit: number; sort: string;
-  facets: { brands: { v: string; n: number }[]; price: { min: number; max: number }; specs: SpecFacet[];
+  facets: { brands: { v: string; n: number }[]; price: { min: number; max: number }; specs: SpecFacet[]; sale?: number;
     cats?: { path: string; name: string[]; n: number }[] };
   /** search: the corrected query when words were replaced (typos) */
   fix?: string | null;
@@ -69,6 +71,7 @@ export interface ProductDetail {
   /** admin web texts per language: desc, title (SEO), meta (SEO description) */
   web?: Partial<Record<'desc' | 'title' | 'meta', Partial<Record<'hy' | 'ru' | 'en', string>>>>;
   oldPrice?: number | null;
+  special?: boolean;
 }
 /** admin text in the visitor's language, else hy → ru → en, else the old single-language field */
 export const webText = (p: ProductDetail, k: 'desc' | 'title' | 'meta', lang: 'hy' | 'ru' | 'en', old: string | null) => {

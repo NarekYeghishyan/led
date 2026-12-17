@@ -57,7 +57,12 @@ export class Product {
   /** { desc, title, meta: { hy, ru, en } } — description, SEO title, meta description per language (product-web.ts) */
   @Column({ type: 'jsonb', default: {} }) web: Record<string, Record<string, string>>;
   @Column({ name: 'old_price', type: 'numeric', precision: 14, scale: 2, nullable: true, transformer: numeric }) oldPrice: number | null; // ֏
-  @Column({ name: 'discount_pct', type: 'numeric', precision: 5, scale: 2, default: 0, transformer: numeric }) discountPct: number; // category discount %, set by discounts.ts
+  @Column({ name: 'discount_pct', type: 'numeric', precision: 5, scale: 2, default: 0, transformer: numeric }) discountPct: number; // discount % in force today (own or rule), set by discounts.ts
+  @Column({ name: 'special_price', type: 'numeric', precision: 14, scale: 2, nullable: true, transformer: numeric }) specialPrice: number | null; // ֏, with the period below
+  @Column({ name: 'own_discount', type: 'numeric', precision: 5, scale: 2, nullable: true, transformer: numeric }) ownDiscount: number | null; // %
+  @Column({ name: 'promo_from', type: 'date', nullable: true }) promoFrom: string | null; // period of specialPrice / ownDiscount, both days included
+  @Column({ name: 'promo_to', type: 'date', nullable: true }) promoTo: string | null;
+  @Column({ name: 'special_now', type: 'numeric', precision: 14, scale: 2, nullable: true, transformer: numeric }) specialNow: number | null; // special price in force today, set by discounts.ts
   /** admin corrections of the parsed specs: { key: value | '' (hide) } */
   @Column({ name: 'spec_edit', type: 'jsonb', default: {} }) specEdit: Record<string, string>;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt: Date;

@@ -4,7 +4,7 @@ import { DataSource } from 'typeorm';
 import { JwtGuard } from './auth';
 import { Category, ChangeLog, Currency, Product, SyncLog } from './entities';
 import { agentState } from './sync';
-import { SITE_PRICE } from './price';
+import { ON_SALE, PCT_ON, SITE_PRICE, SPECIAL_ON } from './price';
 import { brandOf } from './storefront';
 import { loadSpecEdits } from './spec-edits';
 
@@ -32,7 +32,8 @@ export class AdminController {
         'p.brand AS brand', 'p.unit AS unit', 'p.price::float AS price', 'p.quantity::float AS quantity',
         'p.discontinued AS discontinued', 'p.in_price_list AS "inPriceList"', 'p.is_visible AS "isVisible"',
         'p.deleted_at AS "deletedAt"', 'p.synced_at AS "syncedAt"',
-        `NULLIF(${AMD}, 0)::float AS "priceAmd"`, 'p.discount_pct::float AS "discountPct"', 'p.old_price::float AS "oldPrice"',
+        `NULLIF(${AMD}, 0)::float AS "priceAmd"`, 'p.discount_pct::float AS "discountPct"', 'p.old_price::float AS "oldPrice"', `${SPECIAL_ON} AS "specialOn"`,
+        'p.promo_to::text AS "promoTo"',
         'p.category_external_id AS "categoryExternalId"', 'c.name AS "categoryName"', 'cur.name AS "currencyName"',
         `(CASE WHEN m.data->>'ЦенаПрайса' ~ '^-?[0-9]+([.][0-9]+)?$' THEN (m.data->>'ЦенаПрайса')::float END) AS "priceList"`, `(CASE WHEN m.data->>'Диллерская цена1' ~ '^-?[0-9]+([.][0-9]+)?$' THEN (m.data->>'Диллерская цена1')::float END) AS "dealerPrice1"`,
         // main site category (an exact/leaf one first; manual > AI > rule) + how many the product has (product-categories.ts)
@@ -50,12 +51,13 @@ export class AdminController {
     if (q.photos === 'yes') qb.andWhere(`p.images <> '[]'::jsonb`);
     else if (q.photos === 'no') qb.andWhere(`p.images = '[]'::jsonb`);
     else if (q.photos === 'new') qb.andWhere(`p.images = '[]'::jsonb AND NOT EXISTS (SELECT 1 FROM product_photo_jobs j WHERE j.product_id = p.id)`);
-    // "Старая цена": crossed-out price on the site — a manual old price above the site price, or a category discount
-    const OLD = `(p.discount_pct > 0 OR COALESCE(p.old_price > ${AMD}, false))`;
-    if (q.old === 'yes') qb.andWhere(OLD);
-    else if (q.old === 'no') qb.andWhere(`NOT ${OLD}`);
+    // "Скидка / спеццена": what makes the crossed-out price on the site (price.ts); planned = its own promo starts later
+    if (q.old === 'yes') qb.andWhere(ON_SALE);
+    else if (q.old === 'no') qb.andWhere(`NOT ${ON_SALE}`);
+    else if (q.old === 'special') qb.andWhere(SPECIAL_ON);
+    else if (q.old === 'planned') qb.andWhere(`(p.special_price > 0 OR p.own_discount > 0) AND p.promo_from > (now() AT TIME ZONE 'Asia/Yerevan')::date`);
     else if (q.old === 'manual') qb.andWhere(`p.old_price > ${AMD}`);
-    else if (q.old === 'discount') qb.andWhere('p.discount_pct > 0');
+    else if (q.old === 'discount') qb.andWhere(PCT_ON);
     if (q.categoryId) qb.andWhere('p.category_external_id = :cat', { cat: Number(q.categoryId) });
     if (q.siteCat === 'none') qb.andWhere('NOT EXISTS (SELECT 1 FROM product_site_categories x WHERE x.product_id = p.id)');
     else if (Number(q.siteCat)) {

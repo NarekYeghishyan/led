@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
-import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   api, auth, makeFmt, type Category, type ChangeRow, type MirrorPage, type MirrorTable, type Paged, type ProductRow, type Stats, type SyncLogRow,
 } from './api';
@@ -152,7 +152,7 @@ export function ProductsPage() {
   const brandSel = (params.get('brand') || '').split(',').filter(Boolean);
   const stockL: Record<string, string> = { in: t('products.inStock'), out: t('products.outOfStock') };
   const photoL: Record<string, string> = { yes: t('products.withPhotos'), no: t('products.noPhotos'), new: t('products.noPhotosNew') };
-  const oldL: Record<string, string> = { yes: px('oldYes'), manual: px('oldManual'), discount: px('oldDisc'), no: px('oldNo') };
+  const oldL: Record<string, string> = { yes: px('oldYes'), special: px('oldSpecial'), planned: px('oldPlanned'), manual: px('oldManual'), discount: px('oldDisc'), no: px('oldNo') };
   const discL: Record<string, string> = { '0': t('products.activeOnly'), '1': t('products.discOnly') };
   const siteCatName = (v: string) => v === 'none' ? t('products.noSiteCat') : (() => { const c = siteCats.ordered.find((x) => String(x.c.id) === v)?.c; return c ? c.nameRu || c.nameEn : v; })();
   const chips: { k: string; label: string; off: () => void }[] = [
@@ -166,6 +166,14 @@ export function ProductsPage() {
     ...(params.get('old') ? [{ k: 'o', label: `${px('old')}: ${oldL[params.get('old')!] || ''}`, off: () => set({ old: '' }) }] : []),
     ...(params.get('discontinued') ? [{ k: 'd', label: discL[params.get('discontinued')!] || '', off: () => set({ discontinued: '' }) }] : []),
   ];
+  // ticked products (kept while paging) → a new discount rule; without ticks: the chosen brands / site category
+  const [sel, setSel] = useState<Set<number>>(new Set());
+  const nav = useNavigate();
+  const tick = (codes: number[], on: boolean) => setSel((s) => { const n = new Set(s); for (const c of codes) on ? n.add(c) : n.delete(c); return n; });
+  const onPage = data?.items.map((p) => p.externalId) ?? [];
+  const pageOn = onPage.length > 0 && onPage.every((c) => sel.has(c));
+  const ruleBrands = brandSel.filter((b) => b !== '-');
+  const ruleCat = Number(params.get('siteCat')) || 0;
   const resetAll = () => { setSearch(''); const n = new URLSearchParams(); for (const k of ['sort', 'dir', 'limit']) if (params.get(k)) n.set(k, params.get(k)!); setParams(n); };
 
   return (
@@ -219,7 +227,7 @@ export function ProductsPage() {
           <Field label={px('old')}>
             <select value={params.get('old') || ''} onChange={(e) => set({ old: e.target.value })} className={params.get('old') ? 'on' : ''}>
               <option value="">{px('oldAny')}</option>
-              {(['yes', 'manual', 'discount', 'no'] as const).map((v) => <option key={v} value={v}>{oldL[v]}</option>)}
+              {(['yes', 'special', 'discount', 'manual', 'planned', 'no'] as const).map((v) => <option key={v} value={v}>{oldL[v]}</option>)}
             </select>
           </Field>
           <Field label={px('status')}>
@@ -247,6 +255,12 @@ export function ProductsPage() {
             <input type="checkbox" checked={params.get('deleted') === '1'} onChange={(e) => set({ deleted: e.target.checked ? '1' : '' })} />
             {t('products.showRemoved')}
           </label>
+          {sel.size > 0
+            ? <><button type="button" onClick={() => nav('/discounts', { state: { codes: [...sel] } })}>{px('selDisc')} ({sel.size})</button>
+              <button type="button" className="ghost" onClick={() => setSel(new Set())}>{px('clear')}</button></>
+            : (ruleBrands.length > 0 || ruleCat > 0) && (
+              <button type="button" className="ghost" onClick={() => nav('/discounts', { state: { brands: ruleBrands, categoryIds: ruleCat ? [ruleCat] : [] } })}>
+                {px('discFor')}: {[...ruleBrands, ...(ruleCat ? [siteCatName(String(ruleCat))] : [])].join(', ')}</button>)}
           {chips.length > 0 && <button type="button" className="ghost pf-reset" onClick={resetAll}>{px('reset')}</button>}
         </div>
       </div>
@@ -255,6 +269,7 @@ export function ProductsPage() {
         <table>
           <thead>
             <tr>
+              <th><input type="checkbox" aria-label={px('selDisc')} checked={pageOn} onChange={(e) => tick(onPage, e.target.checked)} /></th>
               {COLS.map((c) => (
                 <th key={c.key} className={`${c.num ? 'num' : ''} ${c.sort ? 'sortable' : ''}`}
                   onClick={() => c.sort && set({ sort: c.sort, dir: sort === c.sort && dir === 'asc' ? 'desc' : 'asc' })}>
@@ -266,6 +281,7 @@ export function ProductsPage() {
           <tbody>
             {data?.items.map((p) => (
               <tr key={p.id} className={p.deletedAt ? 'removed' : ''}>
+                <td><input type="checkbox" aria-label={`${p.externalId}`} checked={sel.has(p.externalId)} onChange={(e) => tick([p.externalId], e.target.checked)} /></td>
                 <td data-label={t('col.code')} className="num">{p.externalId}</td>
                 <td data-label={t('col.name')} className="title"><Link to={`/products/${p.id}`}>{p.name || '—'}</Link>{p.discontinued && <span className="tag">{t('products.discontinued')}</span>}</td>
                 <td data-label={t('col.barcode')} className="mono">{p.barcode || '—'}</td>
@@ -277,7 +293,7 @@ export function ProductsPage() {
                 <td data-label={t('col.brand')}>{p.brand || '—'}</td>
                 <td data-label={t('col.price')} className="num">{fmt.num(p.price)} <span className="muted">{curSym(p.currencyName)}</span></td>
                 <td data-label={t('col.priceAmd')} className="num">{p.priceAmd == null ? '—' : fmt.num(p.priceAmd, 0)}
-                  {p.discountPct ? <span className="tag ok" title={t('col.priceAmd')}>−{fmt.num(p.discountPct, 0)}%</span>
+                  {p.specialOn ? <span className="tag ok" title={p.promoTo ? `→ ${p.promoTo.split('-').reverse().join('.')}` : ''}>{px('oldSpecial')}</span> : p.discountPct ? <span className="tag ok" title={t('col.priceAmd')}>−{fmt.num(p.discountPct, 0)}%</span>
                     : p.oldPrice && p.priceAmd != null && p.oldPrice > p.priceAmd ? <><br /><s className="muted small">{fmt.num(p.oldPrice, 0)}</s></> : null}</td>
                 <td data-label={t('f.priceListPrice')} className="num">{p.priceList === null ? '—' : fmt.num(p.priceList)}</td>
                 <td data-label={t('f.dealerPrice1')} className="num">{p.dealerPrice1 === null ? '—' : fmt.num(p.dealerPrice1)}</td>
@@ -285,7 +301,7 @@ export function ProductsPage() {
                 <td data-label={t('col.updated')} className="muted">{fmt.ago(p.syncedAt)}</td>
               </tr>
             ))}
-            {data && !data.items.length && <tr><td colSpan={COLS.length} className="empty">{t('common.nothing')}</td></tr>}
+            {data && !data.items.length && <tr><td colSpan={COLS.length + 1} className="empty">{t('common.nothing')}</td></tr>}
           </tbody>
         </table>
       </div>
@@ -310,7 +326,7 @@ interface ProductFull {
   syncedAt: string | null; createdAt: string; categoryExternalId: number | null; currencyExternalId: number | null;
   category: { name: string } | null; currency: { name: string } | null;
   slug: string | null; isVisible: boolean; images: string[]; webDescription: string | null;
-  web: WebFields['web']; oldPrice: number | null; specEdit: Record<string, string>;
+  web: WebFields['web']; oldPrice: number | null; specialPrice: number | null; ownDiscount: number | null; promoFrom: string | null; promoTo: string | null; specEdit: Record<string, string>;
   priceList: number | null; dealerPrice1: number | null; dealerPrice2: number | null;
 }
 
@@ -356,7 +372,7 @@ export function ProductPage() {
           <dl>{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
           <p className="muted small">{t('product.lastSynced', { synced: fmt.date(p.syncedAt), created: fmt.date(p.createdAt) })}</p>
         </section>
-        <ProductWeb p={p} price={null} />
+        <ProductWeb p={p} price={p.priceList} />
       </div>
       <ProductSiteCats id={p.id} />
       <ProductPhotos id={p.id} images={p.images || []} />

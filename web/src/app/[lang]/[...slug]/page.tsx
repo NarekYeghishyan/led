@@ -38,7 +38,7 @@ const load = cache(async (lang: Lang, slug: string[], sp: SP) => {
   let data: ProductList;
   try {
     data = await getProducts({ ...Object.fromEntries(Object.entries(q.specs).map(([k, v]) => [k, v.join(',')])),
-      cat: path.join('/'), brand: q.brand.join(','), min: q.min, max: q.max, sort: q.sort, page: q.page, limit: PER_PAGE });
+      cat: path.join('/'), brand: q.brand.join(','), min: q.min, max: q.max, sale: q.sale ? 1 : undefined, sort: q.sort, page: q.page, limit: PER_PAGE });
   } catch (e) {
     if (e instanceof NotFound) return unknown();
     throw e;
@@ -82,6 +82,7 @@ export default async function CategoryPage({ params, searchParams }: P) {
       return vs.map((v) => ({ label: `${f ? `${pick(f.names, lang)}: ` : ''}${specValue(lang, k, v)}`, change: withSpec(q, k, v) }));
     }),
     ...(q.min || q.max ? [{ label: `${q.min ? money(q.min) : '0'} — ${q.max ? money(q.max) : '∞'}`, change: { min: undefined, max: undefined } }] : []),
+    ...(q.sale ? [{ label: t(lang, 'saleOnly'), change: { sale: undefined } }] : []),
   ];
 
   const crumbs = [{ name: t(lang, 'home'), url: '/' }, ...cat.path.map((c) => ({ name: pick(c.name, lang), url: href(lang, `/${c.path}`) }))];
@@ -104,7 +105,7 @@ export default async function CategoryPage({ params, searchParams }: P) {
         <div><h1 id="catTitle">{name}</h1><p><b id="catCount">{data.total}</b> <span>{t(lang, 'products')}</span></p></div>
       </div>
       <div className="cat-body">
-        <Filters lang={lang} base={base} q={q} brands={data.facets.brands} price={data.facets.price} specs={data.facets.specs} total={data.total}>
+        <Filters lang={lang} base={base} q={q} brands={data.facets.brands} price={data.facets.price} specs={data.facets.specs} sale={data.facets.sale} total={data.total}>
           <Tree lang={lang} cats={cats} path={path} />
         </Filters>
         <div className="results">

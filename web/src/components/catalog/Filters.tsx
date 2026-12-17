@@ -13,8 +13,8 @@ const closeDrawer = () => document.body.classList.remove('flt-open');
  * renders the result. On phones the panel is a full-screen drawer (body.flt-open, CSS from responsive.html) opened by
  * the toolbar's "Filters" button.
  */
-export function Filters({ lang, base, q, brands, price, specs = [], total, children }: {
-  lang: Lang; base: string; q: CatQuery; brands: { v: string; n: number }[]; price: { min: number; max: number }; specs?: SpecFacet[]; total: number;
+export function Filters({ lang, base, q, brands, price, specs = [], sale = 0, total, children }: {
+  lang: Lang; base: string; q: CatQuery; brands: { v: string; n: number }[]; price: { min: number; max: number }; specs?: SpecFacet[]; sale?: number; total: number;
   children?: React.ReactNode;
 }) {
   const router = useRouter();
@@ -39,6 +39,12 @@ export function Filters({ lang, base, q, brands, price, specs = [], total, child
         <a href={base + toSearch({ q: q.q, brand: [], specs: {} })}
           onClick={(e) => { e.preventDefault(); router.push(base + toSearch({ q: q.q, brand: [], specs: {} }), { scroll: false }); }}>{t(lang, 'reset')}</a>
       </div>
+      {sale > 0 || q.sale ? (
+        <label className="ck ck-sale">
+          <input type="checkbox" checked={!!q.sale} onChange={() => go({ sale: q.sale ? undefined : true })} />
+          <span>{t(lang, 'saleOnly')}</span><em>{sale}</em>
+        </label>
+      ) : null}
       <details open>
         <summary>{t(lang, 'price')}</summary>
         <form className="price" onSubmit={(e) => { e.preventDefault(); applyPrice(); }}>

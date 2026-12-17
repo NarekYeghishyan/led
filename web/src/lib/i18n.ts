@@ -71,6 +71,8 @@ const T = {
   categories: ['Բաժիններ', 'Категории', 'Categories'],
   filters: ['Ֆիլտրեր', 'Фильтры', 'Filters'],
   reset: ['Մաքրել', 'Сбросить', 'Reset'],
+  saleOnly: ['Զեղչեր և հատուկ գներ', 'Скидки и спеццены', 'Discounts and special prices'],
+  specialPrice: ['Հատուկ գին', 'Специальная цена', 'Special price'],
   price: ['Գին, ֏', 'Цена, ֏', 'Price, ֏'],
   priceFrom: ['սկսած', 'от', 'from'],
   priceTo: ['մինչև', 'до', 'to'],

@@ -57,7 +57,7 @@ export interface ProductRow {
   unit: string | null; price: number | null; quantity: number; discontinued: boolean;
   inPriceList: boolean; isVisible: boolean; deletedAt: string | null; syncedAt: string | null;
   categoryExternalId: number | null; categoryName: string | null; currencyName: string | null;
-  priceList: number | null; dealerPrice1: number | null; priceAmd: number | null; discountPct?: number; oldPrice?: number | null;
+  priceList: number | null; dealerPrice1: number | null; priceAmd: number | null; discountPct?: number; oldPrice?: number | null; specialOn?: boolean; promoTo?: string | null;
   siteCat: SiteCatLink | null; siteCatCount: number;
 }
 /** A product's place in a site category (backend product-categories.ts): who put it there and how sure the AI was. */

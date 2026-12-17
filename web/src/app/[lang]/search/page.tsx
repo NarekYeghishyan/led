@@ -41,7 +41,7 @@ export default async function SearchPage({ params, searchParams }: P) {
   }
   const specs = Object.fromEntries(Object.entries(q.specs).map(([k, v]) => [k, v.join(',')]));
   const [data, all]: [ProductList, ProductList] = await Promise.all([
-    getProducts({ ...specs, q: q.q, cat: q.cat, brand: q.brand.join(','), min: q.min, max: q.max, sort: q.sort, page: q.page, limit: PER_PAGE }),
+    getProducts({ ...specs, q: q.q, cat: q.cat, brand: q.brand.join(','), min: q.min, max: q.max, sale: q.sale ? 1 : undefined, sort: q.sort, page: q.page, limit: PER_PAGE }),
     q.cat ? getProducts({ q: q.q, limit: 1 }) : Promise.resolve(null as unknown as ProductList),
   ]).catch(() => [null, null] as unknown as [ProductList, ProductList]);
   if (!data) {
@@ -57,6 +57,7 @@ export default async function SearchPage({ params, searchParams }: P) {
       return vs.map((v) => ({ label: `${f ? `${pick(f.names, lang)}: ` : ''}${specValue(lang, k, v)}`, change: withSpec(q, k, v) }));
     }),
     ...(q.min || q.max ? [{ label: `${q.min ? money(q.min) : '0'} — ${q.max ? money(q.max) : '∞'}`, change: { min: undefined, max: undefined } }] : []),
+    ...(q.sale ? [{ label: t(lang, 'saleOnly'), change: { sale: undefined } }] : []),
   ];
 
   return (
@@ -80,7 +81,7 @@ export default async function SearchPage({ params, searchParams }: P) {
         </div>
       ) : null}
       <div className="cat-body">
-        <Filters lang={lang} base={base} q={q} brands={data.facets.brands} price={data.facets.price} specs={data.facets.specs} total={data.total} />
+        <Filters lang={lang} base={base} q={q} brands={data.facets.brands} price={data.facets.price} specs={data.facets.specs} sale={data.facets.sale} total={data.total} />
         <div className="results">
           <Toolbar lang={lang} base={base} q={q} chips={chips} />
           <FiltersButton lang={lang} count={chips.length} />
