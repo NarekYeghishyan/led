@@ -242,7 +242,7 @@ export class SiteCategoriesController {
   }
 }
 
-/** Public: the visible tree for the site menus. Compact keys: s slug, n [ru,hy,en], i icon, g [viewBox, svg] of the icon, p promo [ru,hy,en], k product count, c children. */
+/** Public: the visible tree for the site menus, only categories with products on the site. Compact keys: s slug, n [ru,hy,en], i icon, g [viewBox, svg] of the icon, p promo [ru,hy,en], k product count, c children. */
 @Controller('shop')
 export class SiteCategoriesPublicController {
   constructor(@InjectDataSource() private ds: DataSource) {}
@@ -260,12 +260,13 @@ export class SiteCategoriesPublicController {
          COALESCE(cnt.k, 0) AS k
        FROM site_categories c LEFT JOIN cnt ON cnt.root = c.id LEFT JOIN site_icons i ON i.key = c.icon AND c.parent_id IS NULL
        WHERE c.is_visible ORDER BY c.sort, c.id`);
-    // k = sellable products (same rule as storefront VISIBLE) placed in the category or below it; only when > 0
+    // k = sellable products (same rule as storefront VISIBLE) placed in the category or below it. Categories without any are left out (owner, 2026-12-17): they come
+    // back by themselves with the first product; their pages still open by a direct link.
     type Node = { s: string; n: string[]; i?: string; g?: [string, string]; p?: string[]; k?: number; c?: Node[] };
     const kids = new Map<number | null, typeof rows>();
     for (const r of rows) kids.set(r.parent_id, [...(kids.get(r.parent_id) || []), r]);
     const or = (...v: (string | null)[]) => v.find((x) => x) || '';
-    const build = (parent: number | null): Node[] => (kids.get(parent) || []).map((r) => {
+    const build = (parent: number | null): Node[] => (kids.get(parent) || []).filter((r) => r.k > 0).map((r) => {
       const n: Node = { s: r.slug, n: [or(r.name_ru, r.name_en, r.name_hy), or(r.name_hy, r.name_ru), or(r.name_en, r.name_ru)] };
       if (parent === null) {
         n.i = r.icon || 'pc';
