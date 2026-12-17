@@ -938,3 +938,11 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   led.am ranges in the filter; `MULTI` keys ("USB / Bluetooth") count under each value. Token words: web `TOKENS` in i18n.ts **and** seo-texts.ts.
   Checked against led.am's own values per product: differences are led.am typing errors (wireless M185 = "wired"…), the name wins.
   Unparsed in-stock products 477 → 413. Images before `/root/led-api-web-image-before-ledspecs-*.txt`. Deployed.
+- 2026-12-17 — **Specs as on led.am, part 2** (`specs.ts`): unparsed in-stock products 411 → 299. Cables / adapters: `conn` (connectors of both ends, multi),
+  `length` (under 1 m in cm, as led.am). "Тип портов" (`proj_ports`) now also for boards, monitors, video cards, docks, controllers; `video_out` stays only
+  when it has counts (2xHDMI/DP). New keys: `bag_type`, `printer_type`, `paper`, `router_type` (router / access point), `switch_type` (KVM / Rackmount),
+  `hdd` (PCs with SSD + HDD; before, the HDD overwrote the SSD). Monitor contrast = led.am ranges in the filter. `placement` for drives, card readers,
+  controllers, Bluetooth adapters. Card readers: `conn` + `card_type` instead of `usb`. led.am has **no** fields for controllers, USB hubs, docks,
+  enclosures: they reuse existing keys (interface, port types, port count). Not on led.am's value list but added to `conn`: Lightning, Micro USB, USB 4.0, COM.
+  One-digit spec values no longer hide other parts of the "Feature" row. Left in "Feature" on purpose: part codes (X-CS-…, 910-…), dB / CFM, volts,
+  PC12800, Class 10, sRGB %, FreeSync, pad sizes, Mesh / Repeater. Images before: `/root/led-api-web-image-before-ledspecs2-*.txt`. Deployed.
