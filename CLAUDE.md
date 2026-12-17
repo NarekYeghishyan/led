@@ -978,3 +978,5 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   → prices go back by themselves after the last day. SQL in `price.ts` (`SPECIAL_ON`, `PCT_ON`, `OLD_PRICE`, `ON_SALE`). Filters: admin "Скидка / спеццена"; site checkbox "Скидки и спеццены" (`?sale=1`) in categories,
   search and brand pages, shown only when there are such products; "Специальная цена" label like led.am. Migration `Promos1765600000000`. Tested live (23 checks incl. automatic end), test data removed.
   DB backup `/root/led-db-backup-20261217-1634-pre-promos.dump`, images `/root/led-images-before-promos-*.txt`. Deployed.
+- 2026-12-17 — Admin "Категории сайта" → Filters: switching "Автоматически" → "Свой список" ticks exactly what the category page shows now (the parent's list when inherited, else the automatic one);
+  "Свой список" can't be chosen before the specs are loaded (it gave an empty list). "Экран" filter was twice on the Ноутбуки section (led-filters.ts lists are now de-duplicated). Deployed.

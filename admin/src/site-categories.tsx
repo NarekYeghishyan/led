@@ -255,7 +255,7 @@ function Editor({ draft, setDraft, busy, msg, err, onSubmit, onDelete, cats, byI
       <RulesEditor rules={draft.matchRules || []} accessIds={draft.accessCategoryIds} onChange={(matchRules) => set({ matchRules })} />
 
       <CategoryFilters id={draft.id} value={draft.filterKeys ?? null} onChange={(filterKeys) => set({ filterKeys })}
-        inherited={(() => { for (let c = draft.parentId === null ? undefined : byId.get(draft.parentId); c; c = c.parentId === null ? undefined : byId.get(c.parentId)) if (c.filterKeys) return { name: label(c) }; return null; })()} />
+        inherited={(() => { for (let c = draft.parentId === null ? undefined : byId.get(draft.parentId); c; c = c.parentId === null ? undefined : byId.get(c.parentId)) if (c.filterKeys) return { name: label(c), keys: c.filterKeys }; return null; })()} />
 
       {err && <div className="error">{err}</div>}
       {msg && <div className="success">{msg}</div>}

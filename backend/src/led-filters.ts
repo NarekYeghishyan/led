@@ -6,7 +6,7 @@
  */
 import { SPEC_KEYS, SPECS } from './specs';
 
-const w = (s: string) => s.trim().split(/\s+/);
+const w = (s: string) => [...new Set(s.trim().split(/\s+/))]; // no repeats: lists are combined (laptops + LAPTOP)
 const PC = 'cpu socket cores cpu_ghz chipset gpu_chip mem_type ram mhz storage hdd gpu_type gpu_series gpu gaming os psu_w drive lan color';
 const LAPTOP = 'cpu cores cpu_ghz gpu_chip mem_type ram storage gpu_type gpu_series gpu panel gaming screen resolution touch hz os color';
 const DRIVE = 'form iface capacity cache_mb rpm placement max_capacity usb';
