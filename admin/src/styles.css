@@ -680,11 +680,19 @@ a.pc-tile { text-decoration: none; } a.pc-tile:hover { border-color: var(--accen
 .dc-act { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .dc-list { display: grid; gap: 10px; max-width: 1000px; }
 .dc-item { display: flex; gap: 16px; align-items: center; padding: 14px 16px; }
-.dc-item.off { opacity: .6; }
 .dc-pctb { flex: none; min-width: 74px; text-align: center; font-size: 22px; font-weight: 800; color: #fff; background: #E5484D; border-radius: 10px; padding: 10px 8px; }
 .dc-body { flex: 1; min-width: 0; }
-.dc-btns { display: flex; gap: 6px; flex-wrap: wrap; }
-@media (max-width: 700px) { .dc-item { flex-wrap: wrap; } }
+.dc-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.dc-btns button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; padding: 0 14px; font-size: 14px; font-weight: 600;
+  background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 9px; transition: background .15s, border-color .15s, color .15s; }
+.dc-btns svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.dc-btns button:hover:not(:disabled) { background: var(--tint); border-color: var(--accent); color: var(--accent); }
+.dc-btns button.go { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.dc-btns button.go:hover:not(:disabled) { color: var(--accent-ink); filter: brightness(1.08); }
+.dc-btns button.del { color: var(--bad); }
+.dc-btns button.del:hover:not(:disabled) { background: var(--bad); border-color: var(--bad); color: #fff; }
+.dc-item.off { opacity: 1; } .dc-item.off .dc-pctb, .dc-item.off .dc-body { opacity: .55; }
+@media (max-width: 700px) { .dc-item { flex-wrap: wrap; } .dc-btns { width: 100%; } .dc-btns button { flex: 1; } }
 /* result next to a Save button */
 .save-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 16px 0; }
 .save-note { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 8px; font-size: 14px; font-weight: 600; animation: save-in .25s ease; }

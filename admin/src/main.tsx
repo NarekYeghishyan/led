@@ -157,7 +157,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="tables/:name" element={<TablePage />} />
             <Route path="staff" element={<StaffPage />} />
             <Route path="telegram" element={<TelegramPage />} />
-            <Route path="discounts" element={<DiscountsPage />} />
+            <Route path="discounts/:id?" element={<DiscountsPage />} />
             <Route path="credit" element={<CreditPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

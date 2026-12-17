@@ -263,10 +263,10 @@ export function ProductsPage() {
             {t('products.showRemoved')}
           </label>
           {sel.size > 0
-            ? <><button type="button" onClick={() => nav('/discounts', { state: { codes: [...sel] } })}>{px('selDisc')} ({sel.size})</button>
+            ? <><button type="button" onClick={() => nav('/discounts/new', { state: { codes: [...sel] } })}>{px('selDisc')} ({sel.size})</button>
               <button type="button" className="ghost" onClick={() => setSel(new Set())}>{px('clear')}</button></>
             : (ruleBrands.length > 0 || ruleCat > 0) && (
-              <button type="button" className="ghost" onClick={() => nav('/discounts', { state: { brands: ruleBrands, categoryIds: ruleCat ? [ruleCat] : [] } })}>
+              <button type="button" className="ghost" onClick={() => nav('/discounts/new', { state: { brands: ruleBrands, categoryIds: ruleCat ? [ruleCat] : [] } })}>
                 {px('discFor')}: {[...ruleBrands, ...(ruleCat ? [siteCatName(String(ruleCat))] : [])].join(', ')}</button>)}
           {chips.length > 0 && <button type="button" className="ghost pf-reset" onClick={resetAll}>{px('reset')}</button>}
         </div>
