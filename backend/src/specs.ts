@@ -212,6 +212,8 @@ export const facetMatch = (key: string, v: string | undefined, want: Set<string>
 
 const COLORS = ['Black', 'White', 'Silver', 'Gray', 'Grey', 'Blue', 'Red', 'Green', 'Pink', 'Gold', 'Purple', 'Yellow', 'Orange',
   'Graphite', 'Beige', 'Brown', 'Rose', 'Multicolor'];
+const COLORS_RU: [RegExp, string][] = [[/^ч[её]рн(ый|ая|ое)$/i, 'Black'], [/^бел(ый|ая|ое)$/i, 'White'], [/^сер(ый|ая|ое)$/i, 'Gray'], [/^серебрист(ый|ая|ое)$/i, 'Silver'],
+  [/^син(ий|яя|ее)$/i, 'Blue'], [/^красн(ый|ая|ое)$/i, 'Red']];
 const KINDS: [RegExp, string][] = [
   [/^Ноутбук/i, 'laptop'], [/^Моноблок|^Компьютер/i, 'pc'], [/^Монитор/i, 'monitor'], [/^Модуль памяти/i, 'ram'],
   [/^Процессор/i, 'cpu'], [/^Мат\.? ?плата|^Материнская/i, 'board'], [/^Блок питания/i, 'psu'], [/^Накопитель/i, 'ssd'],
@@ -667,6 +669,8 @@ export function parseSpecs(name: string): Specs {
 
   // ---- colour: last part that starts with a known colour
   for (const p of [...parts].reverse()) {
+    if (/switch(es)?$/i.test(p)) continue; // "Red switches" = key switches, not the keyboard's colour
+    const ru = COLORS_RU.find(([re]) => re.test(p)); if (ru) { s.color = ru[1]; break; }
     const c = COLORS.find((x) => new RegExp(`^${x}\\b`, 'i').test(p) || new RegExp(`\\b${x}$`, 'i').test(p));
     if (c && p.length <= 24) { s.color = c === 'Grey' ? 'Gray' : c; break; }
   }
@@ -674,6 +678,13 @@ export function parseSpecs(name: string): Specs {
     const c = COLORS.find((x) => new RegExp(`(?:^|[\\s(,])${x}(?=$|[\\s),])`, 'i').test(all));
     if (c) s.color = c === 'Grey' ? 'Gray' : c;
   }
+  if (!s.color && !['hdd', 'ssd'].includes(kind || '')) { // colour before the brackets: "Корпус XYZ ATOM Black (…)"; not "80+ Gold", not WD "Red" / "Blue" drives
+    const h = name.replace(/\([^()]*\)\s*$/, '').replace(/80\s?\+\s*\w+/g, ' ');
+    const at = COLORS.map((x) => ({ x, i: h.search(new RegExp(`(?<=[\\s\\-/])${x}(?=$|[\\s,/\\-])`, 'i')) })).filter((y) => y.i > 0).sort((a, b) => a.i - b.i)[0];
+    if (at) s.color = at.x === 'Grey' ? 'Gray' : at.x;
+  }
+  if (kind === 'keyboard' && !s.conn && has(/^BT\s?\+\s?2\.4\s?GHz$/i)) s.conn = 'USB / Bluetooth';
+  if (/^Сетевая антенна/i.test(name) && !has(/^Indoor$/i)) s.placement = 'external';
   return s;
 }
 
@@ -708,6 +719,7 @@ const TAKEN: [RegExp, string][] = [
   [/^(\d\s?x\s?)?2\.5"\/3\.5"$/, 'form'], [/^(Audio Ports|Card Reader|HDMI 4K)$/i, 'proj_ports'], [/^(TF|SD|MS|CF)(\/(TF|SD|MS|CF))*( 3\.0)?$/i, 'card_type'], [/^(Internal|External)$/i, 'placement'], [/^USB \d\.\d\/USB-?C$/i, 'conn'],
   [/^(USB|HDMI|DP|VGA|DVI)[\w\s.\-\/]*\s(to|-|->)\s(USB|HDMI|Type|Lightning|Micro|RJ|VGA|DVI|DP)[\w\s.\-\/]*$/i, 'conn'], [/^BT\s?\d\.\d/i, 'conn'], [/^(RJ45|\dx ?RJ45 to \dx ?RJ45)$/i, 'conn'],
   [/^\d+(\.\d+)?\s?c?m$/i, 'length'], [/^(Backpack|Sleeve|Рюкзак|Чехол)$/i, 'bag_type'], [/^Wi-?Fi$|^Wired$|^беспроводной$/i, 'wireless'], [/^(Free\s?)?DOS$|^No\s?OS$/i, 'os'],
+  [/^BT\s?\+\s?2\.4\s?GHz$/i, 'conn'], [/^(ч[её]рн|бел|сер|серебрист|красн)(ый|ая|ое)$|^син(ий|яя|ее)$/i, 'color'],
   [/^S-?\d{4}$/i, 'cooler_socket'], [/^(LCD|A-?RGB)\s+Screen$/i, 'display'], [/^(A-?RGB|RBG|Rainbow|LED( Light)?|(White )?Backlight)$/i, 'rgb'], [/TG$/, 'window'],
   [/^(up to )?(\d+(\.\d)?"?-)?\d+(\.\d+)?"( IPS)?$/i, 'screen'], [/^\d{3,5}\s?DPI$/i, 'dpi'], [/^i[3579]([\s-]\d{4,5}[A-Z]*)?$/i, 'cpu'], [/(SSD|NVMe)$/i, 'storage'], [/HDD$/i, 'hdd'],
   [/^Schuko$|^\dx(French|Universal)/i, 'outlets'], [/^\d{3,5}\s?MHz$/i, 'mhz'], [/^\d{2}:\d$/, 'aspect'],
