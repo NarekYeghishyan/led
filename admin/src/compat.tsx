@@ -64,16 +64,16 @@ export function CompatPage() {
             {k ? tx(k) : tx('all')} {s.items.filter((i) => !k || i.kind === k).length}</button>)}
           <label className="check" style={{ marginLeft: 8 }}><input type="checkbox" checked={gaps} onChange={(e) => setGaps(e.target.checked)} /> {tx('gaps')} ({s.items.filter((i) => i.gaps.length && (!kind || i.kind === kind)).length})</label>
         </div>
-        <div style={{ overflowX: 'auto' }}><table className="tbl">
-          <thead><tr><th>{tx('product')}</th><th>{tx('data')}</th><th>{tx('none')}</th><th>{tx('at')}</th><th /></tr></thead>
+        <div style={{ overflowX: 'auto' }}><table className="tbl" style={{ tableLayout: 'fixed', minWidth: 860 }}>
+          <thead><tr><th style={{ width: '32%' }}>{tx('product')}</th><th style={{ width: '31%' }}>{tx('data')}</th><th>{tx('none')}</th><th style={{ width: 110 }}>{tx('at')}</th><th style={{ width: 140 }} /></tr></thead>
           <tbody>{items.map((i) => (
             <tr key={i.id}>
-              <td style={{ minWidth: 220, verticalAlign: 'top' }}><Link to={`/products/${i.id}`}>{i.name}</Link><div className="muted small">#{i.code}</div></td>
-              <td style={{ minWidth: 280, verticalAlign: 'top' }}>{i.values.map((v) => (
+              <td style={{ whiteSpace: 'normal', verticalAlign: 'top' }}><Link to={`/products/${i.id}`}>{i.name}</Link><div className="muted small">#{i.code}</div></td>
+              <td style={{ whiteSpace: 'normal', verticalAlign: 'top' }}>{i.values.map((v) => (
                 <div key={v.k} className="small"><span className="muted">{name(v.k)}:</span> <b>{v.v}</b>{' '}
                   {v.from === 'ai' && v.src ? <a className="tag" href={v.src} target="_blank" rel="noreferrer" title={v.src}>AI ↗</a> : v.from === 'edit' ? <span className="tag">{tx('edit')}</span> : null}</div>))}</td>
-              <td className="small" style={{ verticalAlign: 'top' }}>{i.gaps.map(name).join(', ') || '—'}</td>
-              <td className="muted small" style={{ verticalAlign: 'top' }}>{i.at ? fmt.date(i.at) : i.gaps.length ? tx('never') : '—'}{i.error && <div className="error">{i.error}</div>}</td>
+              <td className="small" style={{ whiteSpace: 'normal', verticalAlign: 'top' }}>{i.gaps.map(name).join(', ') || '—'}</td>
+              <td className="muted small" style={{ whiteSpace: 'normal', verticalAlign: 'top' }}>{i.at ? fmt.date(i.at) : i.gaps.length ? tx('never') : '—'}{i.error && <div className="error">{i.error}</div>}</td>
               <td style={{ verticalAlign: 'top' }}><button type="button" className="ghost" disabled={running || !s.ai} style={{ padding: '4px 10px', whiteSpace: 'nowrap' }} onClick={() => act('run', { id: i.id })}>{tx('again')}</button></td>
             </tr>))}</tbody>
         </table></div>

@@ -255,7 +255,8 @@ export class CompatAiController {
           values: Object.keys(FIELDS[i.kind]).flatMap((k) => {
             if (e[k] !== undefined) return [{ k, v: e[k], from: 'edit' }];
             if (i.open.includes(k)) return ai[k] ? [{ k, v: ai[k], from: 'ai', src: i.src?.[k] }] : [];
-            return base[k] ? [{ k, v: base[k], from: 'name' }] : [];
+            const own = base[k] || (k === 'video_out' ? base.proj_ports : '');
+            return own ? [{ k, v: own, from: 'name' }] : [];
           }),
           gaps: i.open.filter((k) => !ai[k]),
         };
