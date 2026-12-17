@@ -290,7 +290,7 @@ const COLOR_NAMES: Record<string, [string, string]> = {
   Blue: ['Синий', 'Կապույտ'], Red: ['Красный', 'Կարմիր'], Green: ['Зелёный', 'Կանաչ'], Pink: ['Розовый', 'Վարդագույն'],
   Gold: ['Золотистый', 'Ոսկեգույն'], Purple: ['Фиолетовый', 'Մանուշակագույն'], Yellow: ['Жёлтый', 'Դեղին'],
   Orange: ['Оранжевый', 'Նարնջագույն'], Graphite: ['Графитовый', 'Գրաֆիտագույն'], Beige: ['Бежевый', 'Բեժ'],
-  Brown: ['Коричневый', 'Շագանակագույն'],
+  Brown: ['Коричневый', 'Շագանակագույն'], Rose: ['Розовый', 'Վարդագույն'], Multicolor: ['Разноцветный', 'Բազմագույն'],
 };
 
 /** Words for the neutral tokens of some keys (backend specs.ts): key → token → [hy, ru, en]. */
@@ -301,6 +301,10 @@ const TOKENS: Record<string, Record<string, [string, string, string]>> = {
   power_src: { usb: ['USB-ից', 'От USB', 'USB'], battery: ['Մարտկոցից', 'От аккумуляторов', 'Battery'], mains: ['Էլ. ցանցից', 'От эл. сети', 'Mains'] },
   cool_type: { air: ['Ակտիվ', 'Активное', 'Active (air)'], water: ['Ջրային', 'Водяное', 'Liquid'] },
   cooler_for: { cpu: ['Պրոցեսորի համար', 'Для процессора', 'For CPU'], case: ['Իրանի համար', 'Для корпуса', 'For case'] },
+  bag_type: { backpack: ['Ուսապարկ', 'Рюкзак', 'Backpack'], sleeve: ['Պատյան', 'Чехол', 'Sleeve'], bag: ['Պայուսակ', 'Сумка', 'Bag'], camera: ['Ֆոտո-տեսախցիկի համար', 'Для фото-видеокамер', 'For cameras'] },
+  printer_type: { laserbw: ['Լազերային սև-սպիտակ', 'Лазерный Ч/Б', 'Mono laser'], laserc: ['Լազերային գունավոր', 'Лазерный цветной', 'Colour laser'], laser3: ['Լազերային 3-ը 1-ում', 'Лазерный 3-в-1', 'Laser 3-in-1'], laser4: ['Լազերային 4-ը 1-ում', 'Лазерный 4-в-1', 'Laser 4-in-1'], laserc3: ['Լազերային գունավոր 3-ը 1-ում', 'Лазерный цветной 3-в-1', 'Colour laser 3-in-1'], ink: ['Շիթային գունավոր', 'Струйный цветной', 'Colour inkjet'], ink3: ['Շիթային 3-ը 1-ում', 'Струйный 3-в-1', 'Inkjet 3-in-1'] },
+  router_type: { router: ['Ռոութեր', 'Роутер', 'Router'], ap: ['Մուտքի կետ', 'Точка доступа', 'Access point'] },
+  switch_type: { kvm: ['KVM', 'KVM', 'KVM'], rack: ['Rackmount', 'Rackmount', 'Rackmount'] },
   placement: { internal: ['Ներքին', 'Внутренний', 'Internal'], external: ['Արտաքին', 'Внешний', 'External'] },
 };
 
@@ -308,6 +312,7 @@ export function specValue(lang: Lang, k: string, v: string) {
   const tok = TOKENS[k]?.[v];
   if (tok) return tok[IDX[lang]];
   if (v.startsWith('>')) return `${['Ավելի քան', 'Более', 'Over'][IDX[lang]]} ${v.slice(1)}`;
+  if (/^<\d/.test(v)) return `${['Մինչև', 'До', 'Under'][IDX[lang]]} ${v.slice(1)}`;
   if (v === 'yes') return t(lang, 'yes');
   if (v === 'no') return t(lang, k === 'os' ? 'noOs' : 'no');
   if (v === 'integrated') return t(lang, 'integrated');

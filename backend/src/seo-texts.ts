@@ -252,6 +252,7 @@ const COLORS: Record<string, [string, string]> = {
   Black: ['чёрный', 'սև'], White: ['белый', 'սպիտակ'], Silver: ['серебристый', 'արծաթագույն'], Gray: ['серый', 'մոխրագույն'],
   Blue: ['синий', 'կապույտ'], Red: ['красный', 'կարմիր'], Green: ['зелёный', 'կանաչ'], Pink: ['розовый', 'վարդագույն'],
   Gold: ['золотистый', 'ոսկեգույն'], Purple: ['фиолетовый', 'մանուշակագույն'], Yellow: ['жёлтый', 'դեղին'], Orange: ['оранжевый', 'նարնջագույն'],
+  Rose: ['розовый', 'վարդագույն'], Multicolor: ['разноцветный', 'բազմագույն'],
 };
 /** boolean specs said as a word in the short summary (wireless: yes → "wireless") */
 const FLAG: Record<string, L3> = { wireless: ['беспроводная', 'անլար', 'wireless'], touch: ['сенсорный', 'սենսորային', 'touch'],
@@ -265,6 +266,10 @@ const TOKENS: Record<string, Record<string, L3>> = {
   power_src: { usb: ['от USB', 'USB-ից', 'USB'], battery: ['от аккумуляторов', 'մարտկոցից', 'battery'], mains: ['от эл. сети', 'էլ. ցանցից', 'mains'] },
   cool_type: { air: ['активное', 'ակտիվ', 'active (air)'], water: ['водяное', 'ջրային', 'liquid'] },
   cooler_for: { cpu: ['для процессора', 'պրոցեսորի համար', 'for CPU'], case: ['для корпуса', 'իրանի համար', 'for case'] },
+  bag_type: { backpack: ['рюкзак', 'ուսապարկ', 'backpack'], sleeve: ['чехол', 'պատյան', 'sleeve'], bag: ['сумка', 'պայուսակ', 'bag'], camera: ['для фото-видеокамер', 'ֆոտո-տեսախցիկի համար', 'for cameras'] },
+  printer_type: { laserbw: ['лазерный Ч/Б', 'լազերային սև-սպիտակ', 'mono laser'], laserc: ['лазерный цветной', 'լազերային գունավոր', 'colour laser'], laser3: ['лазерный 3-в-1', 'լազերային 3-ը 1-ում', 'laser 3-in-1'], laser4: ['лазерный 4-в-1', 'լազերային 4-ը 1-ում', 'laser 4-in-1'], laserc3: ['лазерный цветной 3-в-1', 'լազերային գունավոր 3-ը 1-ում', 'colour laser 3-in-1'], ink: ['струйный цветной', 'շիթային գունավոր', 'colour inkjet'], ink3: ['струйный 3-в-1', 'շիթային 3-ը 1-ում', 'inkjet 3-in-1'] },
+  router_type: { router: ['роутер', 'ռոութեր', 'router'], ap: ['точка доступа', 'մուտքի կետ', 'access point'] },
+  switch_type: { kvm: ['KVM', 'KVM', 'KVM'], rack: ['Rackmount', 'Rackmount', 'Rackmount'] },
   placement: { internal: ['внутренний', 'ներքին', 'internal'], external: ['внешний', 'արտաքին', 'external'] },
 };
 function val(k: string, v: string, l: Lang): string {
