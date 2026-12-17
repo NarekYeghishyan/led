@@ -1,7 +1,8 @@
 'use client';
 /**
  * PC configurator (/assembly) — port of Design/site-src/assembly_page.html with REAL in-stock parts (lib/assembly.ts):
- * 16 rows in 4 groups (required ones marked *), qty, checks (CPU socket ↔ board, DDR type, PSU watts vs recommended),
+ * 16 rows in 4 groups (required ones marked *), qty. Checks = lib/compat.ts: products that can't work with the chosen ones are hidden
+ * from the lists in every direction ("show all" brings them back in their own group); the rest is a warning or "the manager will confirm";
  * progress, sticky summary, "add to cart" puts every part in the shared cart, print, reset.
  * Choices saved in localStorage `led-asm` as { row: { code, q } } (the home page "Top builds" → Configure preloads it).
  * Removed from the template: demo parts, "cash price −3 %".
@@ -9,7 +10,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { href, money, type Lang } from '@/lib/i18n';
 import { add, toast } from '@/lib/store';
-import type { Part, RowKey } from '@/lib/assembly';
+import { baseMax, check, fits, maxQty, needWatts, type Part, type Qty, type RowKey, type Sel } from '@/lib/compat';
 import { Icon } from '../Icon';
 
 const T: Record<string, [string, string, string]> = {
@@ -24,9 +25,34 @@ const T: Record<string, [string, string, string]> = {
   add: ['Ավելացնել զամբյուղ', 'Добавить в корзину', 'Add to cart'], added: ['Հավաքածուն ավելացվեց զամբյուղ', 'Сборка добавлена в корзину', 'Build added to cart'], go: ['Անցնել', 'Перейти', 'Open'],
   print: ['Տպել', 'Распечатать', 'Print'], reset: ['Զրոյացնել', 'Сбросить', 'Reset'], cleared: ['Կոնֆիգուրացիան մաքրվեց', 'Конфигурация очищена', 'Build cleared'],
   compOk: ['Բաղադրիչները համատեղելի են', 'Компоненты совместимы', 'Parts are compatible'], compBad: ['Կան համատեղելիության դիտողություններ', 'Есть замечания по совместимости', 'Compatibility warnings'],
+  compAsk: ['Հակասություններ չկան, մի մասը կճշտի մենեջերը', 'Конфликтов нет, часть данных уточнит менеджер', 'No conflicts, the manager will confirm some details'],
+  all: ['Ցույց տալ նաև անհամատեղելի ապրանքները', 'Показать и несовместимые товары', 'Show incompatible products too'],
+  hid: ['Թաքցված են անհամատեղելիները՝', 'Скрыто несовместимых:', 'Incompatible hidden:'], bad: ['Չեն համապատասխանում', 'Не подходят', 'Do not fit'],
+  nofit: ['Համատեղելի ապրանք առկա չէ', 'Нет подходящих в наличии', 'No compatible products in stock'],
+  incase: ['Սնուցման բլոկն արդեն կա կորպուսում', 'Блок питания уже есть в корпусе', 'The case already has a power supply'],
+  // conflicts and warnings; the details (arg) follow in brackets
   sock: ['Պրոցեսորի սոկետը չի համընկնում մայրական սալիկի հետ', 'Сокет процессора не совпадает с материнской платой', 'CPU socket does not match the motherboard'],
+  gen: ['Մայրական սալիկի չիպսեթը չի աջակցում այս պրոցեսորին', 'Чипсет платы не поддерживает этот процессор', 'The board chipset does not support this CPU'],
   ramw: ['Հիշողության տեսակը չի համապատասխանում մայրական սալիկին', 'Тип памяти не подходит к материнской плате', 'Memory type does not fit the motherboard'],
-  psuw: ['Սնուցման բլոկի հզորությունը կարող է չբավարարել (խորհուրդ է տրվում', 'Мощности блока питания может не хватить (рекомендуется от', 'PSU may be too weak (recommended at least'],
+  ramc: ['Պրոցեսորը չի աշխատում այս տեսակի հիշողության հետ', 'Процессор не работает с этим типом памяти', 'The CPU does not work with this memory type'],
+  coolw: ['Հովացուցիչը չի համապատասխանում սոկետին', 'Кулер не подходит к сокету', 'The cooler does not fit the socket'],
+  heat: ['Հովացուցիչը թույլ է այս պրոցեսորի համար, Վտ', 'Кулер слабый для этого процессора, Вт', 'The cooler is too weak for this CPU, W'],
+  slots: ['Հիշողության մոդուլներն ավելի շատ են, քան սալիկի սլոտները', 'Модулей памяти больше, чем слотов на плате', 'More memory modules than slots on the board'],
+  m2: ['M.2 կրիչներն ավելի շատ են, քան սալիկի սլոտները', 'Накопителей M.2 больше, чем слотов на плате', 'More M.2 drives than slots on the board'],
+  nogpu: ['Պրոցեսորը չունի ներկառուցված գրաֆիկա․ անհրաժեշտ է վիդեոքարտ', 'У процессора нет встроенной графики — нужна видеокарта', 'The CPU has no integrated graphics: a graphics card is needed'],
+  nocool: ['Պրոցեսորը վաճառվում է առանց հովացուցչի (TRAY)․ ընտրեք հովացուցիչ', 'Процессор продаётся без кулера (TRAY) — выберите кулер', 'The CPU comes without a cooler (TRAY): choose one'],
+  port: ['Մոնիտորը և համակարգիչը չունեն ընդհանուր միակցիչ, անհրաժեշտ է ադապտեր', 'У монитора и компьютера нет общего разъёма, нужен переходник', 'The monitor and the PC share no connector, an adapter is needed'],
+  psuw: ['Սնուցման բլոկի հզորությունը կարող է չբավարարել․ խորհուրդ է տրվում առնվազն, Վտ', 'Мощности блока питания может не хватить, рекомендуется от, Вт', 'The PSU may be too weak, recommended at least, W'],
+  // not enough data
+  a_sock: ['Սոկետի համատեղելիությունը կճշտի մենեջերը', 'Совместимость по сокету уточнит менеджер', 'The manager will confirm the socket'],
+  a_ram: ['Հիշողության համատեղելիությունը կճշտի մենեջերը', 'Совместимость памяти уточнит менеджер', 'The manager will confirm the memory'],
+  a_cool: ['Հովացուցչի ամրակը այս սոկետի համար կճշտի մենեջերը', 'Крепление кулера под сокет уточнит менеджер', 'The manager will confirm the cooler mount for the socket'],
+  a_heat: ['Հովացուցչի հզորությունը նշված չէ, կճշտի մենեջերը․ պրոցեսորի TDP, Վտ', 'Мощность кулера не указана, уточнит менеджер. TDP процессора, Вт', 'Cooler power is not stated, the manager will confirm. CPU TDP, W'],
+  a_slots: ['Հիշողության սլոտների քանակը կճշտի մենեջերը', 'Число слотов памяти уточнит менеджер', 'The manager will confirm the number of memory slots'],
+  a_m2: ['Սալիկի վրա M.2 սլոտի առկայությունը կճշտի մենեջերը', 'Наличие слота M.2 на плате уточнит менеджер', 'The manager will confirm the M.2 slot on the board'],
+  a_gpu: ['Պրոցեսորում գրաֆիկայի առկայությունը կճշտի մենեջերը', 'Есть ли у процессора графика, уточнит менеджер', 'The manager will confirm if the CPU has graphics'],
+  a_port: ['Մոնիտորի միակցիչները կճշտի մենեջերը', 'Разъёмы монитора уточнит менеджер', 'The manager will confirm the monitor connectors'],
+  a_psu: ['Սնուցման բլոկի հզորությունը կճշտի մենեջերը․ անհրաժեշտ է, Վտ', 'Мощность блока питания уточнит менеджер. Нужно, Вт', 'The manager will confirm the PSU power. Needed, W'],
   need: ['Խորհուրդ տրվող սնուցման հզորություն', 'Рекомендуемая мощность БП', 'Recommended PSU'], w: ['Վտ', 'Вт', 'W'],
   mb: ['Մայրական սալիկներ', 'Материнские платы', 'Motherboards'], cpu: ['Պրոցեսորներ', 'Процессоры', 'Processors'], cool: ['Սառեցում', 'Охлаждение', 'Cooling'], ram: ['Հիշողության մոդուլներ', 'Модули памяти', 'Memory'],
   hdd: ['Կոշտ սկավառակներ', 'Жесткие диски', 'Hard drives'], ssd: ['SSD կրիչներ', 'Накопители SSD', 'SSD drives'], gpu: ['Վիդեոքարտեր', 'Видеокарты', 'Graphics cards'], odd: ['Դիսկովոդներ', 'Дисководы', 'Optical drives'],
@@ -46,29 +72,26 @@ export function Assembly({ lang, parts }: { lang: Lang; parts: Record<RowKey, Pa
   const L = { hy: 0, ru: 1, en: 2 }[lang];
   const tx = (k: string) => (T[k] ?? [k, k, k])[L];
   const [st, setSt] = useState<State>({});
+  const [all, setAll] = useState(false);
   useEffect(() => { try { setSt(JSON.parse(localStorage.getItem(KEY) || '{}') || {}); } catch { /* empty */ } }, []);
   const save = (v: State) => { setSt(v); try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* full */ } };
-  const sel = (k: RowKey) => { const c = st[k]?.code; return c ? parts[k].find((p) => p.code === c) : undefined; };
 
-  const { chosen, goods, need, iss } = useMemo(() => {
-    const ch: [RowKey, Part, number][] = [];
-    let g = 0, w = 0;
+  const { sel, qty, chosen, goods, need, iss } = useMemo(() => {
+    const sl: Sel = {}, qt: Qty = {}, ch: [RowKey, Part, number][] = [];
+    let g = 0;
     for (const [, rows] of ROWS) for (const [k] of rows) {
-      const x = sel(k); if (!x) continue;
-      const q = st[k]?.q || 1; g += x.price * q; w += (x.w || 0) * q; ch.push([k, x, q]);
+      const x = st[k] && parts[k].find((p) => p.code === st[k]!.code); if (!x) continue;
+      const q = Math.min(baseMax(k), Math.max(1, st[k]!.q || 1));
+      sl[k] = x; qt[k] = q; g += x.price * q; ch.push([k, x, q]);
     }
-    const nd = w ? Math.ceil((w * 1.4 + 50) / 50) * 50 : 0;
-    const mb = sel('mb'), cpu = sel('cpu'), ram = sel('ram'), psu = sel('psu');
-    const is: [RowKey, string][] = [];
-    if (mb?.s && cpu?.s && mb.s !== cpu.s) is.push(['cpu', tx('sock')]);
-    if (mb?.m && ram?.m && mb.m !== ram.m) is.push(['ram', tx('ramw')]);
-    if (psu?.p && nd && psu.p < nd) is.push(['psu', `${tx('psuw')} ${nd} ${tx('w')})`]);
-    return { chosen: ch, goods: g, need: nd, iss: is };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [st, parts, lang]);
+    return { sel: sl, qty: qt, chosen: ch, goods: g, need: needWatts(sl, qt), iss: check(sl, qt) };
+  }, [st, parts]);
 
-  const req = ROWS.flatMap((g) => g[1]).filter((r) => r[2]);
-  const done = req.filter((r) => sel(r[0])).length;
+  const inCase = sel.case?.p !== undefined; // case with a built-in PSU
+  const must = (k: RowKey, r: boolean) => (k === 'psu' && inCase ? false : r || (k === 'gpu' && sel.cpu?.g === false));
+  const req = ROWS.flatMap((g) => g[1]).filter((r) => must(r[0], r[2]));
+  const done = req.filter((r) => sel[r[0]]).length;
+  const bad = iss.some((i) => i.kind !== 'ask');
   const toCart = () => {
     for (const [, x, q] of chosen) {
       add('cart', { id: `p${x.code}`, code: x.code, t: x.name, img: x.image || `/img/placeholder/${x.section || 'default'}.svg`, p: x.price, url: href(lang, `/product/${x.slug}`) }, q);
@@ -85,29 +108,35 @@ export function Assembly({ lang, parts }: { lang: Lang; parts: Record<RowKey, Pa
           <div className="asm-card asm-prog"><Icon name="check" /><div>
             <small>{tx('prog')}: <b>{done} / {req.length}</b>{need ? <> · {tx('need')}: <b>{need} {tx('w')}</b></> : null}</small>
             <div className="asm-bar"><i style={{ width: `${(done / req.length) * 100}%` }} /></div>
+            <label className="asm-all"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> {tx('all')}</label>
           </div></div>
           {ROWS.map(([g, rows]) => (
             <div key={g}>
               <div className="asm-grp">{tx(g)}</div>
               <div className="asm-card">
                 {rows.map(([k, icon, r]) => {
-                  const x = sel(k), q = st[k]?.q || 1, w = iss.filter((i) => i[0] === k), list = parts[k];
+                  const x = sel[k], q = qty[k] || 1, w = iss.filter((i) => i.row === k), list = parts[k], max = maxQty(k, sel);
+                  // the chosen product stays in the list even when it no longer fits
+                  const good = list.filter((p) => p === x || fits(k, p, sel)), rest = list.filter((p) => !good.includes(p));
+                  const opt = (p: Part) => <option key={p.code} value={p.code}>{p.name} — {money(p.price)}</option>;
                   return (
                     <div key={k} className={`asm-row${x ? ' on' : ''}`}>
                       <span className="ic"><Icon name={icon} /></span>
-                      <b>{tx(k)}{r ? <em>*</em> : null}</b>
+                      <b>{tx(k)}{must(k, r) ? <em>*</em> : null}</b>
                       <select aria-label={tx(k)} value={x ? String(x.code) : ''} disabled={!list.length}
                         onChange={(e) => { const v = { ...st }; if (e.target.value) v[k] = { code: Number(e.target.value), q: 1 }; else delete v[k]; save(v); }}>
-                        <option value="">{!list.length ? tx('out') : x ? tx('none') : tx('pick')}</option>
-                        {list.map((p) => <option key={p.code} value={p.code}>{p.name} — {money(p.price)}</option>)}
+                        <option value="">{!list.length ? tx('out') : x ? tx('none') : !good.length ? tx('nofit') : tx('pick')}</option>
+                        {good.map(opt)}
+                        {!rest.length ? null : all ? <optgroup label={`✕ ${tx('bad')}`}>{rest.map(opt)}</optgroup> : <option value="-" disabled>{`${tx('hid')} ${rest.length}`}</option>}
                       </select>
                       <span className="asm-q">{x ? <>
-                        <button aria-label="−" onClick={() => save({ ...st, [k]: { code: x.code, q: Math.max(1, q - 1) } })}>−</button><span>{q}</span>
-                        <button aria-label="+" onClick={() => save({ ...st, [k]: { code: x.code, q: Math.min(8, q + 1) } })}>+</button>
+                        <button aria-label="−" disabled={q <= 1} onClick={() => save({ ...st, [k]: { code: x.code, q: Math.max(1, q - 1) } })}>−</button><span>{q}</span>
+                        <button aria-label="+" disabled={q >= max} onClick={() => save({ ...st, [k]: { code: x.code, q: Math.min(max, q + 1) } })}>+</button>
                       </> : <span>—</span>}</span>
                       <span className="pr">{x ? <a href={href(lang, `/product/${x.slug}`)} style={{ color: 'inherit', textDecoration: 'none' }}>{money(x.price * q)}</a> : money(0)}</span>
                       {x ? <button className="x" aria-label="×" onClick={() => { const v = { ...st }; delete v[k]; save(v); }}>×</button> : <span />}
-                      {w.map((i, n) => <div key={n} className="asm-warn">⚠ {i[1]}</div>)}
+                      {k === 'psu' && inCase && !x ? <div className="asm-warn ask">ℹ {tx('incase')}{sel.case?.p ? ` (${sel.case.p} ${tx('w')})` : ''}</div> : null}
+                      {w.map((i) => <div key={i.key} className={`asm-warn ${i.kind}`}>{i.kind === 'ask' ? 'ℹ' : '⚠'} {tx(i.key)}{i.arg ? ` (${i.arg})` : ''}</div>)}
                     </div>
                   );
                 })}
@@ -120,7 +149,7 @@ export function Assembly({ lang, parts }: { lang: Lang; parts: Record<RowKey, Pa
           {chosen.length
             ? <ul>{chosen.map(([k, x, q]) => <li key={k}><span>{tx(k)}{q > 1 ? ` ×${q}` : ''}</span><b>{money(x.price * q)}</b></li>)}</ul>
             : <p className="asm-note">{tx('empty')}</p>}
-          {chosen.length > 1 ? <div className={`asm-ok${iss.length ? ' bad' : ''}`}>{iss.length ? `⚠ ${tx('compBad')}` : `✓ ${tx('compOk')}`}</div> : null}
+          {chosen.length > 1 ? <div className={`asm-ok${bad ? ' bad' : iss.length ? ' ask' : ''}`}>{bad ? `⚠ ${tx('compBad')}` : iss.length ? `ℹ ${tx('compAsk')}` : `✓ ${tx('compOk')}`}</div> : null}
           <div className="asm-tot"><span>{tx('total')}</span><b>{money(goods)}</b></div>
           <p className="asm-note">{tx('note')}</p>
           <button className="asm-b p big" disabled={!chosen.length} onClick={toCart}><Icon name="cart" /> {tx('add')}</button>

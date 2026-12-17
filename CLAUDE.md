@@ -1002,3 +1002,9 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   Graphics fields are shown on the product page where our "Видеокарта" row is missing (cards, boards). The name and admin corrections still win over led.am. Not taken: "Наличие" (stock = Access), CPU cores (67 of 104 checkable values wrong on led.am).
   Images before: `/root/led-images-before-ledparams-*.txt`. Deployed.
 - 2026-12-17 — Admin product card: site categories, photos and change history moved into the left column under the Access data (`.pr-left`), next to the long "Данные сайта"; one column (≤1100px) keeps the old order. Deployed.
+- 2026-12-17 — **Configurator (`/assembly`): real compatibility checks**, rules in `web/src/lib/compat.ts` (pure code, server + browser; **new CPU / graphics card power → `CPU_W` / `GPU_W` there**). Like old led.am, products that can't work with
+  the chosen ones are hidden from the lists, but in every direction (board ↔ CPU ↔ memory ↔ cooler: socket, DDR type, cooler mount, cooler TDP < CPU TDP, AMD A-series on A520/B550); "Показать и несовместимые" shows them in their own group.
+  Warnings: memory modules > slots, M.2 drives > slots, CPU without graphics and no card, TRAY CPU without a cooler, monitor with no common port, weak PSU. Missing data = "the manager will confirm", never "compatible".
+  Recommended PSU = peak watts by model × 1.2 + 50 (Core Ultra counted as 60 W before). Case with a built-in PSU → PSU row not required. One CPU / board / cooler / card / case / PSU; memory and M.2 limited by the slots.
+  Lists without M.2 heatsinks, monitor arms, UPS batteries, external SSDs, SAS disks. A build with warnings can still go to the cart. Not checked (no data yet, step 3): max memory of a board, CPU generation / BIOS, sizes in the case.
+  Web image before: `/root/led-web-image-before-compat-*.txt`. Deployed.

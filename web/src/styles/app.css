@@ -363,3 +363,11 @@ footer{z-index:0}
 .filters .ck-sale{margin:10px 0 4px;font-weight:600}
 .ck-sale em{color:#fff;background:var(--accent)}
 .spec-pr{display:inline-block;margin-bottom:6px;font-size:12px;font-weight:700;padding:3px 9px;border-radius:6px;color:#fff;background:var(--accent)}
+
+/* configurator: conflict = red, "the manager will confirm" = blue, warnings keep the template's amber */
+.asm .asm-warn.conflict{color:#B91C1C;background:#FEF2F2}
+.asm .asm-warn.ask{color:var(--blue-700);background:var(--blue-50)}
+.asm .asm-ok.ask{color:var(--blue-700)}
+.asm-all{display:inline-flex;align-items:center;gap:8px;margin-top:12px;font-size:13.5px;color:var(--muted);cursor:pointer}
+.asm-all input{width:16px;height:16px;accent-color:var(--blue-600);margin:0}
+.asm .asm-q button:disabled{opacity:.3;cursor:default}

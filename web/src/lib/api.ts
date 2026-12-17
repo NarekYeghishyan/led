@@ -116,7 +116,7 @@ export interface HomeBlocks {
 export const getHomeBlocks = () => get<HomeBlocks>('/shop/blocks/home', ['blocks'], 60);
 /** Instalment settings (admin "Рассрочка"); the API being unreachable must not break a page → defaults. */
 export const getCredit = (): Promise<Credit> => get<Credit>('/shop/blocks/credit', ['blocks'], 60).catch(() => CREDIT_DEFAULT);
-export const getByCodes = (codes: number[]) =>
-  get<{ items: ProductCard[] }>(`/shop/products/by-ids?codes=${codes.join(',')}`, ['products'], 60);
+export const getByCodes = (codes: number[], full = false) =>
+  get<{ items: ProductCard[] }>(`/shop/products/by-ids?codes=${codes.join(',')}${full ? '&full=1' : ''}`, ['products'], 60);
 /** Info page texts edited in the admin "Страницы сайта": { page: { hy|ru|en: { title?, h1?, lead?, html? } } } */
 export const getInfoBlocks = () => get<Record<string, Partial<Record<'hy' | 'ru' | 'en', { title?: string; h1?: string; lead?: string; html?: string }>>>>('/shop/blocks/info', ['blocks'], 60);
