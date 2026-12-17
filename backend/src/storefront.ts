@@ -16,7 +16,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { identify } from './photos';
 import { autoOrder, autoShow } from './led-filters';
-import { facetMatch, facetValues, FILTER_ONLY, otherOf, SPEC_GROUPS, SPECS, SPEC_KEYS, specNum, specsOf } from './specs';
+import { facetMatch, facetValues, FILTER_ONLY, isShown, otherOf, SPEC_GROUPS, SPECS, SPEC_KEYS, specNum, specsOf } from './specs';
 import { loadSpecEdits, specEditsOf } from './spec-edits';
 import { OLD_PRICE, ON_SALE, SELLABLE, SITE_PRICE, SPECIAL_ON } from './price';
 import { norm, search } from './search';
@@ -83,9 +83,9 @@ export const brandOf = (name: string) => {
 /** Not among the 5 specs on a computer's card (they would push memory and storage out); the product page has them. */
 const PC_CARD_SKIP = new Set(['cores', 'cpu_ghz', 'socket', 'chipset', 'mem_type', 'mhz']);
 const cardSpecs = (name: string, all = false) => Object.entries(specsOf(name))
-  .filter(([k]) => !FILTER_ONLY.has(k) && (all || ((k !== 'cpu' || !specsOf(name).cpu_model) && !(PC_CARD_SKIP.has(k) && /^(Ноутбук|Компьютер|Моноблок)/i.test(name)))))
+  .filter(([k], _, l) => (all ? isShown(k, Object.fromEntries(l)) : !FILTER_ONLY.has(k)) && (all || ((k !== 'cpu' || !specsOf(name).cpu_model) && !(PC_CARD_SKIP.has(k) && /^(Ноутбук|Компьютер|Моноблок)/i.test(name)))))
   .sort(([a], [b]) => SPEC_KEYS.indexOf(a) - SPEC_KEYS.indexOf(b)).slice(0, all ? 99 : 5)
-  .map(([k, v]) => ({ k, v, names: SPECS[k].names, ...(all ? { group: SPECS[k].group } : {}) }));
+  .map(([k, v]) => ({ k, v: !all && k === 'cooler_socket' && v.length > 24 ? facetValues(k, v).filter((x) => /^(Intel|AMD)$/.test(x)).join(' / ') : v, names: SPECS[k].names, ...(all ? { group: SPECS[k].group } : {}) }));
 
 /** admin old price (֏) — only when above the current price (else no crossed-out price) */
 const oldOf = (v: unknown, price: number) => (Number(v) > price ? Math.round(Number(v)) : null);
@@ -558,7 +558,7 @@ export class StorefrontController {
       web: p.web || {}, oldPrice: oldOf(p.oldPrice, Number(p.price)), special: !!p.special,
       warranty: p.warranty ?? (await categoryWarranty(this.ds, p.id))?.months ?? null, // months, 0 = without, null = not set
       weight: fix('_weight', p.weight), section: best?.[0]?.slug ?? null,
-      specs: Object.entries(specsOf(p.name)).filter(([k]) => !FILTER_ONLY.has(k)).sort(([a], [b]) => SPEC_KEYS.indexOf(a) - SPEC_KEYS.indexOf(b)).map(([k, v]) => ({ k, v, names: SPECS[k].names, group: SPECS[k].group })), groups: SPEC_GROUPS, breadcrumb: best ? this.crumbs(best) : [], similar,
+      specs: Object.entries(specsOf(p.name)).filter(([k], _, l) => isShown(k, Object.fromEntries(l))).sort(([a], [b]) => SPEC_KEYS.indexOf(a) - SPEC_KEYS.indexOf(b)).map(([k, v]) => ({ k, v, names: SPECS[k].names, group: SPECS[k].group })), groups: SPEC_GROUPS, breadcrumb: best ? this.crumbs(best) : [], similar,
     };
   }
 }

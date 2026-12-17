@@ -83,6 +83,9 @@ export const SPECS: Record<string, SpecDef> = {
   vram_type: { names: ['Тип видеопамяти', 'Վիդեոհիշողության տեսակ', 'Video memory type'], group: 'graphics' },
   bus_bit: { names: ['Шина памяти', 'Հիշողության անվադող', 'Memory bus'], group: 'graphics', num: true },
   video_out: { names: ['Видеовыходы', 'Վիդեոելքեր', 'Video outputs'], group: 'ports', noFilter: true },
+  sims: { names: ['Количество сим-карт', 'Սիմ-քարտերի քանակ', 'SIM cards'], group: 'main', num: true },
+  camera_mp: { names: ['Разрешение камеры', 'Տեսախցիկի լուծաչափ', 'Camera resolution'], group: 'main', num: true },
+  ups_type: { names: ['Тип ИБП', 'ԱՍՍ-ի տեսակ', 'UPS type'], group: 'power' },
   os: { names: ['Операционная система', 'Օպերացիոն համակարգ', 'Operating system'], group: 'main' },
   power_w: { names: ['Мощность', 'Հզորություն', 'Power'], group: 'power', num: true },
   gaming: { names: ['Обычный/игровой', 'Սովորական/խաղային', 'Regular/gaming'], group: 'main' },
@@ -185,8 +188,9 @@ export function applySpecConfig(cfg: SpecConfig) {
   for (const [k, v] of Object.entries(cfg.options || {})) if (SPECS[k] && v?.length) SPEC_OPTIONS[k] = v;
 }
 export type Specs = Record<string, string>;
-/** Filters only: they repeat the graphics row in led.am's words, so the product page, cards and compare leave them out. */
+/** led.am's graphics fields: filters; they repeat our graphics row, so the product page and compare show them only where that row is missing. */
 export const FILTER_ONLY = new Set(['gpu_chip', 'gpu_type', 'gpu_series']);
+export const isShown = (k: string, s: Record<string, string>) => !FILTER_ONLY.has(k) || !s.gpu;
 
 /** Display order for numbers: "512 GB" < "1 TB". Used to sort filter values. */
 export function specNum(key: string, v: string): number {
@@ -212,8 +216,13 @@ const MULTI = new Set(['conn', 'proj_ports', 'card_type', 'cooler_socket']);
 const PIXELS: Record<string, string> = { FHD: '1920×1080', WUXGA: '1920×1200', QHD: '2560×1440', WQXGA: '2560×1600', '4K': '3840×2160', UHD: '3840×2160' };
 export function facetValues(key: string, v: string | undefined): string[] {
   if (!v) return [];
+  if (key === 'cooler_socket') { // exact sockets (from led.am) also count under the maker, like the names that say only "INTEL/AMD"
+    const l = v.split(' / ');
+    return [...new Set([...l, ...(l.some((x) => /^LGA/.test(x)) ? ['Intel'] : []), ...(l.some((x) => /^(AM|FM)\d/.test(x)) ? ['AMD'] : [])])];
+  }
   if (MULTI.has(key)) return v.split(' / ');
   if (key === 'resolution') return [/\d{3,4}×\d{3,4}/.exec(v)?.[0] ?? PIXELS[v] ?? v];
+  if (RANGES[key] && (v === RANGES[key].over || RANGES[key].steps.some(([, label]) => label === v))) return [v]; // led.am gives only the range
   const r = RANGES[key], n = r ? Number(/[\d.]+/.exec(v)?.[0]) * (/^\d+M:/i.test(v) ? 1e6 : 1) : NaN; // "80M:1"
   return r && Number.isFinite(n) ? [r.steps.find(([top]) => n <= top)?.[1] ?? r.over] : [v];
 }
@@ -237,7 +246,7 @@ const KINDS: [RegExp, string][] = [
   [/^Веб-?камера/i, 'webcam'], [/^Микрофон/i, 'mic'], [/^Проектор/i, 'projector'], [/^Дисковод/i, 'drive'], [/^Коврик/i, 'pad'], [/^Джойстик/i, 'joystick'], [/^Батарейк|^Аккумулятор AA/i, 'battery'], [/^Мышь/i, 'mouse'], [/^Клавиатура/i, 'keyboard'], [/^Корпус/i, 'case'], [/^Кабель(?!ный)|^Удлинитель|^Переходник|^Адаптер/i, 'cable'],
 ];
 
-const kindOf = (name: string) => KINDS.find(([re]) => re.test(name))?.[1] ?? null;
+export const kindOf = (name: string) => KINDS.find(([re]) => re.test(name))?.[1] ?? null;
 /** Under a metre in cm, as on led.am ("0.5M" = "50CM" = "50 cm"). */
 const lenOf = (n: string, unit: string) => { const m = /^c/i.test(unit) ? Number(n) / 100 : Number(n); return m < 1 ? `${Math.round(m * 100)} cm` : `${m} m`; };
 const gbOf = (n: string, unit: string) => `${Number(n)} ${unit.toUpperCase()}`;
@@ -776,6 +785,13 @@ function graphicsOf(name: string, s: Specs): Specs {
   return { gpu_type: 'discrete', ...(chip ? { gpu_chip: chip, gpu_series: /^N/.test(chip) ? 'NVIDIA GeForce' : /^R/.test(chip) ? 'AMD Radeon' : 'Intel Arc' } : {}) };
 }
 
+/** Old led.am fields under the parsed ones; only the cooler's exact socket list replaces the general "Intel / AMD" of the name. */
+export function withLed(led: Specs | undefined, parsed: Specs): Specs {
+  const v = { ...led, ...parsed };
+  if (led?.cooler_socket && /^(Intel|AMD)/.test(parsed.cooler_socket || '')) v.cooler_socket = led.cooler_socket;
+  return v;
+}
+
 const cache = new Map<string, Specs>();
 /** Cached parseSpecs (names change rarely; the cache is dropped when it grows past 50 000). */
 export function specsOf(name: string): Specs {
@@ -786,9 +802,12 @@ export function specsOf(name: string): Specs {
     cache.set(name, v);
   }
   const led = ledValuesOf(name);
-  if (led) v = { ...led, ...v };
+  if (led) v = withLed(led, v);
   const e = specEditsOf(name); // admin corrections (spec-edits.ts): a value replaces, '' removes the key
   const out: Specs = { ...v };
   for (const [k, x] of Object.entries(e || {})) { if (!SPECS[k]) continue; if (x) out[k] = x; else delete out[k]; }
-  return { ...graphicsOf(name, out), ...out };
+  const g = graphicsOf(name, out); // the name beats led.am's graphics fields, an admin correction beats both
+  if (out.gpu) for (const k of FILTER_ONLY) if (e?.[k] === undefined) delete out[k];
+  for (const k of Object.keys(g)) if (e?.[k] === undefined) out[k] = g[k];
+  return out;
 }
