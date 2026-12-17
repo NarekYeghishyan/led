@@ -33,7 +33,7 @@ async function row(k: RowKey): Promise<Part[]> {
   }
   return items.map((p) => {
     const specs = full.get(p.code)?.specs || p.specs || [];
-    return toPart(k, { code: p.code, name: p.name, slug: p.slug, price: p.price, image: p.image, section: p.section }, rn(p), (key) => specs.find((s) => s.k === key)?.v);
+    return toPart(k, { code: p.code, name: p.name, slug: p.slug, price: p.price, image: p.image, section: p.section }, rn(p), (key) => specs.find((s) => s.k === key)?.v, specs.some((s) => s.k === 'cooler_socket' && s.sure));
   });
 }
 

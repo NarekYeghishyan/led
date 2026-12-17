@@ -11,13 +11,13 @@ import { BadRequestException, Body, Controller, Get, HttpException, NotFoundExce
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { JwtGuard } from './auth';
-import { EXTRA_KEYS, FILTER_ONLY, otherOf, parseSpecs, SPECS, SPEC_KEYS, SPEC_OPTIONS, withLed } from './specs';
+import { baseSpecs, EXTRA_KEYS, FILTER_ONLY, otherOf, parseSpecs, SPECS, SPEC_KEYS, SPEC_OPTIONS } from './specs';
 import { identify, openai } from './photos';
 import { translit } from './storefront';
 import { checkPeriod, dateOrNull, DiscountsService, pctOf } from './discounts';
 import { revalidateSite } from './revalidate';
 import { monthsOrNull } from './warranty';
-import { dropSpecEdits, ledValuesOf, loadSpecEdits } from './spec-edits';
+import { dropSpecEdits, loadSpecEdits } from './spec-edits';
 
 type Req = { user?: { email?: string } };
 const LANGS = ['hy', 'ru', 'en'] as const;
@@ -69,12 +69,15 @@ export class ProductWebController {
     await loadSpecEdits(this.ds);
     const [p] = await this.ds.query(`SELECT name, external_id, barcode, weight FROM products WHERE id = $1`, [id]);
     if (!p) throw new NotFoundException();
-    const parsed = withLed(ledValuesOf(p.name), parseSpecs(p.name));
+    const own = baseSpecs(p.name, true), parsed = baseSpecs(p.name);
+    const [c] = await this.ds.query(`SELECT src FROM product_compat WHERE product_id = $1 AND name = $2`, [id, p.name]);
+    /** values found by the AI → the page they come from */
+    const ai = Object.fromEntries(Object.entries((c?.src || {}) as Record<string, string>).filter(([k]) => parsed[k] !== undefined && parsed[k] !== own[k]));
     const auto = { _brand: identify({ name: p.name, brand: null, barcode: null }).brand || '', _other: otherOf(p.name, parsed),
       _barcode: p.barcode || '', _weight: p.weight ? String(p.weight) : '', _code: String(p.external_id) };
     const [w] = await this.ds.query(`SELECT slug FROM products WHERE id = $1`, [id]);
     const autoSlug = translit(p.name) || 'product';
-    return { url: `/product/${(w?.slug && translit(w.slug)) || autoSlug}-${p.external_id}`, autoSlug, parsed, auto, keys: SPEC_KEYS.filter((k) => !FILTER_ONLY.has(k) || (parsed[k] && !parsed.gpu)).map((k) => ({ k, names: SPECS[k].names, group: SPECS[k].group, options: SPEC_OPTIONS[k] || [] })) };
+    return { url: `/product/${(w?.slug && translit(w.slug)) || autoSlug}-${p.external_id}`, autoSlug, parsed, ai, auto, keys: SPEC_KEYS.filter((k) => !FILTER_ONLY.has(k) || (parsed[k] && !parsed.gpu)).map((k) => ({ k, names: SPECS[k].names, group: SPECS[k].group, options: SPEC_OPTIONS[k] || [] })) };
   }
 
   /**

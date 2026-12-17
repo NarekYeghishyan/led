@@ -843,7 +843,7 @@ export function TablePage() {
   );
 }
 
-const PRODUCT_ENT = new Set(['products', 'product_web', 'product_photos', 'product_site_category']);
+const PRODUCT_ENT = new Set(['products', 'product_web', 'product_photos', 'product_site_category', 'product_compat']);
 
 /** /products/code/:code → the product card (journal links carry the Access code, the card uses the site id) */
 export function ProductByCode() {

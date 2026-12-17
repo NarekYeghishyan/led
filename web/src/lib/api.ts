@@ -18,7 +18,7 @@ export type StockState = 'in' | 'low' | 'order';
 export interface ProductCard {
   code: number; slug: string; name: string; brand: string | null; price: number; unit: string | null;
   stock: { qty: number; state: StockState }; image: string | null; section: string | null;
-  specs?: { k: string; v: string; names: string[] }[];
+  specs?: { k: string; v: string; names: string[]; sure?: boolean }[];
   oldPrice?: number | null;
   /** the admin's special price is in force (API since 2026-12-17) */
   special?: boolean;

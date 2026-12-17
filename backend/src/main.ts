@@ -48,6 +48,8 @@ import { SeoTextsService } from './seo-texts';
 import { Discounts1765500000000 } from './migrations/1765500000000-discounts';
 import { Promos1765600000000 } from './migrations/1765600000000-promos';
 import { Warranty1765700000000 } from './migrations/1765700000000-warranty';
+import { ProductCompat1765800000000 } from './migrations/1765800000000-product-compat';
+import { CompatAiController, CompatAiService } from './compat-ai';
 import { DiscountsController, DiscountsService } from './discounts';
 
 for (const name of ['DATABASE_URL', 'JWT_SECRET', 'SYNC_API_KEY']) {
@@ -65,15 +67,15 @@ class HealthController {
       type: 'postgres',
       url: process.env.DATABASE_URL,
       entities: ENTITIES,
-      migrations: [Init1763380000000, ChangeLog1763900000000, Mirror1764000000000, Customers1764100000000, ShopAccounts1764200000000, SiteCategories1764300000000, SiteIcons1764400000000, ProductSiteCategories1764500000000, PhotoJobs1764600000000, UrlRedirects1764700000000, Wishlist1764800000000, ProductWeb1764900000000, SiteBlocks1765000000000, CategoryFilters1765100000000, SiteOrders1765200000000, StaffTelegram1765300000000, Payments1765400000000, Discounts1765500000000, Promos1765600000000, Warranty1765700000000],
+      migrations: [Init1763380000000, ChangeLog1763900000000, Mirror1764000000000, Customers1764100000000, ShopAccounts1764200000000, SiteCategories1764300000000, SiteIcons1764400000000, ProductSiteCategories1764500000000, PhotoJobs1764600000000, UrlRedirects1764700000000, Wishlist1764800000000, ProductWeb1764900000000, SiteBlocks1765000000000, CategoryFilters1765100000000, SiteOrders1765200000000, StaffTelegram1765300000000, Payments1765400000000, Discounts1765500000000, Promos1765600000000, Warranty1765700000000, ProductCompat1765800000000],
       migrationsRun: true,
       synchronize: false,
     }),
     TypeOrmModule.forFeature([AdminUser]),
     JwtModule.register({ secret: process.env.JWT_SECRET, signOptions: { expiresIn: '12h' } }),
   ],
-  controllers: [HealthController, AuthController, SyncController, AdminController, ImportController, CustomersController, ShopController, PhotosController, SiteCategoriesController, SiteCategoriesPublicController, SiteIconsController, ProductCategoriesController, PhotoBatchController, StorefrontController, ProductWebController, SiteBlocksController, SiteBlocksPublicController, OrdersPublicController, OrdersAdminController, StaffController, TelegramController, PaymentsPublicController, PaymentsAdminController, SpecReportController, SpecConfigController, AiTextsController, DiscountsController],
-  providers: [AuthService, SyncService, ApiKeyGuard, JwtGuard, CustomerGuard, ProductCategoriesService, PhotoBatchService, StorefrontController, TelegramService, PaymentService, LogCleanupService, DiscountsService, SeoTextsService],
+  controllers: [HealthController, AuthController, SyncController, AdminController, ImportController, CustomersController, ShopController, PhotosController, SiteCategoriesController, SiteCategoriesPublicController, SiteIconsController, ProductCategoriesController, PhotoBatchController, StorefrontController, ProductWebController, SiteBlocksController, SiteBlocksPublicController, OrdersPublicController, OrdersAdminController, StaffController, TelegramController, PaymentsPublicController, PaymentsAdminController, SpecReportController, SpecConfigController, AiTextsController, DiscountsController, CompatAiController],
+  providers: [AuthService, SyncService, ApiKeyGuard, JwtGuard, CustomerGuard, ProductCategoriesService, PhotoBatchService, StorefrontController, TelegramService, PaymentService, LogCleanupService, DiscountsService, SeoTextsService, CompatAiService],
 })
 class AppModule {}
 

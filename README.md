@@ -184,6 +184,16 @@ answer per product: category, confidence, reason, status applied|pending|accepte
 accepts and rejects are in the change log (entity `product_site_category`). `/api/shop/categories` counts (`k`) = in-stock
 products in the category or below. Products may sit in several categories (e.g. a case in "ATX" and "Игровые").
 
+## Configurator compatibility data (AI)
+
+`/assembly` checks the parts by rules in `web/src/lib/compat.ts`. What the product name does not say (max memory and CPU generations of a
+board, watts, cooler sockets / height, sizes a case accepts) is looked up by the AI: `backend/src/compat-ai.ts`, admin "Совместимость (AI)".
+- Runs by itself every 10 min for in-stock boards, CPUs, coolers, graphics cards, cases and monitors that still have gaps (switch on the page);
+  a product with gaps is tried once more after a week, then it is left for manual input.
+- Order of trust: admin correction (product card → Specs) > product name > led.am > AI. Chipset and power tables in `compat.ts` beat the AI.
+- Every AI value needs a source page and passes a range check; otherwise it stays empty and the site says "the manager will confirm".
+- The AI gets name, brand and part number only. Table `product_compat`. `AI_COMPAT=off` in `.env` stops it.
+
 ## Customers from the old led.am site
 
 The admin panel's **Customers** page holds the registered users of the old site with their orders, order lines and

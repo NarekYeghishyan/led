@@ -7,7 +7,8 @@
  *   warn     = the build needs a change (too many modules, weak PSU, no graphics, no common monitor port)
  *   ask      = our data does not say → "the manager will confirm". Missing data is never reported as compatible.
  *
- * New CPU / graphics card with unusual power → add it to CPU_W / GPU_W.
+ * What the product names do not say (max memory, sizes, watts of new models) comes from the specs the AI fills in or the admin types
+ * (backend/src/compat-ai.ts). The tables here win: CPU_W / GPU_W = power, CHIPS = CPU generations of a chipset.
  */
 export type RowKey = 'mb' | 'cpu' | 'cool' | 'ram' | 'ssd' | 'hdd' | 'gpu' | 'odd' | 'case' | 'psu' | 'mon' | 'kb' | 'mouse' | 'head' | 'cam' | 'ups';
 export interface Part {
@@ -25,7 +26,13 @@ export interface Part {
   /** cooler: platforms it is sold for (intel, amd) */ cp?: string[];
   /** cooler: "universal" in the name, so cs may be incomplete */ u?: boolean;
   /** board chipset */ ch?: string;
-  /** CPU of AMD's A series (Bristol Ridge) */ old?: boolean;
+  /** CPU generation: "Core 14", "Ryzen 5000" */ gen?: string;
+  /** board: CPU generations it takes; gb = those that came out after the board (may need a BIOS update) */ gens?: string[]; gb?: string[];
+  /** memory kit: total GB; board: most GB it takes */ gbs?: number; mr?: number;
+  /** board form factor */ f?: string;
+  /** graphics card length, mm */ len?: number;
+  /** cooler height, mm; radiator size of a liquid cooler */ h?: number; rad?: number;
+  /** case: board forms, longest card, highest cooler, radiators ([] = none) */ bf?: string[]; mg?: number; mc?: number; mrad?: number[];
   /** CPU sold without a cooler */ tray?: boolean;
 }
 export type Sel = Partial<Record<RowKey, Part>>;
@@ -42,8 +49,9 @@ const CPU_W: [RegExp, number, number][] = [
   [/Ryzen 9 [79]9\d0X/i, 170, 230], [/Ryzen [57] 7[67]00X\b/i, 105, 142], [/Ryzen 7 (?:5800X|[79]800X3D)/i, 120, 162],
   [/\bA6[ -]?9500E/i, 35, 45],
 ];
-export function cpuPower(n: string): [number, number] {
+export function cpuPower(n: string, tdp?: number, peak?: number): [number, number] {
   for (const [re, t, w] of CPU_W) if (re.test(n)) return [t, w];
+  if (tdp) return [tdp, Math.max(tdp, peak || Math.round(tdp * 1.4))];
   if (/\d{4,5}KF?\b/.test(n)) return [125, 200];
   if (/Ryzen 9 \d{4}X/i.test(n)) return [125, 200];
   return [65, /Ultra|i[79]|Ryzen 9/i.test(n) ? 150 : 90];
@@ -57,10 +65,10 @@ const GPU_W: [RegExp, number][] = [
   [/1660/, 125], [/16[35]0|1050/, 75], [/1030/, 30], [/GTX ?750/i, 60], [/GT ?7[1-4]0/i, 65], [/G ?210|R5 ?230/i, 30],
   [/90[67]0 ?XT|7900|6[89]\d0/i, 310], [/9070|7[78]00/, 260], [/9060|7600|6[67]\d0|RX ?5[789]0/i, 185], [/6500/, 107], [/6400|RX ?550/i, 55],
 ];
-export function gpuPower(n: string) {
+export function gpuPower(n: string, spec?: number) {
   const model = /(?:RTX|GTX|GT|RX|G|R5) ?\d{3,4}(?: ?(?:Ti|SUPER|XTX?))*/i.exec(n)?.[0] || '';
   for (const [re, w] of GPU_W) if (re.test(model)) return w;
-  return 200; // unknown card: rather a stronger PSU
+  return spec || 200; // unknown card: rather a stronger PSU
 }
 
 /** F / KF and AM4 Ryzen without G have no graphics; undefined = not known */
@@ -76,14 +84,33 @@ export function hasGraphics(n: string, socket?: string, spec?: string): boolean 
   return spec === 'yes' ? true : spec === 'no' ? false : undefined;
 }
 
+const r = (a: number, b: number, w = 'Core') => Array.from({ length: b - a + 1 }, (_, i) => `${w} ${a + i}`);
+const ryzen = (...n: number[]) => n.map((x) => `Ryzen ${x}`);
+/** chipsets → CPU generations they take, and those that need a newer BIOS on boards made before them */
+const CHIPS: [RegExp, string[], string[]?][] = [
+  [/H610|B660|H670|Z690/, r(12, 14), r(13, 14)], [/B760|H770|Z790/, r(12, 14)], [/H810|B860|Z890/, ['Core Ultra 200']],
+  [/H410|B460/, r(10, 10)], [/H470|Z490/, r(10, 11), r(11, 11)], [/H510|B560|H570|Z590/, r(10, 11)],
+  [/H310|B360|B365|H370|Z370|Z390/, r(8, 9)], [/H81|B85|H87|Z87|H97|Z97/, r(4, 4)],
+  [/A520|B550/, ryzen(3000, 4000, 5000), ryzen(5000)], [/X570/, ryzen(2000, 3000, 4000, 5000), ryzen(5000)],
+  [/A320|B350|X370|B450|X470/, ['AMD A', ...ryzen(1000, 2000, 3000, 4000, 5000)], ryzen(5000)],
+  [/A620|B650|X670/, ryzen(7000, 8000, 9000), ryzen(9000)], [/B840|B850|X870/, ryzen(7000, 8000, 9000)],
+];
+export function cpuGen(n: string): string | undefined {
+  if (/AMD A\d/i.test(n)) return 'AMD A';
+  if (/Ultra \d 2\d\d/i.test(n)) return 'Core Ultra 200';
+  const i = /Core i\d[ -]?(\d{4,5})/i.exec(n); if (i) return `Core ${Math.floor(Number(i[1]) / 1000)}`;
+  const a = /Ryzen \d (?:PRO )?(\d)\d{3}/i.exec(n); return a ? `Ryzen ${a[1]}000` : undefined;
+}
+const FORMS = ['Mini-ITX', 'mATX', 'ATX', 'E-ATX']; // small → big: a case that takes a big board takes the smaller ones
+
 const VIDEO = ['HDMI', 'DP', 'DVI', 'VGA'];
 const num = (v?: string) => { const m = /\d+/.exec(v || ''); return m ? Number(m[0]) : undefined; };
 /** every socket named in a text; numbers need "LGA" / "S" before them (a cooler name may also have 1200rpm) */
 const sockets = (s: string) => [...s.matchAll(/(?:LGA|S-?)(\d{3,4})|(AM[2345]|FM[12])/gi)].map((m) => (m[1] || m[2]).toUpperCase());
 
 type Base = Pick<Part, 'code' | 'name' | 'slug' | 'price' | 'image' | 'section'>;
-/** name = the Russian Access name; spec(key) = value of a spec (name parser + led.am + admin corrections) */
-export function toPart(k: RowKey, base: Base, name: string, spec: (k: string) => string | undefined): Part {
+/** name = the Russian Access name; spec(key) = value of a spec (admin correction > name parser > led.am > AI); sure = the cooler's socket list is complete */
+export function toPart(k: RowKey, base: Base, name: string, spec: (k: string) => string | undefined, sure = false): Part {
   const x: Part = { ...base };
   // "PRIME H770-PLUS D4 (… 4DDR5 …)": the model's D4 is right, the bracket is a typing error
   const mem = () => (/\bD4\b|DDR4/i.test(name) ? 'DDR4' : /DDR[235]/i.exec(name)?.[0].toUpperCase() || spec('mem_type'));
@@ -94,10 +121,17 @@ export function toPart(k: RowKey, base: Base, name: string, spec: (k: string) =>
     return v.length ? v : undefined;
   };
   switch (k) {
-    case 'mb': x.s = socket(); x.m = mem(); x.n = num(spec('ram_slots')); x.m2 = num(spec('m2_slots')); x.v = video(); x.ch = spec('chipset'); x.w = 40; break;
+    case 'mb': x.s = socket(); x.m = mem(); x.n = num(spec('ram_slots')); x.m2 = num(spec('m2_slots')); x.v = video(); x.w = 40; {
+      x.ch = spec('chipset')?.toUpperCase(); x.mr = num(spec('max_ram'));
+      const c = CHIPS.find(([re]) => re.test(x.ch || ''));
+      x.gens = c?.[1] || spec('cpu_gens')?.split(/\s*[\/,]\s*/); x.gb = c?.[2];
+      const f = spec('form') || '';
+      x.f = FORMS.find((y) => y === f) || (/\b[ABHXZ]\d{3}M/i.test(name) ? 'mATX' : /\b[ABHXZ]\d{3}I\b/i.test(name) ? 'Mini-ITX' : undefined);
+      break;
+    }
     case 'cpu':
-      x.s = socket(); [x.t, x.w] = cpuPower(name); x.g = hasGraphics(name, x.s, spec('igpu'));
-      x.old = /AMD A\d/i.test(name) || undefined; x.tray = /\bTRAY\b/i.test(name) || undefined;
+      x.s = socket(); [x.t, x.w] = cpuPower(name, num(spec('cpu_tdp')), num(spec('power_max'))); x.g = hasGraphics(name, x.s, spec('igpu'));
+      x.gen = cpuGen(name); x.tray = /\bTRAY\b/i.test(name) || undefined;
       break;
     case 'cool': {
       const text = `${spec('cooler_socket') || ''} ${name}`;
@@ -106,15 +140,23 @@ export function toPart(k: RowKey, base: Base, name: string, spec: (k: string) =>
       if (/intel/i.test(text) || list.some((s) => /^\d/.test(s))) p.push('intel');
       if (/\bAMD\b/i.test(text) || list.some((s) => /^[AF]M/.test(s))) p.push('amd');
       x.w = 5; x.t = num(spec('tdp')); x.cs = list.length ? list : undefined; x.cp = p.length ? p : undefined;
-      x.u = /intel|\bamd\b/i.test(text) || undefined;
+      x.u = (!sure && /intel|\bamd\b/i.test(text)) || undefined;
+      if (/жидкост/i.test(name)) x.rad = num(spec('radiator')) || num(/(?<!\d)(?:120|140|240|280|360|420)(?!\d)/.exec(name)?.[0]);
+      else x.h = num(spec('cooler_h'));
       break;
     }
-    case 'ram': x.m = mem(); x.n = num(spec('kit')) || 1; x.w = 6; break;
+    case 'ram': x.m = mem(); x.n = num(spec('kit')) || 1; x.gbs = num(spec('capacity')); x.w = 6; break;
     case 'ssd': x.m2 = /M\.?2/i.test(spec('form') || name) ? 1 : undefined; x.w = 8; break;
     case 'hdd': case 'odd': x.w = 8; break;
-    case 'gpu': x.w = gpuPower(name); x.v = video(); break;
+    case 'gpu': x.w = gpuPower(name, num(spec('power_max'))); x.len = num(spec('card_len')); x.v = video(); break;
     case 'psu': x.p = Number(/(\d{3,4})\s?W\b/.exec(name)?.[1] || num(spec('psu_w')) || 0) || undefined; break;
-    case 'case': if (spec('psu') === 'yes') x.p = num(spec('psu_w')) || 0; break;
+    case 'case': {
+      if (spec('psu') === 'yes') x.p = num(spec('psu_w')) || 0;
+      x.bf = spec('board_forms')?.split(/\s*[\/,]\s*/) || (/\bmATX\b/.test(name) ? ['mATX'] : undefined);
+      x.mg = num(spec('max_gpu')); x.mc = num(spec('max_cooler'));
+      const l = spec('radiators'); x.mrad = l === 'no' ? [] : l ? (l.match(/\d+/g) || []).map(Number) : undefined;
+      break;
+    }
     case 'mon': x.v = video(); break;
   }
   for (const f of Object.keys(x) as (keyof Part)[]) if (x[f] === undefined) delete x[f];
@@ -140,17 +182,25 @@ const SOCKET_MEM: Record<string, string[]> = {
 };
 export const socketName = (s: string) => (/^\d/.test(s) ? `LGA${s.replace('V2', 'v2')}` : s);
 
+const genWords = (g: string[]) => g.join(', ').replace(/, (?:Core|Ryzen) (?=\d)/g, ', ');
+
 interface Conflict { a: RowKey; b: RowKey; key: string; arg?: string }
 export function hardConflicts(x: Sel): Conflict[] {
-  const { mb, cpu, cool, ram } = x;
+  const { mb, cpu, cool, ram, gpu } = x, box = x.case;
   const out: Conflict[] = [];
   if (mb?.s && cpu?.s && mb.s !== cpu.s) out.push({ a: 'mb', b: 'cpu', key: 'sock', arg: `${socketName(cpu.s)} ≠ ${socketName(mb.s)}` });
-  else if (cpu?.old && mb?.ch && /A520|B550|X570/i.test(mb.ch)) out.push({ a: 'mb', b: 'cpu', key: 'gen', arg: mb.ch });
+  else if (cpu?.gen && mb?.gens && !mb.gens.includes(cpu.gen)) out.push({ a: 'mb', b: 'cpu', key: 'gen', arg: `${mb.ch ? `${mb.ch}: ` : ''}${genWords(mb.gens)}` });
   if (mb?.m && ram?.m && mb.m !== ram.m) out.push({ a: 'mb', b: 'ram', key: 'ramw', arg: `${ram.m} ≠ ${mb.m}` });
   if (!mb && cpu?.s && ram?.m && SOCKET_MEM[cpu.s] && !SOCKET_MEM[cpu.s].includes(ram.m)) out.push({ a: 'cpu', b: 'ram', key: 'ramc', arg: `${ram.m}, ${socketName(cpu.s)}` });
   const s = cpu?.s || mb?.s;
   if (cool && s && coolerFits(cool, s) === false) out.push({ a: cpu?.s ? 'cpu' : 'mb', b: 'cool', key: 'coolw', arg: socketName(s) });
   if (cool?.t && cpu?.t && cool.t < cpu.t) out.push({ a: 'cpu', b: 'cool', key: 'heat', arg: `${cool.t} < ${cpu.t}` });
+  if (box) {
+    if (mb?.f && box.bf?.length && FORMS.indexOf(mb.f) > Math.max(...box.bf.map((f) => FORMS.indexOf(f)))) out.push({ a: 'mb', b: 'case', key: 'cform', arg: `${mb.f}; ${box.bf.join(', ')}` });
+    if (gpu?.len && box.mg && gpu.len > box.mg) out.push({ a: 'gpu', b: 'case', key: 'clen', arg: `${gpu.len} > ${box.mg}` });
+    if (cool?.h && box.mc && cool.h > box.mc) out.push({ a: 'cool', b: 'case', key: 'chigh', arg: `${cool.h} > ${box.mc}` });
+    if (cool?.rad && box.mrad && !box.mrad.includes(cool.rad)) out.push({ a: 'cool', b: 'case', key: 'crad', arg: `${cool.rad}${box.mrad.length ? `; ${box.mrad.join(', ')}` : ''}` });
+  }
   return out;
 }
 /** does x fit into row k with the other chosen parts? */
@@ -178,6 +228,10 @@ export function check(x: Sel, q: Qty): Issue[] {
   const s = cpu?.s || mb?.s;
   // missing data
   if (mb && cpu && !(mb.s && cpu.s)) add('cpu', 'ask', 'a_sock');
+  if (mb?.s && cpu?.s && mb.s === cpu.s) {
+    if (!cpu.gen || !mb.gens) add('cpu', 'ask', 'a_gen');
+    else if (mb.gb?.includes(cpu.gen)) add('cpu', 'ask', 'a_bios', `${mb.ch}, ${cpu.gen}`);
+  }
   if (mb && ram && !(mb.m && ram.m)) add('ram', 'ask', 'a_ram');
   if (cool && s && coolerFits(cool, s) === undefined) add('cool', 'ask', 'a_cool', socketName(s));
   if (cool && !cool.t && cpu?.t && cpu.t >= 100) add('cool', 'ask', 'a_heat', cpu.t);
@@ -187,6 +241,9 @@ export function check(x: Sel, q: Qty): Issue[] {
     const modules = (ram.n || 1) * (q.ram || 1);
     if (mb.n && modules > mb.n) add('ram', 'warn', 'slots', `${modules} > ${mb.n}`);
     else if (!mb.n && modules > 2) add('ram', 'ask', 'a_slots');
+    const gb = (ram.gbs || 0) * (q.ram || 1);
+    if (mb.mr && gb > mb.mr) add('ram', 'warn', 'maxram', `${gb} > ${mb.mr}`);
+    else if (!mb.mr && gb > 32) add('ram', 'ask', 'a_maxram', gb);
   }
   if (ssd?.m2 && mb) {
     if (!mb.m2) add('ssd', 'ask', 'a_m2');
@@ -202,6 +259,9 @@ export function check(x: Sel, q: Qty): Issue[] {
     if (!mon.v || !src.v) add('mon', 'ask', 'a_port');
     else if (!mon.v.some((v) => src.v!.includes(v))) add('mon', 'warn', 'port', `${mon.v.join('/')} ≠ ${src.v.join('/')}`);
   }
+  // sizes: one line for everything the case data does not tell
+  const box = x.case;
+  if (box && ((mb && !(mb.f && box.bf)) || (gpu && !(gpu.len && box.mg)) || (cool && !(cool.rad ? box.mrad : cool.h && box.mc)))) add('case', 'ask', 'a_size');
   // power: own PSU, else the one built into the case
   const need = needWatts(x, q);
   const w = psu ? psu.p : x.case?.p;

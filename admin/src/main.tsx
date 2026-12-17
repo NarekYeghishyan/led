@@ -14,6 +14,7 @@ import { ProductCategoriesPage } from './product-categories';
 import { SpecsPage } from './specs';
 import { PhotoBatchPage } from './photo-batch';
 import { AiTextsPage } from './ai-texts';
+import { CompatPage } from './compat';
 import { StaffPage } from './staff';
 import { TelegramPage } from './telegram';
 import { DiscountsPage } from './discounts';
@@ -107,6 +108,7 @@ function Layout() {
           <NavLink to="/site-categories"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6v4H4zM14 5h6v4h-6zM14 15h6v4h-6zM7 9v8h7M7 13h7"/></svg>{t('nav.siteCategories')}</NavLink>
           <NavLink to="/product-categories"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>{t('nav.productCategories')}</NavLink>
           <NavLink to="/specs"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 12h7M4 18h10"/><circle cx="17" cy="12" r="3"/><path d="m19.5 14.5 2 2"/></svg>{t('nav.specs')}</NavLink>
+          <NavLink to="/compat"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="m9 12 2 2 4-4M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>{lang === 'ru' ? 'Совместимость (AI)' : 'Compatibility (AI)'}</NavLink>
           <NavLink to="/ai-texts"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7"/><path d="m18 14 1 2 2 1-2 1-1 2-1-2-2-1 2-1z"/></svg>{lang === 'ru' ? 'AI тексты' : 'AI texts'}</NavLink>
           <NavLink to="/photo-batch"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 8"/></svg>{t('nav.photoBatch')}</NavLink>
           <NavLink to="/categories"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l2-3h5l2 3h9v13H3z"/></svg>{t('nav.categories')}</NavLink>
@@ -149,6 +151,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="specs" element={<SpecsPage />} />
             <Route path="spec-report" element={<Navigate to="/specs?view=unparsed" replace />} />
             <Route path="photo-batch" element={<PhotoBatchPage />} />
+            <Route path="compat" element={<CompatPage />} />
             <Route path="ai-texts" element={<AiTextsPage />} />
             <Route path="sync" element={<SyncPage />} />
             <Route path="import" element={<ImportPage />} />

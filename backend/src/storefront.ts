@@ -17,7 +17,7 @@ import { DataSource } from 'typeorm';
 import { identify } from './photos';
 import { autoOrder, autoShow } from './led-filters';
 import { facetMatch, facetValues, FILTER_ONLY, isShown, otherOf, SPEC_GROUPS, SPECS, SPEC_KEYS, specNum, specsOf } from './specs';
-import { loadSpecEdits, specEditsOf } from './spec-edits';
+import { aiSpecsOf, loadSpecEdits, specEditsOf } from './spec-edits';
 import { OLD_PRICE, ON_SALE, SELLABLE, SITE_PRICE, SPECIAL_ON } from './price';
 import { norm, search } from './search';
 import { categoryWarranty } from './warranty';
@@ -85,7 +85,7 @@ const PC_CARD_SKIP = new Set(['cores', 'cpu_ghz', 'socket', 'chipset', 'mem_type
 const cardSpecs = (name: string, all = false) => Object.entries(specsOf(name))
   .filter(([k], _, l) => (all ? isShown(k, Object.fromEntries(l)) : !FILTER_ONLY.has(k)) && (all || ((k !== 'cpu' || !specsOf(name).cpu_model) && !(PC_CARD_SKIP.has(k) && /^(Ноутбук|Компьютер|Моноблок)/i.test(name)))))
   .sort(([a], [b]) => SPEC_KEYS.indexOf(a) - SPEC_KEYS.indexOf(b)).slice(0, all ? 99 : 5)
-  .map(([k, v]) => ({ k, v: !all && k === 'cooler_socket' && v.length > 24 ? facetValues(k, v).filter((x) => /^(Intel|AMD)$/.test(x)).join(' / ') : v, names: SPECS[k].names, ...(all ? { group: SPECS[k].group } : {}) }));
+  .map(([k, v]) => ({ k, v: !all && k === 'cooler_socket' && v.length > 24 ? facetValues(k, v).filter((x) => /^(Intel|AMD)$/.test(x)).join(' / ') : v, names: SPECS[k].names, ...(all ? { group: SPECS[k].group, ...(k === 'cooler_socket' && (aiSpecsOf(name)?.[k] || specEditsOf(name)?.[k]) ? { sure: true } : {}) } : {}) })); // sure = the full socket list, for the configurator
 
 /** admin old price (֏) — only when above the current price (else no crossed-out price) */
 const oldOf = (v: unknown, price: number) => (Number(v) > price ? Math.round(Number(v)) : null);

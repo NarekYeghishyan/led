@@ -15,7 +15,7 @@ export interface WebFields { id: number; isVisible: boolean; inPriceList: boolea
   warranty: number | null; categoryWarranty: { months: number; category: string } | null }
 interface SpecKey { k: string; names: [string, string, string]; group: string; options?: string[] }
 type Auto = Record<'_brand' | '_other' | '_barcode' | '_weight' | '_code', string>;
-interface SpecInfo { url: string; autoSlug: string; parsed: Record<string, string>; auto: Auto; keys: SpecKey[] }
+interface SpecInfo { url: string; autoSlug: string; parsed: Record<string, string>; ai?: Record<string, string>; auto: Auto; keys: SpecKey[] }
 /** Groups and order of the site's spec table (web product page GROUPS); extra rows = product page rows that are not name specs. */
 const GROUPS: [string, string, string][] = [['main', 'Основные', 'General'], ['cpu', 'Процессор', 'Processor'], ['display', 'Экран', 'Display'],
   ['memory', 'Память и накопитель', 'Memory and storage'], ['graphics', 'Графика', 'Graphics'], ['ports', 'Связь и разъёмы', 'Connectivity'],
@@ -103,7 +103,7 @@ export function ProductWeb({ p, price, onSaved }: { p: WebFields; price: number 
     return (
       <tr key={k}>
         <td>{label}</td>
-        <td className="muted">{auto || tx('none')}</td>
+        <td className="muted">{auto || tx('none')}{specs?.ai?.[k] && <> <a className="tag" href={specs.ai[k]} target="_blank" rel="noreferrer" title={specs.ai[k]}>AI ↗</a></>}</td>
         <td>{k === '_other'
           ? <textarea rows={2} value={e ?? ''} disabled={hidden} placeholder={auto} onChange={(ev) => setEdit(k, ev.target.value || undefined)} />
           : <>

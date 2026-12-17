@@ -52,6 +52,7 @@ services:
       # AI that sorts in-stock products into site categories: gemini | openai | off (unset = AI_PROVIDER); AUTO=0 = only by button
       AI_CATEGORIES: ${AI_CATEGORIES:-}
       AI_CATEGORIES_AUTO: ${AI_CATEGORIES_AUTO:-}
+      AI_COMPAT: ${AI_COMPAT:-}
       # storefront refresh after a sync / catalog change (backend/src/revalidate.ts → web /internal/revalidate)
       WEB_ORIGIN: http://web:3000
       REVALIDATE_SECRET: ${REVALIDATE_SECRET:-}

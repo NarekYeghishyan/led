@@ -9,7 +9,7 @@
  * (numbers with units, model names); yes/no values are the tokens 'yes'/'no' and translated by the site (YES_NO).
  */
 import { cpuData } from './cpu-data';
-import { ledValuesOf, specEditsOf } from './spec-edits';
+import { aiSpecsOf, ledValuesOf, specEditsOf } from './spec-edits';
 
 /** Group key: one of the 8 built-in groups below, or an own group added in the admin ("Характеристики" → Группы). */
 export type SpecGroup = string;
@@ -45,6 +45,9 @@ export const SPECS: Record<string, SpecDef> = {
   bus_gts: { names: ['Шина', 'Անվադող', 'Bus'], group: 'cpu', noFilter: true },
   cooler_socket: { names: ['Совместимость с сокетами', 'Սոկետների համատեղելիություն', 'Socket support'], group: 'cpu' },
   tdp: { names: ['Отвод тепла (TDP)', 'Ջերմահեռացում (TDP)', 'Heat dissipation (TDP)'], group: 'cpu', num: true },
+  cpu_tdp: { names: ['Тепловыделение (TDP)', 'Ջերմանջատում (TDP)', 'Heat output (TDP)'], group: 'cpu', num: true, noFilter: true },
+  power_max: { names: ['Макс. потребление', 'Առավելագույն սպառում', 'Max power draw'], group: 'power', num: true, noFilter: true },
+  cpu_gens: { names: ['Поддержка процессоров', 'Աջակցվող պրոցեսորներ', 'Supported CPUs'], group: 'cpu', noFilter: true },
   screen: { names: ['Диагональ', 'Անկյունագիծ', 'Screen size'], group: 'display', num: true },
   resolution: { names: ['Разрешение', 'Լուծաչափ', 'Resolution'], group: 'display' },
   panel: { names: ['Матрица', 'Մատրիցա', 'Panel'], group: 'display' },
@@ -61,6 +64,7 @@ export const SPECS: Record<string, SpecDef> = {
   mhz: { names: ['Частота памяти', 'Հիշողության հաճախականություն', 'Memory speed'], group: 'memory', num: true },
   kit: { names: ['Комплект модулей', 'Մոդուլների հավաքածու', 'Kit'], group: 'memory' },
   ram_slots: { names: ['Слоты памяти', 'Հիշողության սլոտներ', 'Memory slots'], group: 'memory', num: true },
+  max_ram: { names: ['Макс. объём памяти', 'Հիշողության առավ. ծավալ', 'Max memory'], group: 'memory', num: true, noFilter: true },
   m2_slots: { names: ['Слоты M.2', 'M.2 սլոտներ', 'M.2 slots'], group: 'memory', num: true },
   max_capacity: { names: ['Макс. объём диска', 'Սկավառակի առավ. ծավալ', 'Max drive capacity'], group: 'memory', num: true },
   storage: { names: ['Накопитель', 'Կուտակիչ', 'Storage'], group: 'memory', num: true },
@@ -137,6 +141,13 @@ export const SPECS: Record<string, SpecDef> = {
   mech: { names: ['Механическая', 'Մեխանիկական', 'Mechanical'], group: 'main' },
   dpi: { names: ['Разрешение сенсора', 'Սենսորի լուծաչափ', 'Sensor DPI'], group: 'main', num: true },
   length: { names: ['Длина', 'Երկարություն', 'Length'], group: 'body', num: true },
+  card_len: { names: ['Длина видеокарты', 'Վիդեոքարտի երկարություն', 'Card length'], group: 'body', num: true, noFilter: true },
+  cooler_h: { names: ['Высота кулера', 'Հովացուցչի բարձրություն', 'Cooler height'], group: 'body', num: true, noFilter: true },
+  radiator: { names: ['Размер радиатора СЖО', 'Հեղուկային հովացման ռադիատոր', 'Radiator size'], group: 'body', num: true, noFilter: true },
+  board_forms: { names: ['Подходящие платы', 'Համատեղելի մայր սալիկներ', 'Motherboard support'], group: 'body', noFilter: true },
+  max_gpu: { names: ['Макс. длина видеокарты', 'Վիդեոքարտի առավ. երկարություն', 'Max graphics card length'], group: 'body', num: true, noFilter: true },
+  max_cooler: { names: ['Макс. высота кулера', 'Հովացուցչի առավ. բարձրություն', 'Max cooler height'], group: 'body', num: true, noFilter: true },
+  radiators: { names: ['Радиаторы СЖО', 'Հեղուկային հովացման ռադիատորներ', 'Radiator support'], group: 'body', noFilter: true },
   psu: { names: ['Блок питания', 'Սնուցման բլոկ', 'Power supply'], group: 'body' },
   window: { names: ['Боковое окно', 'Կողային պատուհան', 'Side window'], group: 'body' },
   fan_mm: { names: ['Размер вентилятора', 'Օդափոխիչի չափս', 'Fan size'], group: 'body', num: true },
@@ -793,8 +804,8 @@ export function withLed(led: Specs | undefined, parsed: Specs): Specs {
 }
 
 const cache = new Map<string, Specs>();
-/** Cached parseSpecs (names change rarely; the cache is dropped when it grows past 50 000). */
-export function specsOf(name: string): Specs {
+/** Everything under the admin corrections: name > led.am > AI (compat-ai.ts). The AI's socket list completes the "universal" coolers. */
+export function baseSpecs(name: string, noAi = false): Specs {
   let v = cache.get(name);
   if (!v) {
     v = parseSpecs(name);
@@ -803,6 +814,15 @@ export function specsOf(name: string): Specs {
   }
   const led = ledValuesOf(name);
   if (led) v = withLed(led, v);
+  const ai = noAi ? undefined : aiSpecsOf(name);
+  if (!ai) return v;
+  const out: Specs = { ...ai, ...v };
+  if (ai.cooler_socket && v.cooler_socket) out.cooler_socket = /^(Intel|AMD)/.test(v.cooler_socket) ? ai.cooler_socket : [...new Set([...v.cooler_socket.split(' / '), ...ai.cooler_socket.split(' / ')])].join(' / ');
+  return out;
+}
+/** Cached parseSpecs (names change rarely; the cache is dropped when it grows past 50 000). */
+export function specsOf(name: string): Specs {
+  const v = baseSpecs(name);
   const e = specEditsOf(name); // admin corrections (spec-edits.ts): a value replaces, '' removes the key
   const out: Specs = { ...v };
   for (const [k, x] of Object.entries(e || {})) { if (!SPECS[k]) continue; if (x) out[k] = x; else delete out[k]; }
