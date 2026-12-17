@@ -1,6 +1,6 @@
 /**
  * "Site categories" → category form → Filters (plan step 8): which spec filters the category page shows.
- * Automatic = the storefront's rule (spec on ≥ 30 % of the in-stock products, ≥ 2 values). Own list = exactly the ticked
+ * Automatic = the storefront's rule (backend led-filters.ts: led.am's list for the section + specs on ≥ 30 % of the products). Own list = exactly the ticked
  * specs in this order (a spec is still hidden while no product has a value). Categories without their own list use the
  * nearest parent's list, else automatic. Brand and price filters are always shown.
  */
@@ -13,7 +13,7 @@ const TX = {
   h: ['Фильтры на странице категории', 'Filters on the category page'],
   note: ['Бренд и цена показываются всегда. Здесь — фильтры по характеристикам.', 'Brand and price are always shown. These are the spec filters.'],
   auto: ['Автоматически', 'Automatic'], own: ['Свой список', 'Own list'],
-  autoNote: ['Характеристика есть у ≥ 30 % товаров и имеет ≥ 2 значения. Сейчас:', 'Spec found on ≥ 30 % of products with ≥ 2 values. Now:'],
+  autoNote: ['Фильтры этого раздела как на старом led.am + другие характеристики, которые есть у ≥ 30 % товаров. Сейчас:', 'The filters of this section on the old led.am + other specs found on ≥ 30 % of products. Now:'],
   inherit: ['Используется список родительской категории «{p}».', 'Uses the list of the parent category "{p}".'],
   ownNote: ['Отмеченные фильтры в этом порядке (↑ ↓). Подкатегории без своего списка используют этот.', 'Ticked filters in this order (↑ ↓). Subcategories without their own list use this one.'],
   prods: ['{n} товаров в наличии', '{n} products in stock'], has: ['у {n} тов., {v} знач.', '{n} products, {v} values'],
