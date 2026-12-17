@@ -161,7 +161,7 @@ export function DiscountsPage() {
           <label className="check"><input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> {tx('active')}</label>
           <div className="dc-act">
             <button type="button" disabled={busy || !hasTarget || !(pctN >= 1 && pctN <= 90)} onClick={save}>{form.id ? tx('save') : tx('create')}</button>
-            <button type="button" className="ghost" disabled={busy} onClick={() => nav('/discounts')}>{tx('cancel')}</button>
+            <button type="button" className="secondary" disabled={busy} onClick={() => nav('/discounts')}>{tx('cancel')}</button>
             {err ? <span className="error small">{err}</span> : !hasTarget ? <span className="small muted">{tx('need')}</span> : !(pctN >= 1 && pctN <= 90) && <span className="small muted">{tx('needPct')}</span>}
           </div>
         </section>
