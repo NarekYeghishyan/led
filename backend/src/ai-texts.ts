@@ -12,8 +12,9 @@ import { DataSource } from 'typeorm';
 import { JwtGuard } from './auth';
 import { aiTexts } from './product-web';
 import { revalidateSite } from './revalidate';
+import { SELLABLE } from './price';
 
-const IN_STOCK = `p.deleted_at IS NULL AND p.is_visible AND NOT p.discontinued AND p.price > 0 AND p.quantity > 0`;
+const IN_STOCK = `${SELLABLE}`;
 const EMPTY = `COALESCE(p.web->'desc', '{}'::jsonb) = '{}'::jsonb`;
 
 interface Run { total: number; done: number; failed: number; running: boolean; stop: boolean; by: string; started: string;

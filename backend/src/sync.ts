@@ -164,7 +164,6 @@ export class SyncService {
    * initial upload does not fill the log with thousands of "added" entries.
    */
   async mirror(table: string, b: MirrorBatch) {
-    if (table === 'Курсы' && (b?.upserts?.length || b?.deletes?.length)) revalidateSite(['products']); // new rate → ֏ prices
     this.check(b);
     if (!table || table.length > 128) throw new BadRequestException('table name');
     const now = new Date();

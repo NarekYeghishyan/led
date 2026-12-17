@@ -15,6 +15,7 @@ import { categoryPaths, recordPathChanges, RESERVED_ROOT } from './url-redirects
 import { revalidateSite } from './revalidate';
 import { facetValues, SPECS, SPEC_KEYS, specsOf } from './specs';
 import { loadSpecEdits } from './spec-edits';
+import { SELLABLE } from './price';
 
 const MAX_DEPTH = 3; // section → group → item (the site's catalog popup shows exactly these levels)
 const TEXT = ['name_ru', 'name_hy', 'name_en', 'icon', 'promo_ru', 'promo_hy', 'promo_en', 'slug'] as const;
@@ -63,7 +64,7 @@ export class SiteCategoriesController {
     const rows: { name: string }[] = await this.ds.query(`
       WITH RECURSIVE sub AS (SELECT id FROM site_categories WHERE id = $1 UNION ALL SELECT c.id FROM site_categories c JOIN sub ON c.parent_id = sub.id)
       SELECT DISTINCT p.name FROM products p JOIN product_site_categories x ON x.product_id = p.id JOIN sub ON sub.id = x.site_category_id
-      WHERE p.deleted_at IS NULL AND p.is_visible AND NOT p.discontinued AND p.price > 0 AND p.quantity > 0`, [id]);
+      WHERE ${SELLABLE}`, [id]);
     const keys = SPEC_KEYS.map((k) => {
       const vals = new Set<string>();
       let n = 0;
@@ -252,7 +253,7 @@ export class SiteCategoriesPublicController {
       vb: string | null; svg: string | null }[] = await this.ds.query(
       `WITH RECURSIVE ${SUBTREE_COUNTS},
          cnt AS (SELECT sub.root, COUNT(DISTINCT x.product_id)::int AS k FROM sub JOIN product_site_categories x ON x.site_category_id = sub.id
-           JOIN products p ON p.id = x.product_id AND p.deleted_at IS NULL AND p.is_visible AND NOT p.discontinued AND p.price > 0 AND p.quantity > 0 GROUP BY sub.root)
+           JOIN products p ON p.id = x.product_id AND ${SELLABLE} GROUP BY sub.root)
        SELECT c.id, parent_id, slug, name_ru, name_hy, name_en, icon, promo_ru, promo_hy, promo_en, i.view_box AS vb, i.body AS svg,
          COALESCE(cnt.k, 0) AS k
        FROM site_categories c LEFT JOIN cnt ON cnt.root = c.id LEFT JOIN site_icons i ON i.key = c.icon AND c.parent_id IS NULL

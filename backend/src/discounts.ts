@@ -14,6 +14,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { JwtGuard } from './auth';
 import { revalidateSite } from './revalidate';
+import { SELLABLE } from './price';
 
 type Req = { user?: { email?: string } };
 type DiscountBody = { name?: string; categoryIds?: number[]; pct?: number | string; active?: boolean };
@@ -58,10 +59,10 @@ export class DiscountsController {
       SELECT d.id, d.name, d.site_category_ids AS "categoryIds", d.pct::float AS pct, d.active, d.updated_at AS "updatedAt", d.updated_by AS "updatedBy",
         (WITH RECURSIVE t(id) AS (SELECT unnest(d.site_category_ids) UNION SELECT s.id FROM site_categories s JOIN t ON s.parent_id = t.id)
          SELECT COUNT(DISTINCT p.id)::int FROM products p JOIN product_site_categories x ON x.product_id = p.id JOIN t ON t.id = x.site_category_id
-         WHERE p.deleted_at IS NULL AND p.is_visible AND NOT p.discontinued AND p.price > 0 AND p.quantity > 0) AS products
+         WHERE ${SELLABLE}) AS products
       FROM discounts d ORDER BY d.id DESC`);
     const [{ n }] = await this.ds.query(
-      `SELECT COUNT(*)::int AS n FROM products p WHERE p.discount_pct > 0 AND p.deleted_at IS NULL AND p.quantity > 0 AND p.price > 0`);
+      `SELECT COUNT(*)::int AS n FROM products p WHERE p.discount_pct > 0 AND ${SELLABLE}`);
     return { items, discounted: n };
   }
 

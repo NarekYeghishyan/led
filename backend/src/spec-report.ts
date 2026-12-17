@@ -11,8 +11,9 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { JwtGuard } from './auth';
 import { otherOf, parseSpecs } from './specs';
+import { SELLABLE } from './price';
 
-const VISIBLE = `p.deleted_at IS NULL AND p.is_visible AND NOT p.discontinued AND p.price > 0 AND p.quantity > 0`;
+const VISIBLE = `${SELLABLE}`;
 
 /** "16GB" / "16 Gb" / "16 GB" → one group; digits become # so "Wi-Fi 6" and "Wi-Fi 7" stay apart only by their words. */
 const pattern = (x: string) => x.trim().replace(/\s+/g, ' ').toLowerCase().replace(/\d+([.,]\d+)?/g, '#');

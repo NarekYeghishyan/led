@@ -12,12 +12,12 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { type AdminClaims, JwtGuard, requireAdmin } from './auth';
 import { revalidateSite } from './revalidate';
+import { SELLABLE } from './price';
 import { dropSpecEdits, loadSpecEdits } from './spec-edits';
 import { builtinGroup, builtinSpec, isBuiltinGroup, isBuiltinSpec, SPEC_GROUPS, SPEC_KEYS, SPEC_OPTIONS, SPECS, specsOf, type GroupDef, type SpecConfig, type SpecDef, type SpecGroup } from './specs';
 
 const ICONS = ['doc', 'cpu', 'monitor', 'spark', 'wifi', 'ups', 'tool', 'laptop', 'pc', 'tower', 'server', 'kb', 'head', 'print', 'shield', 'ix-box', 'clock', 'fire', 'store', 'truck'];
 const isGroup = (g: unknown) => typeof g === 'string' && SPEC_GROUPS.some((x) => x.k === g);
-const VISIBLE = `deleted_at IS NULL AND is_visible AND NOT discontinued AND price > 0 AND quantity > 0`;
 type Req = { user?: AdminClaims };
 
 const clean = (s: unknown, max = 60) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -54,7 +54,7 @@ export class SpecConfigController {
   async list() {
     await loadSpecEdits(this.ds);
     const cfg = await this.cfg();
-    const rows: { name: string }[] = await this.ds.query(`SELECT name FROM products WHERE ${VISIBLE}`);
+    const rows: { name: string }[] = await this.ds.query(`SELECT name FROM products p WHERE ${SELLABLE}`);
     const used = new Map<string, Map<string, number>>();
     for (const r of rows) for (const [k, v] of Object.entries(specsOf(r.name))) {
       const m = used.get(k) || new Map<string, number>();

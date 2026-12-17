@@ -4,32 +4,27 @@
  *
  * Rules:
  * - Only fields in PUBLIC_COLS leave this file. Never `raw`, cost/margin or dealer prices (they live in raw / mirror_rows).
- * - Prices are in ֏: Access price × latest rate of its currency in `Курсы`, rounded to 100 ֏ (֏ prices stay as they are).
+ * - Prices are in ֏: Access `ЦенаПрайса` as it is, like the old led.am (price.ts); `Цена` and the `Курсы` rate are not used.
  * - A product is shown when it is not deleted, visible, not discontinued, has a price AND is in stock (owner's decision
  *   2026-11-25: in-stock items only for now). Which out-of-stock items stay orderable is an open client question
  *   (docs/PROJECT_PLAN.md section 11 "Open questions") — when decided, change VISIBLE / add the rule here.
  * - Categories = site categories only (`site_categories` + `product_site_categories`), never the Access `Типы`.
  * - URL slug = transliterated name + "-" + Access code; the code finds the product, so renamed products keep working.
  */
-import { BadRequestException, Controller, Get, Header, NotFoundException, Param, Query, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Header, NotFoundException, Param, Query } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { identify } from './photos';
 import { facetMatch, facetValues, otherOf, SPEC_GROUPS, SPECS, SPEC_KEYS, specNum, specsOf } from './specs';
 import { loadSpecEdits, specEditsOf } from './spec-edits';
+import { BASE_PRICE, SELLABLE, SITE_PRICE } from './price';
 import { norm, search } from './search';
 
 const LOW_STOCK = 3; // "last N" on the site
 const MAX_LIMIT = 100; // configurator rows load a whole category
-const VISIBLE = `p.deleted_at IS NULL AND p.is_visible AND NOT p.discontinued AND p.price > 0 AND p.quantity > 0`;
-/** ֏ price before a category discount; $1 = currency ids, $2 = their rates (see rateParams()). */
-const BASE_PRICE = `(SELECT CASE WHEN r.rate = 1 THEN ROUND(p.price) ELSE ROUND(p.price * r.rate / 100) * 100 END
-    FROM unnest($1::int[], $2::numeric[]) AS r(cid, rate) WHERE r.cid = p.currency_external_id)`;
-/** Site price: base minus the product's category discount (products.discount_pct, discounts.ts), rounded to 100 ֏.
- *  Orders re-price with this too, so the cart, checkout and the bank charge all use the discounted price.
+const VISIBLE = SELLABLE;
+/** Orders re-price with SITE_PRICE too, so the cart, checkout and the bank charge all use the discounted price.
  *  With a discount, "oldPrice" = the base price (or a higher manual old price). */
-const SITE_PRICE = `(SELECT CASE WHEN p.discount_pct > 0 THEN ROUND(b * (100 - p.discount_pct) / 10000) * 100 ELSE b END
-    FROM (SELECT ${BASE_PRICE} AS b) z)`;
 const PUBLIC_COLS = `p.id, p.external_id AS "code", p.name, p.slug AS "customSlug", p.unit, p.quantity, p.images, p.barcode,
   p.web_description AS "description", p.seo_title AS "seoTitle", p.seo_description AS "seoDescription", p.weight, p.web,
   CASE WHEN p.discount_pct > 0 THEN GREATEST(COALESCE(p.old_price, 0), ${BASE_PRICE}) ELSE p.old_price END AS "oldPrice"`;
@@ -67,7 +62,6 @@ const hyOf = (code: number) => hyNames.get(code) || null;
 
 type Cat = { id: number; parentId: number | null; slug: string; names: [string, string, string]; visible: boolean; sort: number; filterKeys: string[] | null };
 type Tree = { byId: Map<number, Cat>; kids: Map<number | null, Cat[]>; at: number };
-type Rates = { map: Map<number, number>; at: number };
 
 const brandCache = new Map<string, string | null>();
 /** Brand read from the name; an admin correction (spec_edit._brand, '' = none) wins — also in brand filters and pages. */
@@ -106,45 +100,15 @@ type Row = { id: number; code: number; name: string; price: number; quantity: nu
 @Controller('shop')
 export class StorefrontController {
   private tree: Tree | null = null;
-  private rates: Rates | null = null;
 
   constructor(@InjectDataSource() private ds: DataSource) {}
-
-  /** currency id → ֏ per unit. ֏ itself = 1; others = latest `Курсы` row (by date, then operation code). */
-  private async getRates() {
-    if (this.rates && Date.now() - this.rates.at < 5 * 60_000) return this.rates.map;
-    try {
-      const cur: { id: number; short: string }[] = await this.ds.query(
-        `SELECT external_id AS id, coalesce(raw->>'Кратко', '') AS short FROM currencies WHERE deleted_at IS NULL`);
-      const rows: { cid: number; rate: string }[] = await this.ds.query(
-        `SELECT DISTINCT ON ((data->>'КодВалюты')::int) (data->>'КодВалюты')::int AS cid, data->>'Курс' AS rate
-         FROM mirror_rows WHERE tbl = 'Курсы' AND deleted_at IS NULL AND (data->>'Курс')::numeric > 0
-         ORDER BY (data->>'КодВалюты')::int, data->>'Дата' DESC, (data->>'КодОперации')::int DESC`);
-      const map = new Map<number, number>();
-      for (const c of cur) if (c.short.toUpperCase() === 'AMD') map.set(c.id, 1);
-      for (const r of rows) if (!map.has(r.cid)) map.set(r.cid, Number(r.rate));
-      this.rates = { map, at: Date.now() };
-    } catch (e) {
-      if (!this.rates) throw e; // keep serving the last known rates if the DB hiccups
-    }
-    return this.rates.map;
-  }
-
-  /** SQL for the ֏ price; $1 = currency ids, $2 = their rates (see params()). */
-  private static PRICE = SITE_PRICE;
-
-  private async rateParams() {
-    const m = await this.getRates();
-    if (!m.size) throw new ServiceUnavailableException('No currency rates yet');
-    return [[...m.keys()], [...m.values()]];
-  }
 
   /** Current ֏ price, name and stock of sellable products by Access code — the order endpoint re-prices the cart with it (never trusts the browser). */
   async orderLines(codes: number[]): Promise<{ code: number; name: string; quantity: number; price: number }[]> {
     if (!codes.length) return [];
     const rows = await this.ds.query(
-      `SELECT p.external_id AS code, p.name, p.quantity::float AS quantity, ${StorefrontController.PRICE}::float AS price
-       FROM products p WHERE ${VISIBLE} AND p.external_id = ANY($3::int[])`, [...(await this.rateParams()), codes]);
+      `SELECT p.external_id AS code, p.name, p.quantity::float AS quantity, ${SITE_PRICE}::float AS price
+       FROM products p WHERE ${VISIBLE} AND p.external_id = ANY($1::int[])`, [codes]);
     return rows.filter((r: { price: number | null }) => r.price && r.price > 0);
   }
 
@@ -243,15 +207,14 @@ export class StorefrontController {
     }
 
     const q = String(qs.q || '').slice(0, 200);
-    const [cids, rates] = await this.rateParams();
-    const params: unknown[] = [cids, rates];
+    const params: unknown[] = [];
     const where = [VISIBLE];
     if (catIds) {
       params.push(catIds);
       where.push(`EXISTS (SELECT 1 FROM product_site_categories x WHERE x.product_id = p.id AND x.site_category_id = ANY($${params.length}::int[]))`);
     }
     let rows: Row[] = (await this.ds.query(
-      `SELECT p.id, p.external_id AS code, p.name, ${StorefrontController.PRICE} AS price, p.quantity::float AS quantity,
+      `SELECT p.id, p.external_id AS code, p.name, ${SITE_PRICE} AS price, p.quantity::float AS quantity,
          (jsonb_array_length(p.images) > 0) AS "hasImg"
        FROM products p WHERE ${where.join(' AND ')}`, params))
       .map((r: Row) => ({ ...r, price: Number(r.price) }))
@@ -414,7 +377,6 @@ export class StorefrontController {
    */
   private async cards(ids: number[], allSpecs = false) {
     if (!ids.length) return [];
-    const [cids, rates] = await this.rateParams();
     const t = await this.getTree();
     const placements: { product_id: number; site_category_id: number; source: string }[] = await this.ds.query(
       `SELECT product_id, site_category_id, source FROM product_site_categories WHERE product_id = ANY($1::int[])`, [ids]);
@@ -423,7 +385,7 @@ export class StorefrontController {
     const sectionOf = (id: number) => this.bestPath(t, placedBy.get(id) || [])?.[0]?.slug ?? null;
     const rows: (Record<string, unknown> & { id: number; code: number; name: string; customSlug: string | null; quantity: number;
       images: string[]; price: string; unit: string | null })[] = await this.ds.query(
-      `SELECT ${PUBLIC_COLS}, ${StorefrontController.PRICE} AS price FROM products p WHERE p.id = ANY($3::int[])`, [cids, rates, ids]);
+      `SELECT ${PUBLIC_COLS}, ${SITE_PRICE} AS price FROM products p WHERE p.id = ANY($1::int[])`, [ids]);
     const byId = new Map(rows.map((r) => [r.id, r]));
     await loadHyNames(this.ds);
     return ids.map((id) => byId.get(id)).filter((r): r is NonNullable<typeof r> => !!r).map((r) => ({
@@ -512,10 +474,9 @@ export class StorefrontController {
     const prod = /^\/products\/(?:category|item|product)\/.*_(\d{1,7})$/.exec(rest);
     if (prod) {
       const code = Number(prod[1]);
-      const [cids, rates] = await this.rateParams();
       const [x] = await this.ds.query(
-        `SELECT p.id, p.external_id AS code, p.name, p.slug AS "customSlug", (${VISIBLE} AND ${StorefrontController.PRICE} > 0) AS shown
-         FROM products p WHERE p.external_id = $3 AND p.deleted_at IS NULL`, [cids, rates, code]);
+        `SELECT p.id, p.external_id AS code, p.name, p.slug AS "customSlug", (${VISIBLE} AND ${SITE_PRICE} > 0) AS shown
+         FROM products p WHERE p.external_id = $1 AND p.deleted_at IS NULL`, [code]);
       if (x?.shown) return app(`/product/${slugOf(x)}`);
       if (x) {
         const placed = await this.ds.query(`SELECT site_category_id, source FROM product_site_categories WHERE product_id = $1`, [x.id]);
@@ -552,10 +513,9 @@ export class StorefrontController {
   async one(@Param('slug') slug: string) {
     const m = /(?:^|-)(\d{1,9})$/.exec(String(slug || ''));
     if (!m) throw new BadRequestException('Bad product address');
-    const [cids, rates] = await this.rateParams();
     const [p] = await this.ds.query(
-      `SELECT ${PUBLIC_COLS}, ${StorefrontController.PRICE} AS price FROM products p WHERE ${VISIBLE} AND p.external_id = $3`,
-      [cids, rates, Number(m[1])]);
+      `SELECT ${PUBLIC_COLS}, ${SITE_PRICE} AS price FROM products p WHERE ${VISIBLE} AND p.external_id = $1`,
+      [Number(m[1])]);
     if (!p || !(Number(p.price) > 0)) throw new NotFoundException('Product not found');
 
     const t = await this.getTree();
@@ -567,10 +527,10 @@ export class StorefrontController {
     if (best) {
       const leaf = best[best.length - 1];
       const ids: { id: number }[] = await this.ds.query(
-        `SELECT p.id FROM products p JOIN product_site_categories x ON x.product_id = p.id AND x.site_category_id = ANY($3::int[])
-         WHERE ${VISIBLE} AND p.id <> $4 AND ${StorefrontController.PRICE} > 0
-         GROUP BY p.id ORDER BY abs(${StorefrontController.PRICE} - $5) LIMIT 12`,
-        [cids, rates, this.subtree(t, leaf.id), p.id, Number(p.price)]);
+        `SELECT p.id FROM products p JOIN product_site_categories x ON x.product_id = p.id AND x.site_category_id = ANY($1::int[])
+         WHERE ${VISIBLE} AND p.id <> $2 AND ${SITE_PRICE} > 0
+         GROUP BY p.id ORDER BY abs(${SITE_PRICE} - $3) LIMIT 12`,
+        [this.subtree(t, leaf.id), p.id, Number(p.price)]);
       similar = await this.cards(ids.map((r) => r.id));
     }
 

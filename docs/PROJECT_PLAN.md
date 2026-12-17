@@ -257,7 +257,7 @@ ones), cart/favourites/compare keep the same localStorage keys (`led-cart`, `led
 
 | Question | Decision |
 |---|---|
-| Currency | Show ֏. Products priced in $ (16 011 of 16 774) = price × latest USD rate from Access `Курсы` (365 on 2026-11-22), rounded to 100 ֏. ֏ products keep their price. **Check a few prices against led.am before go-live.** |
+| Currency | Show ֏. Site price = Access `ЦенаПрайса` (already in ֏), the same field old led.am shows (owner, 2026-12-17; `backend/src/price.ts`). `Цена` × `Курсы` rate is no longer used. |
 | Out of stock | **For now the site uses in-stock products only** (owner, 2026-11-25): catalog, search, product pages, cart re-check. An out-of-stock product has no page (404) and the cart marks it gone. Discontinued, deleted, hidden or zero-price products are never shown. Which out-of-stock items become orderable later = open question 1 below. |
 | Stock per shop | Access has only one total (`ОстатокНВС`), no per-showroom stock → the site shows the total ("in stock" / "last N" for ≤ 3). |
 | Reviews | Block hidden until real reviews exist. |
