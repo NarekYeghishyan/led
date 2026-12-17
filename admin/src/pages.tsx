@@ -266,7 +266,7 @@ export function ProductsPage() {
       </div>
       {error && <div className="error">{error}</div>}
       <div className="table-wrap responsive">
-        <table>
+        <table className="sel-table">
           <thead>
             <tr>
               <th><input type="checkbox" aria-label={px('selDisc')} checked={pageOn} onChange={(e) => tick(onPage, e.target.checked)} /></th>
