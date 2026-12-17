@@ -45,7 +45,7 @@ export interface Issue { row: RowKey; kind: 'conflict' | 'warn' | 'ask'; key: st
 const CPU_W: [RegExp, number, number][] = [
   [/Ultra [579] 2\d5KF?\b/i, 125, 250], [/i[79][ -]?1[34][79]00F?\b/i, 65, 219],
   [/i9[ -]?1[234]900K/i, 125, 253], [/i7[ -]?12700K/i, 125, 190], [/i7[ -]?1[34]700K/i, 125, 253],
-  [/i5[ -]?12600K/i, 125, 150], [/i5[ -]?1[34]600K/i, 125, 181], [/i5[ -]?1[234]\d00/i, 65, 148], [/i3[ -]?1[234]100/i, 60, 110],
+  [/i5[ -]?12600K/i, 125, 150], [/i5[ -]?1[34]600K/i, 125, 181], [/i5[ -]?12[45]00/i, 65, 117], [/i5[ -]?1[234]\d00/i, 65, 148], [/i3[ -]?12100/i, 60, 89], [/i3[ -]?1[34]100/i, 60, 110],
   [/Ryzen 9 [79]9\d0X/i, 170, 230], [/Ryzen [57] 7[67]00X\b/i, 105, 142], [/Ryzen 7 (?:5800X|[79]800X3D)/i, 120, 162],
   [/\bA6[ -]?9500E/i, 35, 45],
 ];
@@ -155,6 +155,7 @@ export function toPart(k: RowKey, base: Base, name: string, spec: (k: string) =>
       x.bf = spec('board_forms')?.split(/\s*[\/,]\s*/) || (/\bmATX\b/.test(name) ? ['mATX'] : undefined);
       x.mg = num(spec('max_gpu')); x.mc = num(spec('max_cooler'));
       const l = spec('radiators'); x.mrad = l === 'no' ? [] : l ? (l.match(/\d+/g) || []).map(Number) : undefined;
+      for (const [big, ...less] of [[420, 280, 140], [280, 140], [360, 240, 120], [240, 120]]) if (x.mrad?.includes(big)) x.mrad = [...new Set([...x.mrad, ...less])].sort((a, b) => a - b); // same fan grid
       break;
     }
     case 'mon': x.v = video(); break;
@@ -173,7 +174,9 @@ export function coolerFits(c: Part, socket: string): boolean | undefined {
   if (c.cs?.some((s) => mount(socket).includes(s))) return true;
   if (!c.cp) return undefined;
   if (!c.cp.includes(/^[AF]M/.test(socket) ? 'amd' : 'intel')) return false;
-  return c.u ? undefined : false;
+  // sold for this platform, but the list names none of its sockets, or only old AMD ones (their clip mount often fits AM4 too): not sure
+  const amd = /^[AF]M/.test(socket), same = (c.cs || []).filter((s) => /^[AF]M/.test(s) === amd);
+  return c.u || !same.length || amd ? undefined : false;
 }
 
 /** memory types a socket can use at all: keeps CPU + memory possible before a board is chosen */

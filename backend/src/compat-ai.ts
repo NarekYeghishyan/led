@@ -64,7 +64,7 @@ export const FIELDS: Record<Kind, Record<string, Field>> = {
   cpu: {
     cpu_tdp: { ask: 'TDP / processor base power in W (number)', clean: int(10, 350, ' W') },
     power_max: { ask: 'maximum power in W: Intel "Maximum Turbo Power", AMD "PPT" (number); null if not published', clean: int(15, 450, ' W') },
-    igpu: { ask: 'integrated graphics: "yes" or "no"', clean: words(['yes', 'no']) },
+    igpu: { ask: 'integrated graphics: "yes" or "no"', clean: words(['yes', 'no']), skip: (s, n) => !!s.igpu || /Ryzen|Core/i.test(n) }, // known from the model name (compat.ts hasGraphics); the AI got the 5600X wrong
   },
   cool: {
     cooler_socket: { ask: `all CPU sockets it is made for, array of: ${SOCKETS.map((g) => `"${g}"`).join(',')} ("115x" = LGA1150, LGA1151, LGA1155, LGA1156)`, clean: words(SOCKETS, sockNorm), skip: (s) => !!s.cooler_socket && !/^(Intel|AMD)/.test(s.cooler_socket) && !s._general },
@@ -206,7 +206,8 @@ export class CompatAiService implements OnApplicationBootstrap, OnApplicationShu
           for (let a = 0; !r; a++) {
             try { r = await askCompat(i.kind, i, keys); } catch (e) {
               const m = (e as Error).message;
-              if ((e as { getStatus?: () => number }).getStatus?.() === 429 && !/credit|quota/i.test(m) && a < 2) { await new Promise((s) => setTimeout(s, 60_000)); continue; }
+              const busy = (e as { getStatus?: () => number }).getStatus?.() === 429 || /overloaded|did not answer in time/i.test(m);
+              if (busy && !/insufficient_quota|no credits|exceeded your current quota/i.test(m) && a < 2) { await new Promise((s) => setTimeout(s, 60_000)); continue; }
               throw e;
             }
           }
@@ -220,7 +221,7 @@ export class CompatAiService implements OnApplicationBootstrap, OnApplicationShu
         } catch (e) {
           const m = String((e as Error).message).slice(0, 200);
           run.failed++;
-          if (/credit|insufficient_quota|billing|api key/i.test(m)) { run.error = m; run.stop = true; break; } // not the product's fault: it stays in the queue
+          if (/no credits|insufficient_quota|exceeded your current quota|billing|api key|OpenAI 429/i.test(m)) { run.error = m; run.stop = true; break; } // not the product's fault: it stays in the queue
           await this.save(i, fresh ? {} : i.data || {}, fresh ? {} : i.src || {}, fresh ? 1 : (i.tries || 0) + 1, m);
         }
         run.done++;
