@@ -293,7 +293,21 @@ const COLOR_NAMES: Record<string, [string, string]> = {
   Brown: ['Коричневый', 'Շագանակագույն'],
 };
 
+/** Words for the neutral tokens of some keys (backend specs.ts): key → token → [hy, ru, en]. */
+const TOKENS: Record<string, Record<string, [string, string, string]>> = {
+  gaming: { gaming: ['Խաղային', 'Игровой', 'Gaming'], regular: ['Սովորական', 'Обычный', 'Regular'] },
+  wireless: { yes: ['Անլար', 'Без провода', 'Wireless'], no: ['Լարով', 'С проводом', 'Wired'] },
+  mic: { yes: ['Խոսափողով', 'С микрофоном', 'With microphone'], no: ['Առանց խոսափողի', 'Без микрофона', 'Without microphone'] },
+  power_src: { usb: ['USB-ից', 'От USB', 'USB'], battery: ['Մարտկոցից', 'От аккумуляторов', 'Battery'], mains: ['Էլ. ցանցից', 'От эл. сети', 'Mains'] },
+  cool_type: { air: ['Ակտիվ', 'Активное', 'Active (air)'], water: ['Ջրային', 'Водяное', 'Liquid'] },
+  cooler_for: { cpu: ['Պրոցեսորի համար', 'Для процессора', 'For CPU'], case: ['Իրանի համար', 'Для корпуса', 'For case'] },
+  placement: { internal: ['Ներքին', 'Внутренний', 'Internal'], external: ['Արտաքին', 'Внешний', 'External'] },
+};
+
 export function specValue(lang: Lang, k: string, v: string) {
+  const tok = TOKENS[k]?.[v];
+  if (tok) return tok[IDX[lang]];
+  if (v.startsWith('>')) return `${['Ավելի քան', 'Более', 'Over'][IDX[lang]]} ${v.slice(1)}`;
   if (v === 'yes') return t(lang, 'yes');
   if (v === 'no') return t(lang, k === 'os' ? 'noOs' : 'no');
   if (v === 'integrated') return t(lang, 'integrated');

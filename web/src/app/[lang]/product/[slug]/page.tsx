@@ -24,7 +24,7 @@ const PHONE = '+37410502802';
 const GROUPS: [string, TKey, string][] = [['main', 'gMain', 'doc'], ['cpu', 'gCpu', 'cpu'], ['display', 'gDisplay', 'monitor'],
   ['memory', 'gMemory', 'spark'], ['graphics', 'gGraphics', 'monitor'], ['ports', 'gPorts', 'wifi'], ['power', 'gPower', 'ups'], ['body', 'gBody', 'tool']];
 /** Key tiles under the title: first 4 specs in this order. */
-const KEY_ORDER = ['cpu_model', 'cpu', 'screen', 'ram', 'storage', 'gpu', 'capacity', 'mem_type', 'socket', 'power_w', 'hz', 'resolution', 'ports', 'wifi', 'wireless', 'form', 'read_mb', 'length', 'vram', 'tdp', 'max_capacity', 'channels', 'outlets', 'battery', 'conn', 'fan_mm'];
+const KEY_ORDER = ['cpu_model', 'cpu', 'screen', 'ram', 'storage', 'gpu', 'capacity', 'mem_type', 'socket', 'psu_w', 'sound_w', 'power_w', 'hz', 'resolution', 'ports', 'wifi', 'matrix', 'lumens', 'gaming', 'wireless', 'form', 'read_mb', 'length', 'vram', 'tdp', 'max_capacity', 'channels', 'outlets', 'battery', 'conn', 'fan_mm'];
 const KEY_ICON: Record<string, string> = { main: 'doc', cpu: 'cpu', display: 'monitor', memory: 'spark', graphics: 'monitor', ports: 'wifi', power: 'ups', body: 'tool' };
 /** Bracket parts of the name the parser didn't turn into a spec ("Height, Pivot") → one "Features" row. */
 function leftovers(spec: string, values: string[]) {

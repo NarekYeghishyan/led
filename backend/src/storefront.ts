@@ -15,7 +15,7 @@ import { BadRequestException, Controller, Get, Header, NotFoundException, Param,
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { identify } from './photos';
-import { otherOf, SPEC_GROUPS, SPECS, SPEC_KEYS, specNum, specsOf } from './specs';
+import { facetMatch, facetValues, otherOf, SPEC_GROUPS, SPECS, SPEC_KEYS, specNum, specsOf } from './specs';
 import { loadSpecEdits, specEditsOf } from './spec-edits';
 import { norm, search } from './search';
 
@@ -289,7 +289,7 @@ export class StorefrontController {
       if (v.length) specWant.set(k, new Set(v));
     }
     const inSpecs = (r: Row, skip?: string) => {
-      for (const [k, want] of specWant) if (k !== skip && !want.has(specsOf(r.name)[k] ?? '')) return false;
+      for (const [k, want] of specWant) if (k !== skip && !facetMatch(k, specsOf(r.name)[k], want)) return false;
       return true;
     };
     const hit = rows.filter((r) => inPrice(r) && inBrand(r) && inSpecs(r));
@@ -393,7 +393,7 @@ export class StorefrontController {
       for (const r of rows) {
         const v = specsOf(r.name)[k];
         if (v) have++;
-        if (v && inSpecs(r, k)) counts.set(v, (counts.get(v) || 0) + 1);
+        if (v && inSpecs(r, k)) for (const x of facetValues(k, v)) counts.set(x, (counts.get(x) || 0) + 1);
       }
       const sel = want.get(k);
       for (const v of sel || []) if (!counts.has(v)) counts.set(v, 0);

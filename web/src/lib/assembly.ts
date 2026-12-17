@@ -50,7 +50,7 @@ function part(k: RowKey, p: ProductCard): Part {
   if (k === 'gpu') x.w = gpuW(rn(p));
   if (k === 'ssd' || k === 'hdd' || k === 'odd') x.w = 8;
   if (k === 'cool') x.w = 5;
-  if (k === 'psu') x.p = Number(/(\d{3,4})\s?W\b/.exec(rn(p))?.[1] || spec(p, 'power_w')?.replace(/\D/g, '') || 0) || undefined;
+  if (k === 'psu') x.p = Number(/(\d{3,4})\s?W\b/.exec(rn(p))?.[1] || spec(p, 'psu_w')?.replace(/\D/g, '') || 0) || undefined;
   return x;
 }
 

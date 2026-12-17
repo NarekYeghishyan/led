@@ -246,7 +246,7 @@ const FALLBACK = { t: ['Товар', 'Ապրանք', 'Product'] as L3, p: ['', '
 
 /** spec keys worth showing first, in this order; the rest follow in parser order */
 const PRIORITY = ['screen', 'resolution', 'panel', 'hz', 'cpu_model', 'cpu', 'ram', 'storage', 'storage_type', 'gpu', 'vram', 'capacity',
-  'iface', 'read_mb', 'power_w', 'cert', 'socket', 'chipset', 'form', 'wifi', 'speed', 'ports', 'poe', 'va', 'dpi', 'conn', 'usb', 'length', 'os', 'color'];
+  'iface', 'read_mb', 'psu_w', 'power_w', 'cert', 'socket', 'chipset', 'form', 'wifi', 'speed', 'ports', 'poe', 'va', 'dpi', 'conn', 'usb', 'length', 'os', 'color'];
 const YESNO: Record<string, L3> = { yes: ['да', 'այո', 'yes'], no: ['нет', 'ոչ', 'no'] };
 const COLORS: Record<string, [string, string]> = {
   Black: ['чёрный', 'սև'], White: ['белый', 'սպիտակ'], Silver: ['серебристый', 'արծաթագույն'], Gray: ['серый', 'մոխրագույն'],
@@ -257,7 +257,18 @@ const COLORS: Record<string, [string, string]> = {
 const FLAG: Record<string, L3> = { wireless: ['беспроводная', 'անլար', 'wireless'], touch: ['сенсорный', 'սենսորային', 'touch'],
   rgb: ['RGB-подсветка', 'RGB լուսավորություն', 'RGB lighting'], mech: ['механическая', 'մեխանիկական', 'mechanical'] };
 
+/** Tokens of the led.am fields (specs.ts; the site has the same list in web/src/lib/i18n.ts TOKENS). */
+const TOKENS: Record<string, Record<string, L3>> = {
+  gaming: { gaming: ['игровой', 'խաղային', 'gaming'], regular: ['обычный', 'սովորական', 'regular'] },
+  wireless: { yes: ['без провода', 'անլար', 'wireless'], no: ['с проводом', 'լարով', 'wired'] },
+  mic: { yes: ['с микрофоном', 'խոսափողով', 'with microphone'], no: ['без микрофона', 'առանց խոսափողի', 'without microphone'] },
+  power_src: { usb: ['от USB', 'USB-ից', 'USB'], battery: ['от аккумуляторов', 'մարտկոցից', 'battery'], mains: ['от эл. сети', 'էլ. ցանցից', 'mains'] },
+  cool_type: { air: ['активное', 'ակտիվ', 'active (air)'], water: ['водяное', 'ջրային', 'liquid'] },
+  cooler_for: { cpu: ['для процессора', 'պրոցեսորի համար', 'for CPU'], case: ['для корпуса', 'իրանի համար', 'for case'] },
+  placement: { internal: ['внутренний', 'ներքին', 'internal'], external: ['внешний', 'արտաքին', 'external'] },
+};
 function val(k: string, v: string, l: Lang): string {
+  if (TOKENS[k]?.[v]) return TOKENS[k][v][LI[l]];
   if (k === 'os' && v === 'no') return ['без ОС', 'առանց ՕՀ', 'no OS'][LI[l]];
   if (v === 'integrated') return ['встроенная', 'ներկառուցված', 'integrated'][LI[l]];
   if (YESNO[v]) return YESNO[v][LI[l]];

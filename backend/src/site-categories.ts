@@ -13,7 +13,7 @@ import { cleanRules } from './category-rules';
 import { ProductCategoriesService } from './product-categories';
 import { categoryPaths, recordPathChanges, RESERVED_ROOT } from './url-redirects';
 import { revalidateSite } from './revalidate';
-import { SPECS, SPEC_KEYS, specsOf } from './specs';
+import { facetValues, SPECS, SPEC_KEYS, specsOf } from './specs';
 import { loadSpecEdits } from './spec-edits';
 
 const MAX_DEPTH = 3; // section → group → item (the site's catalog popup shows exactly these levels)
@@ -67,7 +67,7 @@ export class SiteCategoriesController {
     const keys = SPEC_KEYS.map((k) => {
       const vals = new Set<string>();
       let n = 0;
-      for (const r of rows) { const v = specsOf(r.name)[k]; if (v) { n++; vals.add(v); } }
+      for (const r of rows) { const v = specsOf(r.name)[k]; if (v) { n++; facetValues(k, v).forEach((x) => vals.add(x)); } }
       return { k, names: SPECS[k].names, n, values: vals.size, auto: !SPECS[k].noFilter && rows.length > 0 && n / rows.length >= 0.3 && vals.size >= 2 };
     }).filter((x) => x.n > 0);
     return { products: rows.length, keys };
