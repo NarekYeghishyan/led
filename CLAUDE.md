@@ -984,3 +984,4 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
 - 2026-12-17 — **Access `Прайс-Лист` = Нет → not on the site** (owner's decision; `p.in_price_list` in `SELLABLE`, price.ts: catalog, search, orders, counts, sitemap). It comes back by itself when Access says Да.
   Product card: "Показывать на сайте" is unticked and disabled then, with a reason (the saved `is_visible` is not changed); products list: tag "не в прайс-листе" and filter "Прайс-лист" (`?pl=yes|no`). 59 in-stock products hidden by it at the start. Deployed.
 - 2026-12-17 — Site menus (tree, catalog popup, top menu, `/catalog`, home) leave out categories with no products on the site (`/api/shop/categories`); they come back by themselves. The page itself still opens by a direct link (led.am redirects). Deployed.
+- 2026-12-17 — Admin products list: column "Категория Access" removed (its filter and the product card row stay). Deployed.

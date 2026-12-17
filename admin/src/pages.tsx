@@ -110,7 +110,6 @@ const COLS: { key: string; label: TKey; sort?: string; num?: boolean }[] = [
   { key: 'externalId', label: 'col.code', sort: 'externalId', num: true },
   { key: 'name', label: 'col.name', sort: 'name' },
   { key: 'barcode', label: 'col.barcode' },
-  { key: 'categoryName', label: 'col.category' },
   { key: 'siteCat', label: 'col.siteCategory' },
   { key: 'brand', label: 'col.brand' },
   { key: 'price', label: 'col.price', sort: 'price', num: true },
@@ -293,7 +292,6 @@ export function ProductsPage() {
                 <td data-label={t('col.code')} className="num">{p.externalId}</td>
                 <td data-label={t('col.name')} className="title"><Link to={`/products/${p.id}`}>{p.name || '—'}</Link>{p.discontinued && <span className="tag">{t('products.discontinued')}</span>}{!p.inPriceList && <span className="tag">{t('products.noPriceList')}</span>}</td>
                 <td data-label={t('col.barcode')} className="mono">{p.barcode || '—'}</td>
-                <td data-label={t('col.category')}>{p.categoryName || (p.categoryExternalId ?? '—')}</td>
                 <td data-label={t('col.siteCategory')}>
                   {p.siteCat ? <span className="pc-cats"><CatChip idx={siteCats} l={p.siteCat} short />{p.siteCatCount > 1 && <small className="muted">+{p.siteCatCount - 1}</small>}</span>
                     : <span className="muted">—</span>}
