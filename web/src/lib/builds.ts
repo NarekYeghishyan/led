@@ -2,9 +2,12 @@
  * "Top ready builds" on the home page, made from REAL in-stock parts (the store has no ready builds): for each tier a
  * compatible set — LGA1700 CPU + board with the matching memory type + RAM + M.2 SSD + cooler + PSU + case (+ graphics card).
  * Price = sum of the parts' real prices. A tier is left out when a required part is not in stock. Rules are by name;
- * adjust the regexes here when the stock changes.
+ * adjust the regexes here when the stock changes. Each next part must pass the configurator's checks (lib/compat.ts) with the parts picked
+ * before it: the first one without any remark wins, else the first one that fits; a tier with a conflict is never shown.
+ * The case goes before the cooler: there are more coolers to choose from than cases.
  */
-import { getProducts, type ProductCard } from './api';
+import { getByCodes, getProducts, type ProductCard } from './api';
+import { check, fits, toPart, type Part, type Sel } from './compat';
 
 type Pick = 'cheap' | 'expensive';
 interface Rule { cat: string; q?: Record<string, string>; ok: (n: string, p: ProductCard) => boolean; pick?: Pick; optional?: boolean }
@@ -27,9 +30,9 @@ const TIERS: Record<Build['k'], Record<string, Rule>> = {
     mb: { cat: C.mb, ok: (n, p) => ddr(n, p) === 'DDR4' && /B760|H610/.test(n) },
     ram: { cat: C.ram, q: { mem_type: 'DDR4' }, ok: (n) => /\b16GB\b/.test(n) },
     ssd: { cat: C.ssd, ok: (n) => /\b(480|500|512)GB\b/.test(n) },
+    case: { cat: C.cs, ok: isCase },
     cool: { cat: C.cool, ok: (n, p) => cooler1700(n) && p.price >= 4000 },
     psu: { cat: C.psu, ok: (n) => /80\+/.test(n) && watts(n) >= 550 && watts(n) <= 650 },
-    case: { cat: C.cs, ok: isCase },
   },
   gamer: {
     cpu: { cat: C.cpu, ok: (n) => /Core i5 14600K/.test(n) },
@@ -37,9 +40,9 @@ const TIERS: Record<Build['k'], Record<string, Rule>> = {
     ram: { cat: C.ram, q: { mem_type: 'DDR5' }, ok: (n) => /\b16GB\b/.test(n) },
     ssd: { cat: C.ssd, ok: (n) => /\b1TB\b/.test(n) },
     gpu: { cat: C.gpu, ok: (n) => /RTX/.test(n) },
+    case: { cat: C.cs, ok: (n) => isCase(n) && /TG|Window|MESH/i.test(n) },
     cool: { cat: C.cool, ok: (n, p) => cooler1700(n) && p.price >= 10000 },
     psu: { cat: C.psu, ok: (n) => /Bronze|Gold/i.test(n) && watts(n) >= 750 },
-    case: { cat: C.cs, ok: (n) => isCase(n) && /TG|Window|MESH/i.test(n) },
   },
   pro: {
     cpu: { cat: C.cpu, ok: (n) => /Core i[79] 14700K/.test(n) },
@@ -47,9 +50,9 @@ const TIERS: Record<Build['k'], Record<string, Rule>> = {
     ram: { cat: C.ram, q: { mem_type: 'DDR5' }, ok: (n) => /\b32GB\b/.test(n) },
     ssd: { cat: C.ssd, ok: (n) => /\b1TB\b/.test(n) && /990|SN850|FURY|VP4300/.test(n) },
     gpu: { cat: C.gpu, ok: (n) => /RTX/.test(n), pick: 'expensive' },
+    case: { cat: C.cs, ok: (n) => isCase(n) && /MESH/i.test(n), pick: 'expensive' },
     cool: { cat: C.cool, ok: (n, p) => cooler1700(n) && p.price >= 15000 && p.price <= 60000, pick: 'expensive' },
     psu: { cat: C.psu, ok: (n) => /Gold|80\+ G/i.test(n) && watts(n) >= 850 },
-    case: { cat: C.cs, ok: (n) => isCase(n) && /MESH/i.test(n), pick: 'expensive' },
   },
 };
 
@@ -74,13 +77,29 @@ export async function getBuilds(): Promise<Build[]> {
     if (!lists.has(key)) lists.set(key, getProducts({ cat, sort: 'cheap', limit: 100, ...q }).then((r) => r.items).catch(() => []));
     return lists.get(key)!;
   };
+  /** part as the configurator sees it (needs all specs; the list cards carry only 5) */
+  const full = new Map<number, ProductCard>();
+  const part = (role: keyof Sel, p: ProductCard): Part => {
+    const specs = full.get(p.code)?.specs || p.specs || [];
+    return toPart(role, { code: p.code, name: p.name, slug: p.slug, price: p.price, image: p.image, section: p.section }, rn(p), (k) => specs.find((s) => s.k === k)?.v, specs.some((s) => s.k === 'cooler_socket' && s.sure));
+  };
+  const LATER = ['nocool', 'nogpu']; // solved by a part picked after this one
+  const remarks = (x: Sel) => check(x, {}).filter((i) => !LATER.includes(i.key)).length;
   const out: Build[] = [];
   for (const k of ['office', 'gamer', 'pro'] as const) {
     const parts: Record<string, BuildPart> = {};
+    const sel: Sel = {};
     let missing = false;
     for (const [role, r] of Object.entries(TIERS[k])) {
       const hits = (await list(r.cat, r.q)).filter((p) => r.ok(rn(p), p));
-      const p = r.pick === 'expensive' ? hits[hits.length - 1] : hits[0];
+      if (r.pick === 'expensive') hits.reverse();
+      const need = hits.map((p) => p.code).filter((c) => !full.has(c)).slice(0, 100);
+      if (need.length) for (const p of await getByCodes(need, true).then((x) => x.items).catch(() => [] as ProductCard[])) full.set(p.code, p);
+      const key = role as keyof Sel, before = remarks(sel);
+      const ok = hits.map((p) => ({ p, x: part(key, p) })).filter(({ x }) => fits(key, x, sel));
+      const best = ok.find(({ x }) => remarks({ ...sel, [key]: x }) <= before) || ok[0];
+      const p = best?.p;
+      if (best) sel[key] = best.x;
       if (!p) { if (!r.optional) missing = true; continue; }
       parts[role] = { role, code: p.code, name: p.name, ru: rn(p), slug: p.slug, price: p.price, image: p.image, section: p.section };
     }
