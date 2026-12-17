@@ -971,3 +971,10 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   Formula = old led.am (worked out from 96 products, all match): price × (1 + rate × months) / months, rounded up (`web/src/lib/credit.ts`, copied in credit.tsx — keep in step). Product page: "от 1 700 ֏/мес."
   under the price, tap opens the hint; not on the cards. Home calculator uses the same settings (its own rate field removed from "Главная страница"). To confirm with the client: are 1.25 % / 36 months still valid.
   Old led.am's menu contains hidden hacker links ("Php Shell", "instagram hack") — the client should be told. Images before: `/root/led-images-before-credit-*.txt`. Deployed.
+- 2026-12-17 — **Special price, own discount and discount rules with dates.** Product card → "Данные сайта" → «Специальная цена и скидка»: special price ֏, discount %, from–to (one period for both, Armenian days,
+  both included, empty = no limit). Admin "Скидки": a rule can now cover brands, site categories (brand + category = that brand inside the category) and / or product codes, with a period and a live preview
+  (`POST /api/admin/discounts/preview`); states on / off / starts later / ended. From "Товары": tick products → «Скидка на выбранные», or «Скидка на: <brand / category>» → the form opens filled.
+  Priority: special price (only when below `ЦенаПрайса`) > product's own % > biggest rule. What is in force today = `products.special_now` / `discount_pct`, recomputed by `discounts.ts` every minute and on each save
+  → prices go back by themselves after the last day. SQL in `price.ts` (`SPECIAL_ON`, `PCT_ON`, `OLD_PRICE`, `ON_SALE`). Filters: admin "Скидка / спеццена"; site checkbox "Скидки и спеццены" (`?sale=1`) in categories,
+  search and brand pages, shown only when there are such products; "Специальная цена" label like led.am. Migration `Promos1765600000000`. Tested live (23 checks incl. automatic end), test data removed.
+  DB backup `/root/led-db-backup-20261217-1634-pre-promos.dump`, images `/root/led-images-before-promos-*.txt`. Deployed.
