@@ -946,3 +946,8 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   enclosures: they reuse existing keys (interface, port types, port count). Not on led.am's value list but added to `conn`: Lightning, Micro USB, USB 4.0, COM.
   One-digit spec values no longer hide other parts of the "Feature" row. Left in "Feature" on purpose: part codes (X-CS-…, 910-…), dB / CFM, volts,
   PC12800, Class 10, sRGB %, FreeSync, pad sizes, Mesh / Repeater. Images before: `/root/led-api-web-image-before-ledspecs2-*.txt`. Deployed.
+- 2026-12-17 — **Colour from the whole name** (`specs.ts`): a colour written before the brackets ("Корпус XYZ ATOM Black (…)") or in Russian ("черный") is now read —
+  116 more in-stock products have a colour (not from "80+ Gold", not for HDD / SSD: WD Red / Blue are series). "Red switches" is no longer a keyboard colour.
+  Keyboard "BT+2.4GHz" → USB / Bluetooth; network antennas → external (not "Indoor"). Compared all 299 unparsed products with led.am's own fields: the rest has no
+  led.am field. led.am also has hand-typed values missing in our names (colour ~250, fan size 44, CPU cores 29, fan rpm 16, bag material 11), with errors — import not decided.
+  API image before: `/root/led-api-image-before-colour-*.txt`. Deployed.
