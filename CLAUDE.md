@@ -1001,3 +1001,4 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   graphics chipset / type / series, cooling type, ports, contrast, power source… New keys `sims`, `camera_mp`, `ups_type`. Cooler socket list replaces the general "Intel / AMD" (filter still has Intel and AMD).
   Graphics fields are shown on the product page where our "Видеокарта" row is missing (cards, boards). The name and admin corrections still win over led.am. Not taken: "Наличие" (stock = Access), CPU cores (67 of 104 checkable values wrong on led.am).
   Images before: `/root/led-images-before-ledparams-*.txt`. Deployed.
+- 2026-12-17 — Admin product card: site categories, photos and change history moved into the left column under the Access data (`.pr-left`), next to the long "Данные сайта"; one column (≤1100px) keeps the old order. Deployed.

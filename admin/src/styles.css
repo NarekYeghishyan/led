@@ -723,3 +723,9 @@ a.pc-tile { text-decoration: none; } a.pc-tile:hover { border-color: var(--accen
 .war-q button:hover { border-color: var(--accent); }
 .war-q button.on { background: var(--accent); color: var(--accent-ink); }
 .war-bad { color: #c53030; }
+
+/* product card: Access data, site categories, photos, history on the left; site data on the right */
+.pr-left { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.pr-left > .card { margin: 0; min-width: 0; }
+/* one column: site data right after the Access data, as before */
+@media (max-width: 1100px) { .pr-left { display: contents; } .pr-cols > * { min-width: 0; } .pr-left > :not(:first-child) { order: 1; } }

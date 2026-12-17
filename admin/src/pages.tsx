@@ -371,18 +371,20 @@ export function ProductPage() {
           title="Sold out / hidden products open their category">↗ На сайте</a>
         {p.deletedAt && <span className="tag">{t('product.removed', { date: fmt.date(p.deletedAt) })}</span>}
       </header>
-      <div className="grid2">
+      <div className="grid2 pr-cols">
+        <div className="pr-left">
         <section className="card">
           <h2>{t('product.store')} <FromAccess /></h2>
           <p className="muted small">{t('product.storeNote')}</p>
           <dl>{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
           <p className="muted small">{t('product.lastSynced', { synced: fmt.date(p.syncedAt), created: fmt.date(p.createdAt) })}</p>
         </section>
+        <ProductSiteCats id={p.id} />
+        <ProductPhotos id={p.id} images={p.images || []} />
+        <ProductHistory id={p.id} code={p.externalId} />
+        </div>
         <ProductWeb p={p} price={p.priceList} />
       </div>
-      <ProductSiteCats id={p.id} />
-      <ProductPhotos id={p.id} images={p.images || []} />
-      <ProductHistory id={p.id} code={p.externalId} />
     </>
   );
 }
