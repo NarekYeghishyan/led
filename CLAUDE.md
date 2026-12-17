@@ -951,3 +951,8 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   Keyboard "BT+2.4GHz" → USB / Bluetooth; network antennas → external (not "Indoor"). Compared all 299 unparsed products with led.am's own fields: the rest has no
   led.am field. led.am also has hand-typed values missing in our names (colour ~250, fan size 44, CPU cores 29, fan rpm 16, bag material 11), with errors — import not decided.
   API image before: `/root/led-api-image-before-colour-*.txt`. Deployed.
+- 2026-12-17 — **Site price = Access `ЦенаПрайса`** (already in ֏), as on old led.am (owner's decision). Before: `Цена` × `Курсы` rate, which differed on 721 of 1 128
+  products (LED GFirst Monster showed 1 800 ֏ instead of 1 405 400). One place for the rule: `backend/src/price.ts` (`BASE_PRICE`, `SITE_PRICE`, `SELLABLE`; read from
+  `products.raw`) — used by the storefront, orders / payment, category discounts, admin list and price filter, counts. **Don't use `p.price` or the rate for the site.**
+  29 ready-made LED PCs with `Цена` = 0 are on the site now (1 157 products shown); 13 in-stock products have no price in either field and stay hidden. Checked live: all 1 157
+  prices = Access, 844 of 856 = led.am (12 are cheaper there). Images before: `/root/led-images-before-priceprais-*.txt`. Deployed.
