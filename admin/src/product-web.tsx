@@ -9,7 +9,7 @@ import { useI18n } from './i18n';
 
 type L3 = 'hy' | 'ru' | 'en';
 type Web = Partial<Record<'desc' | 'title' | 'meta', Partial<Record<L3, string>>>>;
-export interface WebFields { id: number; isVisible: boolean; slug: string | null; web: Web; oldPrice: number | null; specEdit: Record<string, string>;
+export interface WebFields { id: number; isVisible: boolean; inPriceList: boolean; slug: string | null; web: Web; oldPrice: number | null; specEdit: Record<string, string>;
   specialPrice: number | null; ownDiscount: number | null; promoFrom: string | null; promoTo: string | null }
 interface SpecKey { k: string; names: [string, string, string]; group: string; options?: string[] }
 type Auto = Record<'_brand' | '_other' | '_barcode' | '_weight' | '_code', string>;
@@ -27,6 +27,7 @@ const TX = {
   title: ['Данные сайта', 'Website data'],
   note: ['Эти поля видит только сайт; данные магазина (Access) не меняются. Пустое поле = текст по умолчанию.', 'Only the website uses these; store data (Access) is not changed. Empty field = default text.'],
   visible: ['Показывать на сайте', 'Show on the website'],
+  noList: ['Не показывается на сайте: в Access «Прайс-Лист» = Нет. Включите его в программе магазина — товар вернётся на сайт сам.', 'Not on the website: «Прайс-Лист» is off in Access. Turn it on in the store program and the product comes back by itself.'],
   slug: ['URL (slug)', 'URL slug'], slugHint: ['пусто = из названия', 'empty = from the name'], slugNow: ['Сейчас на сайте', 'Live link'],
   promo: ['Специальная цена и скидка', 'Special price and discount'],
   special: ['Специальная цена, ֏', 'Special price, ֏'], specialHint: ['цена на сайте вместо обычной; обычная зачёркнута', 'site price instead of the normal one, which is crossed out'],
@@ -118,7 +119,8 @@ export function ProductWeb({ p, price, onSaved }: { p: WebFields; price: number 
       <p className="muted small">{tx('note')}</p>
       {err && <div className="error">{err}</div>}
       {msg && <div className="success">{msg}</div>}
-      <label className="check"><input type="checkbox" checked={f.isVisible} onChange={(e) => setF({ ...f, isVisible: e.target.checked })} /> {tx('visible')}</label>
+      <label className="check"><input type="checkbox" checked={p.inPriceList && f.isVisible} disabled={!p.inPriceList} onChange={(e) => setF({ ...f, isVisible: e.target.checked })} /> {tx('visible')}</label>
+      {!p.inPriceList && <p className="small" style={{ margin: '-4px 0 0', color: 'var(--warn, #B45309)' }}>{tx('noList')}</p>}
       <div className="cu-grid">
         <label>{tx('slug')}<input value={f.slug} placeholder={specs?.autoSlug || tx('slugHint')} onChange={(e) => setF({ ...f, slug: e.target.value })} />
           {specs && <small className="muted">{tx('slugNow')}: <a href={specs.url} target="_blank" rel="noreferrer" style={{ wordBreak: 'break-all' }}>{location.origin}{specs.url}</a></small>}</label>

@@ -5,7 +5,7 @@
  * Rules:
  * - Only fields in PUBLIC_COLS leave this file. Never `raw`, cost/margin or dealer prices (they live in raw / mirror_rows).
  * - Prices are in ֏: Access `ЦенаПрайса` as it is, like the old led.am (price.ts); `Цена` and the `Курсы` rate are not used.
- * - A product is shown when it is not deleted, visible, not discontinued, has a price AND is in stock (owner's decision
+ * - A product is shown when it is not deleted, visible, in the Access price list, not discontinued, has a price AND is in stock (owner's decision
  *   2026-11-25: in-stock items only for now). Which out-of-stock items stay orderable is an open client question
  *   (docs/PROJECT_PLAN.md section 11 "Open questions") — when decided, change VISIBLE / add the rule here.
  * - Categories = site categories only (`site_categories` + `product_site_categories`), never the Access `Типы`.

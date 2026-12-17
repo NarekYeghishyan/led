@@ -283,7 +283,7 @@ export function ProductsPage() {
               <tr key={p.id} className={p.deletedAt ? 'removed' : ''}>
                 <td><input type="checkbox" aria-label={`${p.externalId}`} checked={sel.has(p.externalId)} onChange={(e) => tick([p.externalId], e.target.checked)} /></td>
                 <td data-label={t('col.code')} className="num">{p.externalId}</td>
-                <td data-label={t('col.name')} className="title"><Link to={`/products/${p.id}`}>{p.name || '—'}</Link>{p.discontinued && <span className="tag">{t('products.discontinued')}</span>}</td>
+                <td data-label={t('col.name')} className="title"><Link to={`/products/${p.id}`}>{p.name || '—'}</Link>{p.discontinued && <span className="tag">{t('products.discontinued')}</span>}{!p.inPriceList && <span className="tag">{t('products.noPriceList')}</span>}</td>
                 <td data-label={t('col.barcode')} className="mono">{p.barcode || '—'}</td>
                 <td data-label={t('col.category')}>{p.categoryName || (p.categoryExternalId ?? '—')}</td>
                 <td data-label={t('col.siteCategory')}>
