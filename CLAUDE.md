@@ -928,3 +928,13 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   outlets. Speaker features (yes/no): `tws`, `fm`, `remote` (R/C), `card_slot` (microSD/TF), `hdmi`, `optical`, `display`; LED/RGB → `rgb`;
   MDF → `material`. **CI**: Docker Hub answered GitHub runners 429 — buildkit + base images now from `mirror.gcr.io` (build.yml,
   all 3 Dockerfiles). API image before `/root/led-api-image-before-specs-w-*.txt`. Deployed.
+- 2026-12-17 — **Specs and filters as on old led.am** (owner's decision: only fields led.am has; noise dB, CFM, heat pipes, volts, W/mK, PC12800,
+  part numbers, Class 10, Repeater stay in the "Feature" row). `specs.ts` new keys: `gaming` (regular/gaming; mice, keyboards, headsets,
+  speakers, pads), `mic` "Тип наушников", `power_src` "Тип питания" (speakers; a few models set from led.am by name), `cool_type`,
+  `cooler_for`, `fan_rpm`, projector `matrix` / `proj_contrast` / `lumens` / `proj_ports`, `drive`, `placement` (internal/external), `card_type`.
+  PSUs moved from `power_w` to `psu_w` "Мощность блока питания" (same field as cases) + `form` ATX/SFX. `wireless` = "Проводной/беспроводной",
+  `conn` = "Интерфейс подключения", `channels` = "Количество колонок" (1.0 for one speaker/soundbar). Speaker watts are summed (8W + 2x3.5W = 15 W).
+  **Range filters** (`facetValues` / `facetMatch` in specs.ts, `RANGES`): sound, brightness, projector contrast — exact value on the product page,
+  led.am ranges in the filter; `MULTI` keys ("USB / Bluetooth") count under each value. Token words: web `TOKENS` in i18n.ts **and** seo-texts.ts.
+  Checked against led.am's own values per product: differences are led.am typing errors (wireless M185 = "wired"…), the name wins.
+  Unparsed in-stock products 477 → 413. Images before `/root/led-api-web-image-before-ledspecs-*.txt`. Deployed.
