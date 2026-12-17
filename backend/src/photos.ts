@@ -253,6 +253,29 @@ const BRANDS = [
 const ICECAT_BRAND: Record<string, string> = { wd: 'Western Digital', 'a-data': 'ADATA', team: 'Team Group', teamgroup: 'Team Group', coolermaster: 'Cooler Master', crownmicro: 'CROWN', crown: 'CROWN' };
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const BRAND_RE = new RegExp(`(?:^|[^A-Za-z0-9])(${[...BRANDS].sort((a, b) => b.length - a.length).map(esc).join('|')})(?=$|[^A-Za-z0-9])`, 'i');
+/**
+ * Second list, tried only when no brand above is in the name (so it can never change a product that already has one):
+ * rarer brands, some of them ordinary words (Formula, Fury, Titan), and spellings that differ from the brand name.
+ * A `Noname` product stays without a brand.
+ */
+const MORE_BRANDS = [
+  'ExeGate', 'Arktek', 'Fury', 'Formula', 'PNY', 'Hiper', 'uGo', 'Ice Shark', 'Arm Media', 'AgeStar', 'Acorp', 'Hynix', 'ITK', 'PROFI',
+  'IXA', 'RivaCase', 'Titan', 'Mushkin', 'LogiLink', 'Deli', 'Rocketek', 'Optoma', 'Accord', 'Smarterra', 'Innovation IT', 'Lanmaster',
+  'Yandex', 'PC Pet', 'Pantum', 'Fenda', 'F&D', 'Seasonic', 'Supermicro', 'Starwind', 'Vivitek', 'XFX', 'STLab', 'Digis', 'Inno3D',
+];
+/** Our own builds ("Компьютер LED GFirst Monster") and spellings the lists can't catch: [pattern with the brand in group 1, brand]. */
+const BRAND_SPELL: [RegExp, string][] = [
+  [/^Компьютер (LED)(?= )/i, 'LED Computers'], [/(?:^| )(A4 Tech|A4(?= OP-))/i, 'A4Tech'], [/(?:^| )(Riva)(?= \d{4})/i, 'RivaCase'],
+  [/\dVA(Powercom)(?= )/i, 'Powercom'], [/(?:^| )(LC)(?=-25BUB3)/, 'LC-Power'], [/(?:^| )(ANC)(?= Manual Screen)/, 'ANC'],
+];
+const MORE_RE = new RegExp(`(?:^|[^A-Za-z0-9])(${[...MORE_BRANDS].sort((a, b) => b.length - a.length).map(esc).join('|')})(?=$|[^A-Za-z0-9])`, 'i');
+function findBrand(name: string): { m: RegExpExecArray | null; brand: string | null } {
+  let m = BRAND_RE.exec(name);
+  if (m) return { m, brand: BRANDS.find((b) => b.toLowerCase() === m![1].toLowerCase()) || m[1] };
+  for (const [re, brand] of BRAND_SPELL) if ((m = re.exec(name))) return { m, brand };
+  m = MORE_RE.exec(name);
+  return { m, brand: m ? MORE_BRANDS.find((b) => b.toLowerCase() === m![1].toLowerCase()) || m[1] : null };
+}
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 export interface Ident {
@@ -262,8 +285,8 @@ export interface Ident {
 /** "Мышь беспроводная Logitech M330 Silent Plus (USB, Black)" + barcode → brand Logitech, model "M330 Silent Plus", codes. */
 export function identify(p: Pick<Product, 'name' | 'brand' | 'barcode'>): Ident {
   const name = (p.name || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
-  const m = BRAND_RE.exec(name);
-  const brand = (p.brand || '').trim() || (m ? BRANDS.find((b) => b.toLowerCase() === m[1].toLowerCase()) || m[1] : null);
+  const { m, brand: found } = findBrand(name);
+  const brand = (p.brand || '').trim() || found;
   let model = m ? name.slice(m.index + m[0].length) : name.replace(/^(?:[А-Яа-яЁё][А-Яа-яЁё.\-]*\s*)+/, '');
   model = model.replace(/\s+/g, ' ').trim().slice(0, 80);
   const raw = (p.barcode || '').trim();
