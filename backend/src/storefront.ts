@@ -15,7 +15,8 @@ import { BadRequestException, Controller, Get, Header, NotFoundException, Param,
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { identify } from './photos';
-import { facetMatch, facetValues, otherOf, SPEC_GROUPS, SPECS, SPEC_KEYS, specNum, specsOf } from './specs';
+import { autoOrder, autoShow } from './led-filters';
+import { facetMatch, facetValues, FILTER_ONLY, otherOf, SPEC_GROUPS, SPECS, SPEC_KEYS, specNum, specsOf } from './specs';
 import { loadSpecEdits, specEditsOf } from './spec-edits';
 import { BASE_PRICE, SELLABLE, SITE_PRICE } from './price';
 import { norm, search } from './search';
@@ -78,8 +79,10 @@ export const brandOf = (name: string) => {
 };
 
 /** Up to 5 specs for the card's hover panel, in SPECS order (labels included so the site needs no copy of them). */
+/** Not among the 5 specs on a computer's card (they would push memory and storage out); the product page has them. */
+const PC_CARD_SKIP = new Set(['cores', 'cpu_ghz', 'socket', 'chipset', 'mem_type', 'mhz']);
 const cardSpecs = (name: string, all = false) => Object.entries(specsOf(name))
-  .filter(([k]) => all || k !== 'cpu' || !specsOf(name).cpu_model)
+  .filter(([k]) => !FILTER_ONLY.has(k) && (all || ((k !== 'cpu' || !specsOf(name).cpu_model) && !(PC_CARD_SKIP.has(k) && /^(Ноутбук|Компьютер|Моноблок)/i.test(name)))))
   .sort(([a], [b]) => SPEC_KEYS.indexOf(a) - SPEC_KEYS.indexOf(b)).slice(0, all ? 99 : 5)
   .map(([k, v]) => ({ k, v, names: SPECS[k].names, ...(all ? { group: SPECS[k].group } : {}) }));
 
@@ -265,7 +268,7 @@ export class StorefrontController {
         if (inBrand(r)) { lo = Math.min(lo, r.price); hi = Math.max(hi, r.price); }
       }
     }
-    const specFacets = (qs.cat || words.length) ? this.specFacets(rows.filter((r) => inPrice(r) && inBrand(r)), specWant, inSpecs, filterKeys) : [];
+    const specFacets = (qs.cat || words.length) ? this.specFacets(rows.filter((r) => inPrice(r) && inBrand(r)), specWant, inSpecs, filterKeys, qs.cat ? String(qs.cat) : '') : [];
 
     const cmp: Record<Sort, (a: Row, b: Row) => number> = {
       default: (a, b) => (score ? (score.get(b.id) || 0) - (score.get(a.id) || 0) : 0) || Number(b.hasImg) - Number(a.hasImg) || b.code - a.code,
@@ -341,26 +344,29 @@ export class StorefrontController {
   }
 
   /**
-   * Spec filters worth showing for a product set: a key is offered when ≥ 30 % of the products have it and it has ≥ 2
-   * values (or is already selected). A category with its own filter list in the admin (site_categories.filter_keys,
+   * Spec filters worth showing for a product set (led-filters.ts): the led.am fields of the category, then any other spec on
+   * ≥ 30 % of the products with ≥ 2 values (or already selected). A category with its own filter list in the admin (site_categories.filter_keys,
    * inherited from the nearest parent) shows exactly those keys, in that order, whenever they have a value. Counts ignore the key's own selection (so other values stay clickable).
    */
-  private specFacets(rows: Row[], want: Map<string, Set<string>>, inSpecs: (r: Row, skip?: string) => boolean, keys: string[] | null = null) {
+  private specFacets(rows: Row[], want: Map<string, Set<string>>, inSpecs: (r: Row, skip?: string) => boolean, keys: string[] | null = null, path = '') {
     const out: { k: string; names: string[]; values: { v: string; n: number }[] }[] = [];
     if (!rows.length) return out;
     // keys = the admin's list for this category (in that order, no coverage rule); null = automatic choice
-    for (const k of keys ? keys.filter((x) => SPECS[x]) : SPEC_KEYS) {
-      if (!keys && SPECS[k].noFilter) continue;
+    for (const k of keys ? keys.filter((x) => SPECS[x]) : autoOrder(path)) {
       const counts = new Map<string, number>();
+      const any = new Set<string>(); // values before the other filters: a filter must not vanish while the visitor narrows the list
       let have = 0;
       for (const r of rows) {
         const v = specsOf(r.name)[k];
-        if (v) have++;
-        if (v && inSpecs(r, k)) for (const x of facetValues(k, v)) counts.set(x, (counts.get(x) || 0) + 1);
+        if (!v) continue;
+        have++;
+        const vals = facetValues(k, v);
+        for (const x of vals) any.add(x);
+        if (inSpecs(r, k)) for (const x of vals) counts.set(x, (counts.get(x) || 0) + 1);
       }
       const sel = want.get(k);
       for (const v of sel || []) if (!counts.has(v)) counts.set(v, 0);
-      if (!sel && (keys ? counts.size < 1 : have / rows.length < 0.3 || counts.size < 2)) continue;
+      if (!sel && (!counts.size || (!keys && !autoShow(path, k, have, rows.length, any.size)))) continue;
       const def = SPECS[k];
       const values = [...counts].map(([v, n]) => ({ v, n }));
       values.sort(def.num
@@ -545,7 +551,7 @@ export class StorefrontController {
       description: p.description || null, seoTitle: p.seoTitle || null, seoDescription: p.seoDescription || null,
       web: p.web || {}, oldPrice: oldOf(p.oldPrice, Number(p.price)),
       weight: fix('_weight', p.weight), section: best?.[0]?.slug ?? null,
-      specs: Object.entries(specsOf(p.name)).sort(([a], [b]) => SPEC_KEYS.indexOf(a) - SPEC_KEYS.indexOf(b)).map(([k, v]) => ({ k, v, names: SPECS[k].names, group: SPECS[k].group })), groups: SPEC_GROUPS, breadcrumb: best ? this.crumbs(best) : [], similar,
+      specs: Object.entries(specsOf(p.name)).filter(([k]) => !FILTER_ONLY.has(k)).sort(([a], [b]) => SPEC_KEYS.indexOf(a) - SPEC_KEYS.indexOf(b)).map(([k, v]) => ({ k, v, names: SPECS[k].names, group: SPECS[k].group })), groups: SPEC_GROUPS, breadcrumb: best ? this.crumbs(best) : [], similar,
     };
   }
 }

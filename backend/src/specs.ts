@@ -8,7 +8,8 @@
  * Every spec key is defined once in SPECS (labels [ru, hy, en], product-page group, sort). Values are language-neutral
  * (numbers with units, model names); yes/no values are the tokens 'yes'/'no' and translated by the site (YES_NO).
  */
-import { specEditsOf } from './spec-edits';
+import { cpuData } from './cpu-data';
+import { ledValuesOf, specEditsOf } from './spec-edits';
 
 /** Group key: one of the 8 built-in groups below, or an own group added in the admin ("Характеристики" → Группы). */
 export type SpecGroup = string;
@@ -32,11 +33,12 @@ export interface SpecDef { names: [string, string, string]; group: SpecGroup; nu
 
 /** Order here = order of filters and of rows on the product page. */
 export const SPECS: Record<string, SpecDef> = {
-  cpu: { names: ['Процессор', 'Պրոցեսոր', 'Processor'], group: 'cpu' },
+  cpu: { names: ['Серия процессора', 'Պրոցեսորի սերիա', 'CPU series'], group: 'cpu' },
   cpu_model: { names: ['Модель процессора', 'Պրոցեսորի մոդել', 'CPU model'], group: 'cpu', noFilter: true },
+  cores: { names: ['Кол-во ядер процессора', 'Պրոցեսորի միջուկների քանակ', 'CPU cores'], group: 'cpu', num: true },
   socket: { names: ['Сокет', 'Սոկետ', 'Socket'], group: 'cpu' },
-  chipset: { names: ['Чипсет', 'Չիպսեթ', 'Chipset'], group: 'cpu' },
-  cpu_ghz: { names: ['Частота', 'Հաճախականություն', 'Clock'], group: 'cpu', num: true },
+  chipset: { names: ['Чипсет мат. платы', 'Մայր սալիկի չիպսեթ', 'Motherboard chipset'], group: 'cpu' },
+  cpu_ghz: { names: ['Частота процессора', 'Պրոցեսորի հաճախականություն', 'CPU clock'], group: 'cpu', num: true },
   cache_mb: { names: ['Кэш', 'Քեշ', 'Cache'], group: 'cpu', num: true },
   pack: { names: ['Комплектация', 'Կոմպլեկտացիա', 'Packaging'], group: 'cpu' },
   igpu: { names: ['Встроенная графика', 'Ներկառուցված գրաֆիկա', 'Integrated graphics'], group: 'cpu' },
@@ -72,6 +74,9 @@ export const SPECS: Record<string, SpecDef> = {
   nand: { names: ['Тип флеш-памяти', 'Ֆլեշ հիշողության տեսակ', 'Flash type'], group: 'memory' },
   read_mb: { names: ['Скорость чтения', 'Ընթերցման արագություն', 'Read speed'], group: 'memory', num: true, noFilter: true },
   write_mb: { names: ['Скорость записи', 'Գրառման արագություն', 'Write speed'], group: 'memory', num: true, noFilter: true },
+  gpu_chip: { names: ['Чипсет видеокарты', 'Վիդեոքարտի չիպսեթ', 'Graphics chipset'], group: 'graphics' },
+  gpu_type: { names: ['Тип видеокарты', 'Վիդեոքարտի տեսակ', 'Graphics type'], group: 'graphics' },
+  gpu_series: { names: ['Серия видеокарты', 'Վիդեոքարտի սերիա', 'Graphics series'], group: 'graphics' },
   gpu: { names: ['Видеокарта', 'Վիդեոքարտ', 'Graphics'], group: 'graphics' },
   gpu_model: { names: ['Модель графики', 'Գրաֆիկայի մոդել', 'Graphics model'], group: 'graphics', noFilter: true },
   vram: { names: ['Видеопамять', 'Վիդեոհիշողություն', 'Video memory'], group: 'graphics', num: true },
@@ -180,6 +185,8 @@ export function applySpecConfig(cfg: SpecConfig) {
   for (const [k, v] of Object.entries(cfg.options || {})) if (SPECS[k] && v?.length) SPEC_OPTIONS[k] = v;
 }
 export type Specs = Record<string, string>;
+/** Filters only: they repeat the graphics row in led.am's words, so the product page, cards and compare leave them out. */
+export const FILTER_ONLY = new Set(['gpu_chip', 'gpu_type', 'gpu_series']);
 
 /** Display order for numbers: "512 GB" < "1 TB". Used to sort filter values. */
 export function specNum(key: string, v: string): number {
@@ -200,10 +207,13 @@ const RANGES: Record<string, { steps: [number, string][]; over: string }> = {
   proj_contrast: { steps: [[9999, '<10000:1'], [15000, '10000-15000:1'], [25000, '15001-25000:1']], over: '>25000:1' },
 };
 RANGES.contrast = RANGES.proj_contrast; // monitors: the same led.am groups
-const MULTI = new Set(['conn', 'proj_ports', 'card_type']);
+const MULTI = new Set(['conn', 'proj_ports', 'card_type', 'cooler_socket']);
+/** "FHD", "FHD 1920×1080" and "1920×1080" are one filter value. */
+const PIXELS: Record<string, string> = { FHD: '1920×1080', WUXGA: '1920×1200', QHD: '2560×1440', WQXGA: '2560×1600', '4K': '3840×2160', UHD: '3840×2160' };
 export function facetValues(key: string, v: string | undefined): string[] {
   if (!v) return [];
   if (MULTI.has(key)) return v.split(' / ');
+  if (key === 'resolution') return [/\d{3,4}×\d{3,4}/.exec(v)?.[0] ?? PIXELS[v] ?? v];
   const r = RANGES[key], n = r ? Number(/[\d.]+/.exec(v)?.[0]) * (/^\d+M:/i.test(v) ? 1e6 : 1) : NaN; // "80M:1"
   return r && Number.isFinite(n) ? [r.steps.find(([top]) => n <= top)?.[1] ?? r.over] : [v];
 }
@@ -280,6 +290,18 @@ export function parseSpecs(name: string): Specs {
   if (!s.cpu && (kind === 'laptop' || kind === 'pc')) { // "i5 13420H", "I5" without the word Core
     const c = /(?:^|[,\s])i([3579])(?:[\s-](\d{4,5}[A-Z]{0,2}))?(?=\s*(?:,|$))/i.exec(parts.join(','));
     if (c) { s.cpu = `Core i${c[1]}`; if (c[2]) s.cpu_model = `${s.cpu} ${c[2].toUpperCase()}`; }
+    const r = /(?:^|,)R([3579])(?=,|$)/.exec(parts.join(',')); // "(R5, 16GB RAM…" = Ryzen 5
+    if (!s.cpu && r) s.cpu = `Ryzen ${r[1]}`;
+  }
+
+  if (kind === 'cpu' && !s.cpu) { const a = /\bAMD (A\d{1,2})[\s-](\d{4}[A-Z]?)\b/i.exec(all); if (a) { s.cpu = 'AMD A-Series'; s.cpu_model = `AMD ${a[1]} ${a[2]}`.toUpperCase(); } }
+  if (kind === 'cpu' || kind === 'laptop' || kind === 'pc') {
+    const d = cpuData(s.cpu_model || /\bIntel\s+(?:Core\s+\d\s+)?N\d{3}\b|\bCeleron\s+N\d{4}\b/i.exec(all)?.[0] || '');
+    if (d) {
+      s.cores = String(d[0]);
+      if (d[1] && !s.cpu_ghz) s.cpu_ghz = `${d[1].toFixed(1)} GHz`;
+      if (d[2] && !s.cache_mb && kind === 'cpu') s.cache_mb = `${d[2]} MB`;
+    }
   }
 
   // ---- memory / storage
@@ -337,7 +359,7 @@ export function parseSpecs(name: string): Specs {
       s.gpu = 'integrated';
       const name = parts.find((p) => /\b(Graphics|Radeon|Arc|Iris|UHD|Adreno|Intel HD)\b/i.test(p));
       if (name) s.gpu_model = name;
-    }
+    } else s.gpu = 'integrated'; // ready-made and mini PCs name a separate card when there is one
     const os = /\b(Win(?:dows)?\s?1[01](?:\s?(?:Pro|Home))?|Free\s?DOS|DOS|No\s?OS|Linux|Chrome\s?OS|macOS)\b/i.exec(all);
     s.os = os ? (/^win/i.test(os[1]) ? `Windows ${/1[01]/.exec(os[1])![0]}${/pro/i.test(os[1]) ? ' Pro' : ''}` : /dos|no\s?os/i.test(os[1]) ? 'no' : os[1]) : (kind === 'laptop' ? 'no' : '');
     if (!s.os) delete s.os;
@@ -618,6 +640,10 @@ export function parseSpecs(name: string): Specs {
     if (/^KVM/i.test(name)) { s.switch_type = 'kvm'; delete s.poe; if (/Remote/i.test(br)) s.remote = 'yes'; }
     else if (/\bRM\b|Rackmount/i.test(head)) s.switch_type = 'rack';
   }
+  if (kind === 'switch' && !s.switch_type) s.switch_type = 'desktop';
+  if (kind === 'pc' && /DVD-?RW/i.test(all)) s.drive = 'DVD-RW';
+  if (kind === 'laptop' || kind === 'pc') s.gaming = (s.gpu && s.gpu !== 'integrated') || /GFirst|gaming/i.test(all) ? 'gaming' : 'regular';
+  if (kind === 'monitor') s.touch = /\btouch\b|сенсорн/i.test(all) ? 'yes' : 'no';
   if (kind === 'router') s.router_type = /Repeater|TL-WA\d|CPE-?\d|\bLTU\b/i.test(all) ? 'ap' : 'router';
   if (kind === 'router') { const r = /\b(\d{3,6})\s?mAh\b/i.exec(br); if (r) s.battery_mah = `${r[1]} mAh`; }
   if (['board', 'monitor', 'gpu'].includes(kind || '')) {
@@ -728,7 +754,7 @@ export function otherOf(name: string, specs: Specs = parseSpecs(name)): string {
   const m = /^(.*?)\s*\(([^()]*)\)\s*$/.exec(name);
   if (!m) return '';
   const norm = (x: string) => x.toLowerCase().replace(/grey/g, 'gray').replace(/["″]/g, '').replace(/\s+/g, '');
-  const vals = Object.values(specs).map(norm).filter((v) => v && v !== 'yes' && v !== 'no');
+  const vals = Object.entries(specs).filter(([k]) => !FILTER_ONLY.has(k) && k !== 'cores').map(([, v]) => norm(v)).filter((v) => v && v !== 'yes' && v !== 'no');
   return m[2].split(/\s*,\s*/).filter((p) => p && !/^win(dows)?\s?1[01]/i.test(p)
     && !vals.some((v) => norm(p) === v || (v.length > 1 && norm(p).includes(v)) || v.includes(norm(p))) // one-digit values ("4" slots) must not swallow "BT 5.4"
     && !TAKEN.some(([re, k]) => specs[k] && re.test(p))).join(', ');
@@ -736,6 +762,19 @@ export function otherOf(name: string, specs: Specs = parseSpecs(name)): string {
 
 /** Rows of the product page that are not name specs; admin edits are stored in spec_edit under these keys. */
 export const EXTRA_KEYS = ['_brand', '_other', '_barcode', '_weight'] as const;
+
+/** led.am's three graphics filters (FILTER_ONLY) from the card / processor of the product. */
+function graphicsOf(name: string, s: Specs): Specs {
+  const card = /^Видеокарта/i.test(name);
+  if (!card && (!s.gpu || !/^(Ноутбук|Компьютер|Моноблок)/i.test(name))) return {};
+  const g = card ? name : s.gpu;
+  const amd = /ryzen|AMD|athlon/i.test(`${s.cpu || ''} ${s.gpu_model || ''}`);
+  if (!card && g === 'integrated') return { gpu_type: 'integrated', ...(s.cpu ? { gpu_chip: amd ? 'Radeon Graphics' : 'Intel Graphics', ...(amd ? { gpu_series: 'AMD Radeon' } : {}) } : {}) };
+  const m = /\b(RTX|GTX|GT|RX)\s?-?\d{3,4}|\bGeForce (G)\d{3}|\b(R[579]) \d{3}|\b(Arc)\b/i.exec(g);
+  const t = (m?.[1] || m?.[2] || m?.[3] || m?.[4] || '').toUpperCase();
+  const chip = t === 'RTX' ? 'NVIDIA RTX' : t === 'GTX' ? 'NVIDIA GTX' : t === 'GT' || t === 'G' ? 'NVIDIA GT' : t === 'RX' ? 'Radeon RX' : /^R/.test(t) ? 'Radeon R' : t === 'ARC' ? 'Intel Arc' : '';
+  return { gpu_type: 'discrete', ...(chip ? { gpu_chip: chip, gpu_series: /^N/.test(chip) ? 'NVIDIA GeForce' : /^R/.test(chip) ? 'AMD Radeon' : 'Intel Arc' } : {}) };
+}
 
 const cache = new Map<string, Specs>();
 /** Cached parseSpecs (names change rarely; the cache is dropped when it grows past 50 000). */
@@ -746,9 +785,10 @@ export function specsOf(name: string): Specs {
     if (cache.size > 50000) cache.clear();
     cache.set(name, v);
   }
+  const led = ledValuesOf(name);
+  if (led) v = { ...led, ...v };
   const e = specEditsOf(name); // admin corrections (spec-edits.ts): a value replaces, '' removes the key
-  if (!e) return v;
   const out: Specs = { ...v };
-  for (const [k, x] of Object.entries(e)) { if (!SPECS[k]) continue; if (x) out[k] = x; else delete out[k]; }
-  return out;
+  for (const [k, x] of Object.entries(e || {})) { if (!SPECS[k]) continue; if (x) out[k] = x; else delete out[k]; }
+  return { ...graphicsOf(name, out), ...out };
 }

@@ -4,22 +4,28 @@
  * keyed by name too), reloaded at most every 60 s or right after an admin save.
  */
 import type { DataSource } from 'typeorm';
+import { LED_VALUES } from './led-values';
 import { applySpecConfig, type SpecConfig } from './specs';
 
 let edits = new Map<string, Record<string, string>>();
+let led = new Map<string, Record<string, string>>();
 let at = 0;
 let loading: Promise<void> | null = null;
 
 export const dropSpecEdits = () => { at = 0; };
 export const specEditsOf = (name: string) => edits.get(name);
+/** Values typed by hand on the old led.am (led-values.ts), by product name; used only where the name says nothing. */
+export const ledValuesOf = (name: string) => led.get(name);
 
 export function loadSpecEdits(ds: DataSource) {
   if (Date.now() - at < 60000) return Promise.resolve();
   loading ||= Promise.all([
     ds.query(`SELECT name, spec_edit FROM products WHERE spec_edit <> '{}'::jsonb AND deleted_at IS NULL`),
     ds.query(`SELECT data FROM app_settings WHERE key = 'specs'`), // admin "Характеристики" (spec-config.ts)
-  ]).then(([rows, cfg]: [{ name: string; spec_edit: Record<string, string> }[], { data: SpecConfig }[]]) => {
+    ds.query(`SELECT external_id AS code, name FROM products WHERE external_id = ANY($1::int[]) AND deleted_at IS NULL`, [Object.keys(LED_VALUES).map(Number)]),
+  ]).then(([rows, cfg, old]: [{ name: string; spec_edit: Record<string, string> }[], { data: SpecConfig }[], { code: number; name: string }[]]) => {
       applySpecConfig(cfg[0]?.data || {});
+      led = new Map(old.map((r) => [r.name, LED_VALUES[Number(r.code)]]));
       edits = new Map(rows.map((r) => [r.name, r.spec_edit])); at = Date.now();
     })
     .finally(() => { loading = null; });

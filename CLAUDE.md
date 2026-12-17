@@ -956,3 +956,10 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
   `products.raw`) — used by the storefront, orders / payment, category discounts, admin list and price filter, counts. **Don't use `p.price` or the rate for the site.**
   29 ready-made LED PCs with `Цена` = 0 are on the site now (1 157 products shown); 13 in-stock products have no price in either field and stay hidden. Checked live: all 1 157
   prices = Access, 844 of 856 = led.am (12 are cheaper there). Images before: `/root/led-images-before-priceprais-*.txt`. Deployed.
+- 2026-12-17 — **Category filters as on old led.am, in every section** (owner's request). `backend/src/led-filters.ts`: each category type has led.am's list of filters in its order
+  (subcategory → nearest parent), shown whenever they can split the list; our other specs still follow by the 30 % rule; an own list in the admin ("Категории сайта" → Filters) wins.
+  Filters no longer vanish while the visitor narrows the list. New keys: `cores` (+ clock / cache of CPU models from `backend/src/cpu-data.ts` — **add new CPU models there**),
+  `gpu_chip` / `gpu_type` / `gpu_series` (filters only, `FILTER_ONLY`: not on the product page), `gaming` and `drive` for PCs, `touch` for monitors, `switch_type` desktop.
+  Resolution filter merges "FHD" and "1920×1080". `backend/src/led-values.ts`: values typed by hand on led.am that our names lack (ready-made PCs, laptop memory type, fan size / speed,
+  bag material, ports, paper) — lowest priority, under the name parser and admin corrections; colours and single-CPU cores not copied (many typing errors).
+  Images before: `/root/led-images-before-ledfilters-*.txt`. Deployed.

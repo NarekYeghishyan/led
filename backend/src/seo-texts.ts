@@ -269,7 +269,8 @@ const TOKENS: Record<string, Record<string, L3>> = {
   bag_type: { backpack: ['рюкзак', 'ուսապարկ', 'backpack'], sleeve: ['чехол', 'պատյան', 'sleeve'], bag: ['сумка', 'պայուսակ', 'bag'], camera: ['для фото-видеокамер', 'ֆոտո-տեսախցիկի համար', 'for cameras'] },
   printer_type: { laserbw: ['лазерный Ч/Б', 'լազերային սև-սպիտակ', 'mono laser'], laserc: ['лазерный цветной', 'լազերային գունավոր', 'colour laser'], laser3: ['лазерный 3-в-1', 'լազերային 3-ը 1-ում', 'laser 3-in-1'], laser4: ['лазерный 4-в-1', 'լազերային 4-ը 1-ում', 'laser 4-in-1'], laserc3: ['лазерный цветной 3-в-1', 'լազերային գունավոր 3-ը 1-ում', 'colour laser 3-in-1'], ink: ['струйный цветной', 'շիթային գունավոր', 'colour inkjet'], ink3: ['струйный 3-в-1', 'շիթային 3-ը 1-ում', 'inkjet 3-in-1'] },
   router_type: { router: ['роутер', 'ռոութեր', 'router'], ap: ['точка доступа', 'մուտքի կետ', 'access point'] },
-  switch_type: { kvm: ['KVM', 'KVM', 'KVM'], rack: ['Rackmount', 'Rackmount', 'Rackmount'] },
+  material: { fabric: ['ткань', 'գործվածք', 'fabric'], nylon: ['нейлон', 'նեյլոն', 'nylon'], leatherette: ['заменитель кожи', 'արհեստական կաշի', 'leatherette'] },
+  switch_type: { desktop: ['настольный', 'սեղանի', 'desktop'], kvm: ['KVM', 'KVM', 'KVM'], rack: ['Rackmount', 'Rackmount', 'Rackmount'] },
   placement: { internal: ['внутренний', 'ներքին', 'internal'], external: ['внешний', 'արտաքին', 'external'] },
 };
 function val(k: string, v: string, l: Lang): string {

@@ -13,6 +13,7 @@ import { cleanRules } from './category-rules';
 import { ProductCategoriesService } from './product-categories';
 import { categoryPaths, recordPathChanges, RESERVED_ROOT } from './url-redirects';
 import { revalidateSite } from './revalidate';
+import { autoOrder, autoShow } from './led-filters';
 import { facetValues, SPECS, SPEC_KEYS, specsOf } from './specs';
 import { loadSpecEdits } from './spec-edits';
 import { SELLABLE } from './price';
@@ -56,7 +57,7 @@ export class SiteCategoriesController {
 
   /**
    * Spec keys of the in-stock products in this category (and below), for the "Filters" setting: how many products have
-   * the key, how many values, whether the automatic rule would show it (≥ 30 % of products, ≥ 2 values).
+   * the key, how many values, whether the automatic rule (led-filters.ts) shows it.
    */
   @Get(':id/filter-keys')
   async filterKeys(@Param('id', ParseIntPipe) id: number) {
@@ -65,11 +66,12 @@ export class SiteCategoriesController {
       WITH RECURSIVE sub AS (SELECT id FROM site_categories WHERE id = $1 UNION ALL SELECT c.id FROM site_categories c JOIN sub ON c.parent_id = sub.id)
       SELECT DISTINCT p.name FROM products p JOIN product_site_categories x ON x.product_id = p.id JOIN sub ON sub.id = x.site_category_id
       WHERE ${SELLABLE}`, [id]);
-    const keys = SPEC_KEYS.map((k) => {
+    const path = ((await categoryPaths(this.ds)).paths.get(id) || '').slice(1);
+    const keys = autoOrder(path).map((k) => {
       const vals = new Set<string>();
       let n = 0;
       for (const r of rows) { const v = specsOf(r.name)[k]; if (v) { n++; facetValues(k, v).forEach((x) => vals.add(x)); } }
-      return { k, names: SPECS[k].names, n, values: vals.size, auto: !SPECS[k].noFilter && rows.length > 0 && n / rows.length >= 0.3 && vals.size >= 2 };
+      return { k, names: SPECS[k].names, n, values: vals.size, auto: autoShow(path, k, n, rows.length, vals.size) };
     }).filter((x) => x.n > 0);
     return { products: rows.length, keys };
   }

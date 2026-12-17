@@ -304,7 +304,9 @@ const TOKENS: Record<string, Record<string, [string, string, string]>> = {
   bag_type: { backpack: ['Ուսապարկ', 'Рюкзак', 'Backpack'], sleeve: ['Պատյան', 'Чехол', 'Sleeve'], bag: ['Պայուսակ', 'Сумка', 'Bag'], camera: ['Ֆոտո-տեսախցիկի համար', 'Для фото-видеокамер', 'For cameras'] },
   printer_type: { laserbw: ['Լազերային սև-սպիտակ', 'Лазерный Ч/Б', 'Mono laser'], laserc: ['Լազերային գունավոր', 'Лазерный цветной', 'Colour laser'], laser3: ['Լազերային 3-ը 1-ում', 'Лазерный 3-в-1', 'Laser 3-in-1'], laser4: ['Լազերային 4-ը 1-ում', 'Лазерный 4-в-1', 'Laser 4-in-1'], laserc3: ['Լազերային գունավոր 3-ը 1-ում', 'Лазерный цветной 3-в-1', 'Colour laser 3-in-1'], ink: ['Շիթային գունավոր', 'Струйный цветной', 'Colour inkjet'], ink3: ['Շիթային 3-ը 1-ում', 'Струйный 3-в-1', 'Inkjet 3-in-1'] },
   router_type: { router: ['Ռոութեր', 'Роутер', 'Router'], ap: ['Մուտքի կետ', 'Точка доступа', 'Access point'] },
-  switch_type: { kvm: ['KVM', 'KVM', 'KVM'], rack: ['Rackmount', 'Rackmount', 'Rackmount'] },
+  gpu_type: { discrete: ['Առանձին', 'Отдельная', 'Dedicated'] },
+  material: { fabric: ['Գործվածք', 'Ткань', 'Fabric'], nylon: ['Նեյլոն', 'Нейлон', 'Nylon'], leatherette: ['Արհեստական կաշի', 'Заменитель кожи', 'Leatherette'] },
+  switch_type: { desktop: ['Սեղանի', 'Настольный', 'Desktop'], kvm: ['KVM', 'KVM', 'KVM'], rack: ['Rackmount', 'Rackmount', 'Rackmount'] },
   placement: { internal: ['Ներքին', 'Внутренний', 'Internal'], external: ['Արտաքին', 'Внешний', 'External'] },
 };
 
