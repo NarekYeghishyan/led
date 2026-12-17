@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from './api';
-import { useI18n, useT } from './i18n';
+import { useI18n } from './i18n';
+import { useT } from './pages';
 
 type Kind = 'mb' | 'cpu' | 'cool' | 'gpu' | 'case' | 'mon';
 interface Item { id: number; code: number; name: string; kind: Kind; at: string | null; error: string | null;
