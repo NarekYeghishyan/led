@@ -30,3 +30,13 @@ access.txt
 # stray root file
 /logo.png
 .claude/settings.local.json
+
+# bank / payment secrets (ACBA merchant keys, certificates, confidential gateway spec) — never commit
+/payment/
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.crt
+docs/e-Gateway_Merchant_CGI.pdf
