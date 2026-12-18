@@ -37,7 +37,7 @@ const RU = {
   top: 'Хиты продаж · 30 дней', noTop: 'Продаж за 30 дней ещё нет', pcs: 'шт.', stock: 'на складе', catalog: 'Каталог',
   onSite: 'на сайте', inStock: 'в наличии в Access', onSale: 'со скидкой', new7: 'новых за неделю', staff: 'Входы сотрудников', allStaff: 'Сотрудники →',
   s_new: 'Новый', s_confirmed: 'Подтверждён', s_shipped: 'В пути', oneclick: '1 клик', cancelled: 'отменено', oneclickN: 'в 1 клик',
-  ago: { m: 'мин', h: 'ч', d: 'дн' }, failed: 'неудачно', products: 'Товары →',
+  ago: { m: 'мин', h: 'ч', d: 'дн' }, noStaff: 'Журнал входов ведётся с 18.12.2026 — здесь появятся последние входы сотрудников.', failed: 'неудачно', products: 'Товары →',
 };
 const EN: typeof RU = {
   morning: 'Good morning', day: 'Good afternoon', evening: 'Good evening', night: 'Good night',
@@ -54,7 +54,7 @@ const EN: typeof RU = {
   top: 'Best sellers · 30 days', noTop: 'No sales in 30 days yet', pcs: 'pcs', stock: 'in stock', catalog: 'Catalog',
   onSite: 'on the site', inStock: 'in stock in Access', onSale: 'on sale', new7: 'new this week', staff: 'Staff logins', allStaff: 'Staff →',
   s_new: 'New', s_confirmed: 'Confirmed', s_shipped: 'On the way', oneclick: '1 click', cancelled: 'cancelled', oneclickN: 'by 1 click',
-  ago: { m: 'min', h: 'h', d: 'd' }, failed: 'failed', products: 'Products →',
+  ago: { m: 'min', h: 'h', d: 'd' }, noStaff: 'The login journal starts on 18.12.2026 — recent staff logins will show here.', failed: 'failed', products: 'Products →',
 };
 
 const num = (n: number) => Math.round(n).toLocaleString('ru-RU').replace(/\u00a0/g, ' ');
@@ -195,6 +195,7 @@ export function DashboardPage() {
           </section>
           <section className="card">
             <div className="db-h"><h2>{tx.staff}</h2><Link to="/staff" className="small">{tx.allStaff}</Link></div>
+            {!d.staff.length && <p className="muted small">{tx.noStaff}</p>}
             <ul className="db-staff">
               {d.staff.map((l, i) => (
                 <li key={i} className={l.ok ? '' : 'bad'}>
