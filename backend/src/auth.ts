@@ -8,6 +8,7 @@ import { Repository } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { timingSafeEqual } from 'crypto';
 import { AdminUser } from './entities';
+import { recordLogin } from './login-log';
 
 /** Protects /api/sync/* — the store agent sends header X-Api-Key. */
 @Injectable()
@@ -100,15 +101,19 @@ export class AuthService implements OnApplicationBootstrap {
     this.log.log(`Created first admin user ${email}`);
   }
 
-  async login(email: string, password: string, ip: string) {
-    loginLimit(`ip:${ip}`);
+  /** remember = "remember me": 30-day token (the admin keeps it in localStorage); else 12 h, kept only for the browser session. */
+  async login(email: string, password: string, req: { ip?: string; headers?: Record<string, unknown> }, remember = false) {
+    loginLimit(`ip:${req.ip || 'unknown'}`);
     const user = await this.users.findOneBy({ email: String(email || '').toLowerCase().trim() });
+    const ds = this.users.manager.connection;
     if (!user || !user.active || !(await bcrypt.compare(String(password || ''), user.passwordHash))) {
+      if (user) await recordLogin(ds, 'admin', user.id, req, false, 'password', remember);
       throw new UnauthorizedException('Wrong email or password');
     }
     await this.users.update(user.id, { lastLoginAt: new Date() });
+    await recordLogin(ds, 'admin', user.id, req, true, 'password', remember);
     const payload: AdminClaims = { sub: user.id, email: user.email, role: user.role, name: user.name, tv: user.tokenVersion };
-    return { token: this.jwt.sign(payload), user: payload };
+    return { token: this.jwt.sign(payload, { expiresIn: remember ? '30d' : '12h' }), user: payload, remember };
   }
 }
 
@@ -117,8 +122,8 @@ export class AuthController {
   constructor(private auth: AuthService) {}
 
   @Post('login')
-  login(@Body() body: { email: string; password: string }, @Req() req: { ip?: string }) {
-    return this.auth.login(body?.email, body?.password, req.ip || 'unknown');
+  login(@Body() body: { email: string; password: string; remember?: boolean }, @Req() req: { ip?: string; headers?: Record<string, unknown> }) {
+    return this.auth.login(body?.email, body?.password, req, body?.remember === true);
   }
 
   @Get('me')

@@ -4,7 +4,8 @@ import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation, u
 import { api, ApiError, auth, me } from './api';
 import { I18nProvider, LangSwitch, useI18n } from './i18n';
 import { ThemeSwitch } from './theme';
-import { CategoriesPage, DashboardPage, ImportPage, LogsPage, TablePage, TablesPage, ProductPage, ProductByCode, ProductsPage, SyncPage } from './pages';
+import { DashboardPage } from './dashboard';
+import { CategoriesPage, ImportPage, LogsPage, TablePage, TablesPage, ProductPage, ProductByCode, ProductsPage, SyncPage } from './pages';
 import { CustomerPage, CustomersPage } from './customers';
 import { SiteCategoriesPage } from './site-categories';
 import { HomeBlocksPage } from './home-blocks';
@@ -27,6 +28,7 @@ function Login() {
   const nav = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [remember, setRemember] = useState(() => { try { return localStorage.getItem('led_admin_remember') !== '0'; } catch { return true; } });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -35,8 +37,9 @@ function Login() {
     setBusy(true);
     setError('');
     try {
-      const r = await api<{ token: string }>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
-      auth.set(r.token);
+      const r = await api<{ token: string }>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password, remember }) });
+      try { localStorage.setItem('led_admin_remember', remember ? '1' : '0'); } catch { /* ignore */ }
+      auth.set(r.token, remember);
       nav('/', { replace: true });
     } catch (err) {
       setError(err instanceof ApiError && err.status === 401 ? t('login.wrong') : (err as Error).message);
@@ -51,7 +54,11 @@ function Login() {
         <div className="login-head"><h1><img className="login-logo" src="/admin/logo.png" alt="LED Computers" /></h1><div className="switches"><ThemeSwitch /><LangSwitch /></div></div>
         <p className="muted">{t('login.title')}</p>
         <label>{t('login.email')}<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus /></label>
-        <label>{t('login.password')}<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
+        <label>{t('login.password')}<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" /></label>
+        <label className="login-remember">
+          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+          <span>{t('login.remember')}<small>{t(remember ? 'login.rememberOn' : 'login.rememberOff')}</small></span>
+        </label>
         {error && <div className="error">{error}</div>}
         <button disabled={busy}>{busy ? t('login.busy') : t('login.submit')}</button>
       </form>

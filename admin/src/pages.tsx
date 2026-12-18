@@ -34,7 +34,7 @@ function FromAccess() {
   return <span className="badge">{t('common.fromAccess')}</span>;
 }
 
-function SyncBadge({ s }: { s: Stats }) {
+export function SyncBadge({ s }: { s: Stats }) {
   const { t, fmt } = useT();
   // Age is measured on the server clock, so a wrong clock on this computer does not matter.
   const skew = Date.now() - new Date(s.serverNow).getTime();
@@ -49,48 +49,6 @@ function SyncBadge({ s }: { s: Stats }) {
         ? <span className="dot warn" title={s.agentError}>{t('agent.error')}</span>
         : <span className="dot ok" title={s.agentVersion ? `v${s.agentVersion}` : undefined}>{t('agent.online')}</span>;
   return <span className="sync-badge">{agent}<span className="muted small">{t('sync.last', { ago: fmt.ago(local(s.lastSyncAt)) })}</span></span>;
-}
-
-// ------------------------------------------------------------------ Dashboard
-
-const TILE_ICONS = {
-  box: <><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z" /><path d="m3 8 9 5 9-5M12 13v8" /></>,
-  check: <><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></>,
-  alert: <><path d="M12 3 2 20h20L12 3Z" /><path d="M12 10v4M12 17h.01" /></>,
-  grid: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>,
-  trash: <><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></>,
-};
-
-function Tile({ to, icon, tone, value, label }: { to: string; icon: keyof typeof TILE_ICONS; tone?: 'ok' | 'warn' | 'bad'; value: string; label: string }) {
-  return (
-    <Link to={to} className={`tile${tone ? ` tile-${tone}` : ''}`}>
-      <span className="tile-ic" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{TILE_ICONS[icon]}</svg>
-      </span>
-      <span className="tile-body"><b>{value}</b><span>{label}</span></span>
-    </Link>
-  );
-}
-
-export function DashboardPage() {
-  const { t, fmt } = useT();
-  const { data: s, error } = useData<Stats>('/admin/stats', 10000);
-  return (
-    <>
-      <header className="page-head"><h1>{t('dash.title')}</h1>{s && <SyncBadge s={s} />}</header>
-      {error && <div className="error">{error}</div>}
-      {s && (
-        <div className="tiles">
-          <Tile to="/products?stock=in" icon="box" value={fmt.num(s.products, 0)} label={t('dash.products')} />
-          <Tile to="/products?stock=in" icon="check" tone="ok" value={fmt.num(s.inStock, 0)} label={t('dash.inStock')} />
-          <Tile to="/products?stock=out" icon="alert" tone="warn" value={fmt.num(s.outOfStock, 0)} label={t('dash.outOfStock')} />
-          <Tile to="/categories" icon="grid" value={fmt.num(s.categories, 0)} label={t('dash.categories')} />
-          <Tile to="/products?deleted=1" icon="trash" tone="bad" value={fmt.num(s.deleted, 0)} label={t('dash.deleted')} />
-        </div>
-      )}
-      <p className="muted">{t('dash.note')}</p>
-    </>
-  );
 }
 
 // ------------------------------------------------------------------ Products

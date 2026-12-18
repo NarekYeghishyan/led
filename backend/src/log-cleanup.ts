@@ -6,6 +6,7 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { cleanupLoginLog } from './login-log';
 
 const KEEP_DAYS = 7;
 const BATCH = 20_000;
@@ -37,6 +38,8 @@ export class LogCleanupService implements OnApplicationBootstrap, OnApplicationS
       total += n;
       if (n < BATCH) break;
     }
+    const ll = await cleanupLoginLog(this.ds);
+    if (ll) this.log.log(`deleted ${ll} login journal rows older than 6 months`);
     if (total) this.log.log(`deleted ${total} Access sync journal records older than ${KEEP_DAYS} days`);
   }
 }

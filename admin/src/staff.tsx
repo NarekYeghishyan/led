@@ -3,6 +3,7 @@
  * Super admin = everything; store worker = only "Заказы" (site orders: list, card, status, notes).
  * Disable / role or password change logs the person out within seconds.
  */
+import { LoginLogButton } from './login-log';
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { api, me } from './api';
 import { useI18n } from './i18n';
@@ -106,7 +107,8 @@ export function StaffPage() {
                 <td data-label={tx('email')}>{u.email}</td>
                 <td data-label={tx('role')}><span className={`tag ${u.role === 'admin' ? 'warn' : ''}`}>{tx(u.role)}</span></td>
                 <td data-label={tx('status')}><span className={`tag ${u.active ? 'ok' : 'bad'}`}>{tx(u.active ? 'on' : 'off')}</span></td>
-                <td data-label={tx('last')} className="muted">{u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : tx('never')}</td>
+                <td data-label={tx('last')} className="muted">{u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : tx('never')}
+                  <div><LoginLogButton kind="admin" id={u.id} name={u.name || u.email} /></div></td>
                 <td style={{ whiteSpace: 'nowrap' }}>
                   <button onClick={() => setEd({ id: u.id, name: u.name || '', role: u.role, password: '' })}>{tx('edit')}</button>{' '}
                   {u.id !== self ? <>

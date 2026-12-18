@@ -16,6 +16,7 @@ import * as bcrypt from 'bcryptjs';
 import { randomInt } from 'crypto';
 import { checkCustomerPassword, hashCustomerPassword } from './legacy';
 import { mailConfigured, sendResetCode, smsConfigured } from './mailer';
+import { recordLogin } from './login-log';
 
 export const COOKIE = 'led_s';
 export const COOKIE_PATH = '/api/shop';
@@ -99,7 +100,8 @@ const checkPassword = (pw: string) => {
 export class ShopController {
   constructor(@InjectDataSource() private ds: DataSource, private jwt: JwtService) {}
 
-  private async startSession(req: Request, res: Response, id: number, remember = true) {
+  private async startSession(req: Request, res: Response, id: number, remember = true, method = 'password') {
+    if (method !== 'change') await recordLogin(this.ds, 'customer', id, req as never, true, method, remember);
     await this.ds.query(`UPDATE customers SET last_login_at = now(), last_visit_at = now() WHERE id = $1`, [id]);
     // TypeORM returns [rows, count] for UPDATE … RETURNING, so read it with a SELECT
     const [c] = await this.ds.query(`SELECT token_version FROM customers WHERE id = $1`, [id]);
@@ -141,7 +143,7 @@ export class ShopController {
       [ph!.e164, city, await hashCustomerPassword(password)]);
     await this.ds.query(`INSERT INTO change_log (entity, action, external_id, name, changes) VALUES ('customer', 'created', $1, $2, $3)`,
       [c.id, ph!.e164, JSON.stringify({ phone: [null, ph!.e164], city: [null, city], by: [null, 'customer (site)'] })]);
-    return this.startSession(req, res, c.id, b?.remember !== false);
+    return this.startSession(req, res, c.id, b?.remember !== false, 'register');
   }
 
   @Post('login')
@@ -166,6 +168,7 @@ export class ShopController {
       }
       return this.startSession(req, res, c.id, b?.remember !== false);
     }
+    if (rows.length === 1) await recordLogin(this.ds, 'customer', rows[0].id, req as never, false, 'password', b?.remember !== false);
     if (rows.length && rows.every((c: { password_scheme: string }) => c.password_scheme === 'reset')) {
       throw fail(HttpStatus.UNAUTHORIZED, 'reset_required', 'Please set a new password');
     }
@@ -241,7 +244,7 @@ export class ShopController {
       updated_at = now() WHERE id = $1`, [r.customer_id, await hashCustomerPassword(password)]);
     const [c] = await this.ds.query(`SELECT name FROM customers WHERE id = $1`, [r.customer_id]);
     await this.changeLog(r.customer_id, c.name, { password: ['•••', 'reset by code'] });
-    return this.startSession(req, res, r.customer_id);
+    return this.startSession(req, res, r.customer_id, true, 'reset');
   }
 
   // ---------------------------------------------------------------- account
@@ -317,7 +320,7 @@ export class ShopController {
     await this.ds.query(`UPDATE customers SET password_hash = $2, password_scheme = 'bcrypt', token_version = token_version + 1,
       updated_at = now() WHERE id = $1`, [id, await hashCustomerPassword(password)]);
     await this.changeLog(id, c.name, { password: ['•••', '•••'] });
-    await this.startSession(req, res, id);   // other devices are logged out, this one stays in
+    await this.startSession(req, res, id, true, 'change');   // other devices are logged out, this one stays in
     return { ok: true };
   }
 

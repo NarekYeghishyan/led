@@ -58,6 +58,9 @@ const ru = {
   'login.email': 'Email',
   'login.password': 'Пароль',
   'login.submit': 'Войти',
+  'login.remember': 'Запомнить меня',
+  'login.rememberOn': 'Не выходить 30 дней на этом компьютере',
+  'login.rememberOff': 'Выход при закрытии браузера (чужой компьютер)',
   'login.busy': 'Вход…',
   'login.wrong': 'Неверный email или пароль',
 
@@ -612,6 +615,9 @@ const en: Record<keyof typeof ru, string> = {
   'login.email': 'Email',
   'login.password': 'Password',
   'login.submit': 'Sign in',
+  'login.remember': 'Remember me',
+  'login.rememberOn': 'Stay signed in for 30 days on this computer',
+  'login.rememberOff': 'Sign out when the browser closes (shared computer)',
   'login.busy': 'Signing in…',
   'login.wrong': 'Wrong email or password',
 

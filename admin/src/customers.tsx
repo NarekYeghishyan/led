@@ -1,4 +1,5 @@
 import { CustomerLoyalty } from './loyalty';
+import { LoginLogButton } from './login-log';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api, type Paged } from './api';
@@ -138,8 +139,11 @@ export function CustomersPage() {
                   {c.company && <div className="muted small">{c.company}</div>}
                   {c.blocked && <span className="tag bad">{t('cu.blocked')}</span>}
                   {!c.confirmed && <span className="tag">{t('cu.unconfirmed')}</span>}
-                  {!c.blocked && <div><button type="button" className="link-btn small" title={t('cu.loginAsHint')}
-                    onClick={() => loginAs(c.id, (m) => alert(m))}>{t('cu.loginAs')} ↗</button></div>}
+                  <div className="cu-acts">
+                    <LoginLogButton kind="customer" id={c.id} name={c.name || c.login || c.email || `#${c.id}`} />
+                    {!c.blocked && <button type="button" className="link-btn small" title={t('cu.loginAsHint')}
+                      onClick={() => loginAs(c.id, (m) => alert(m))}>{t('cu.loginAs')} ↗</button>}
+                  </div>
                 </td>
                 <td data-label={t('cu.col.contacts')}>
                   <div>{c.email || '—'}</div><div className="muted small">{[c.phone, c.city].filter(Boolean).join(' · ')}</div>
@@ -289,6 +293,7 @@ export function CustomerPage() {
       </header>
       <p className="muted small">
         {t('cu.dates', { reg: fmt.date(c.registeredAt), visit: fmt.date(c.lastVisitAt), login: fmt.date(c.lastLoginAt) })}
+        {' '}<LoginLogButton kind="customer" id={c.id} name={c.name || c.login || c.email || `#${c.id}`} />
         {c.legacyId !== null && <> · {t('cu.oldId', { id: c.legacyId })}</>}
       </p>
       {error && <div className="error">{error}</div>}

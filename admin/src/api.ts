@@ -1,11 +1,21 @@
 const TOKEN_KEY = 'led_admin_token';
 
+/**
+ * Admin token: "remember me" → localStorage (30-day token, survives closing the browser);
+ * otherwise sessionStorage (12-hour token, gone when the browser is closed).
+ */
 export const auth = {
   get token() {
-    try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }
+    try { return sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY); } catch { return null; }
   },
-  set(token: string | null) {
-    try { token ? localStorage.setItem(TOKEN_KEY, token) : localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ }
+  set(token: string | null, remember?: boolean) {
+    try {
+      if (!token) { localStorage.removeItem(TOKEN_KEY); sessionStorage.removeItem(TOKEN_KEY); return; }
+      // a refreshed token keeps the place of the old one
+      const keep = remember ?? !!localStorage.getItem(TOKEN_KEY);
+      (keep ? localStorage : sessionStorage).setItem(TOKEN_KEY, token);
+      (keep ? sessionStorage : localStorage).removeItem(TOKEN_KEY);
+    } catch { /* ignore */ }
   },
 };
 
