@@ -416,3 +416,8 @@ footer{z-index:0}
 s.lyw{color:var(--muted);font-weight:400;font-size:12px}
 .lyt{display:flex;align-items:center;gap:10px;margin:10px 0;padding:10px 12px;border-radius:12px;background:linear-gradient(135deg,#fff8e1,#fff);border:1px solid #f1dc9c;color:#5c4300;font-size:13.5px;text-decoration:none}
 .lyt span{flex:1}.lyt b{white-space:nowrap;color:var(--blue-600,#1468dc)}.lyt:hover{border-color:#d4a22a}
+
+/* header account: logged in = first name + green dot on the icon */
+.acts .act-in { position: relative; color: var(--blue-600, #1468dc); }
+.acts .act-in span { max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.acts .act-in .act-dot { position: absolute; top: 2px; left: calc(50% + 6px); width: 9px; height: 9px; border-radius: 50%; background: #22a55a; box-shadow: 0 0 0 2px #fff; }

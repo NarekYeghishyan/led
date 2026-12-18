@@ -1028,3 +1028,4 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
 - 2026-12-18 — Admin menu: "AI тексты" item removed (the SEO template fills empty texts by itself every 10 min, so the bulk page had nothing to do). Page `/admin/ai-texts` still opens by its address; the product card's "✨ Заполнить AI" stays. Deployed.
 - 2026-12-18 — Admin sidebar: "Категории" (Access), "Синхронизация", "Таблицы Access", "Импорт CSV" are no longer menu items — a small ⚙ button next to the language/theme switches opens them (blue ring when one of them is open). Deployed.
 - 2026-12-18 — Admin menu: "Журнал" moved to the end (after Telegram). Deployed.
+- 2026-12-18 — Site header: logged-in customer sees their first name under the account icon (blue, green dot on the icon; from led-user cache), link → /account. Deployed.

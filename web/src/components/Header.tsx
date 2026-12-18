@@ -162,11 +162,14 @@ export function Header({ lang, cats, extras }: { lang: Lang; cats: CatNode[]; ex
 
 /** Account / compare / favourites / cart with live counts from the shared localStorage store (same keys as the templates). */
 function Acts({ lang }: { lang: Lang }) {
-  const [n, setN] = useState({ cart: 0, fav: 0, cmp: 0, user: false });
+  const [n, setN] = useState({ cart: 0, fav: 0, cmp: 0, user: false, who: '' });
   useEffect(() => {
     const read = () => {
       const arr = (k: string) => { try { const v = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+      let who = '';
+      try { const u = JSON.parse(localStorage.getItem('led-user') || 'null'); who = u ? String(u.name || u.fname || u.login || '').trim().split(/\s+/)[0] || '' : ''; } catch { /* */ }
       setN({
+        who,
         cart: arr('led-cart').reduce((s: number, x: { q?: number }) => s + (x.q || 1), 0),
         fav: arr('led-fav').length, cmp: arr('led-cmp').length, user: !!localStorage.getItem('led-user'),
       });
@@ -182,7 +185,9 @@ function Acts({ lang }: { lang: Lang }) {
   );
   return (
     <div className="acts">
-      <A to={href(lang, n.user ? '/account' : '/login')} icon="user" label={t(lang, 'account')} />
+      {n.user
+        ? <a className="act act-in" href={href(lang, '/account')} data-lk="1" title={t(lang, 'account')}><Icon name="user" /><i className="act-dot" aria-hidden="true" /><span>{n.who || t(lang, 'account')}</span></a>
+        : <A to={href(lang, '/login')} icon="user" label={t(lang, 'account')} />}
       <A to={href(lang, '/compare')} icon="cmp" label={t(lang, 'compare')} count={n.cmp} />
       <A to={href(lang, '/favorites')} icon="heart" label={t(lang, 'favorites')} count={n.fav} />
       <A to={href(lang, '/cart')} icon="cart" label={t(lang, 'cart')} count={n.cart} />
