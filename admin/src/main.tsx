@@ -127,9 +127,9 @@ function Layout() {
           <NavLink to="/specs"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 12h7M4 18h10"/><circle cx="17" cy="12" r="3"/><path d="m19.5 14.5 2 2"/></svg>{t('nav.specs')}</NavLink>
           <NavLink to="/compat"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="m9 12 2 2 4-4M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>{lang === 'ru' ? 'Совместимость (AI)' : 'Compatibility (AI)'}</NavLink>
           <NavLink to="/photo-batch"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 8"/></svg>{t('nav.photoBatch')}</NavLink>
-          <NavLink to="/logs"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5"/></svg>{t('nav.logs')}</NavLink>
           <NavLink to="/staff"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7M17 3l1.5 1.5L21 2"/></svg>{t('nav.staff')}</NavLink>
           <NavLink to="/telegram"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4 3 11l6 2 2 6 3-4 5 4z M9 13l8-6"/></svg>{t('nav.telegram')}</NavLink>
+          <NavLink to="/logs"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5"/></svg>{t('nav.logs')}</NavLink>
         </nav>}
         {who ? <div className="muted small" style={{ padding: '0 16px 8px' }}>{who.name || who.email}<br />{t(who.role === 'admin' ? 'role.admin' : 'role.orders')}</div> : null}
         <div className="switches"><LangSwitch /><ThemeSwitch />
