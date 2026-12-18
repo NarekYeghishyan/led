@@ -60,7 +60,11 @@ aside {
   color: var(--side-text); padding: 20px 14px; display: flex; flex-direction: column; gap: 20px;
   position: sticky; top: 0; height: 100vh; border-right: 1px solid #ffffff0d;
 }
-aside nav { display: grid; gap: 2px; flex: 1; align-content: start; }
+aside nav { display: grid; gap: 2px; flex: 1; align-content: start; min-height: 0; overflow-y: auto; margin-right: -8px; padding-right: 6px;
+  scrollbar-width: thin; scrollbar-color: #ffffff30 transparent; overscroll-behavior: contain; }
+aside nav::-webkit-scrollbar { width: 6px; }
+aside nav::-webkit-scrollbar-thumb { background: #ffffff30; border-radius: 3px; }
+aside > *:not(nav) { flex: none; }
 aside nav a { color: var(--side-text); padding: 8px 10px; border-radius: 8px; transition: background .15s, color .15s; }
 aside nav a { display: flex; align-items: center; gap: 10px; }
 aside nav .ni { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: .85; }
