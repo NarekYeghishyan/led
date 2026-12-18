@@ -6,7 +6,7 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import { cleanupLoginLog } from './login-log';
+import { cleanupLoginLog } from './login-record';
 
 const KEEP_DAYS = 7;
 const BATCH = 20_000;

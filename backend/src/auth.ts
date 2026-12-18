@@ -8,7 +8,7 @@ import { Repository } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { timingSafeEqual } from 'crypto';
 import { AdminUser } from './entities';
-import { recordLogin } from './login-log';
+import { recordLogin } from './login-record';
 
 /** Protects /api/sync/* — the store agent sends header X-Api-Key. */
 @Injectable()

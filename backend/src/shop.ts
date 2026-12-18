@@ -16,7 +16,7 @@ import * as bcrypt from 'bcryptjs';
 import { randomInt } from 'crypto';
 import { checkCustomerPassword, hashCustomerPassword } from './legacy';
 import { mailConfigured, sendResetCode, smsConfigured } from './mailer';
-import { recordLogin } from './login-log';
+import { recordLogin } from './login-record';
 
 export const COOKIE = 'led_s';
 export const COOKIE_PATH = '/api/shop';
