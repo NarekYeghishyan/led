@@ -421,3 +421,11 @@ s.lyw{color:var(--muted);font-weight:400;font-size:12px}
 .acts .act-in { position: relative; color: var(--blue-600, #1468dc); }
 .acts .act-in span { max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .acts .act-in .act-dot { position: absolute; top: 2px; left: calc(50% + 6px); width: 9px; height: 9px; border-radius: 50%; background: #22a55a; box-shadow: 0 0 0 2px #fff; }
+
+/* account: "log out on all devices" */
+.ac-all { display: inline-flex; align-items: center; gap: 9px; height: 44px; padding: 0 20px; border-radius: 12px; border: 1px solid #f5c2c2; background: #fff3f3; color: #d12c2c; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: background .2s, color .2s, border-color .2s, box-shadow .2s, transform .2s; }
+.ac-all svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
+.ac-all:hover { background: #e03838; border-color: #e03838; color: #fff; box-shadow: 0 8px 20px rgba(224,56,56,.28); transform: translateY(-1px); }
+.ac-all:hover svg { transform: translateX(3px); }
+.ac-all:focus-visible { outline: 2px solid #e03838; outline-offset: 2px; }
+@media (max-width: 600px) { .ac-all { width: 100%; justify-content: center; } }

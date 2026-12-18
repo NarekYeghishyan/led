@@ -1029,3 +1029,4 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
 - 2026-12-18 — Admin sidebar: "Категории" (Access), "Синхронизация", "Таблицы Access", "Импорт CSV" are no longer menu items — a small ⚙ button next to the language/theme switches opens them (blue ring when one of them is open). Deployed.
 - 2026-12-18 — Admin menu: "Журнал" moved to the end (after Telegram). Deployed.
 - 2026-12-18 — Site header: logged-in customer sees their first name under the account icon (blue, green dot on the icon; from led-user cache), link → /account. Deployed.
+- 2026-12-18 — Account → password: "Log out on all devices" button styled (light red, logout icon, fills red on hover; full width on phones; `.ac-all` in app.css). Deployed.

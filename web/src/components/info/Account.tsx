@@ -257,8 +257,8 @@ export function Account({ lang }: { lang: Lang }) {
           <PasswordForm lang={lang} t={t} />
           <hr style={{ border: 0, borderTop: '1px solid var(--line)', margin: '22px 0 16px' }} />
           <p style={{ margin: '0 0 12px', color: 'var(--muted)', fontSize: 14 }}>{t('sessP')}</p>
-          <button className="btn ac-all" type="button" style={{ font: 'inherit', fontWeight: 600, cursor: 'pointer' }}
-            onClick={() => api('/logout-all', { method: 'POST' }).catch(() => {}).finally(() => { cache(null); location.href = loginUrl; })}>{t('sess')}</button>
+          <button className="ac-all" type="button"
+            onClick={() => api('/logout-all', { method: 'POST' }).catch(() => {}).finally(() => { cache(null); location.href = loginUrl; })}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>{t('sess')}</button>
         </div>
       </section>
     </>
