@@ -3,7 +3,7 @@
  * cleaned by the server's whitelist) — this is only an editor over it: the HTML is parsed into the site's designed blocks
  * (numbers row, card with icon + heading + parts, two cards side by side, note), edited with forms and a small visual text
  * editor, and written back as the same markup (classes ip-*, styles in web/src/styles/info.css). Anything it does not know
- * (contacts cards, map, contact form) stays a fixed "special block" that can only be moved or edited as HTML by an expert.
+ * (map, contact form) stays a fixed "special block" that can only be moved or edited as HTML by an expert.
  */
 import { useEffect, useRef, useState } from 'react';
 
@@ -19,13 +19,17 @@ export type Part =
   | { t: 'pay'; items: Item[] }
   | { t: 'table'; head: string[]; rows: string[][] }
   | { t: 'pills'; items: string[] }
+  | { t: 'rows'; items: { l: string; v: string }[] }
+  | { t: 'msgr'; items: { k: 'wa' | 'vb'; phone: string }[] }
   | { t: 'raw'; html: string };
+type Contact = { icon: string; label: string; value: string; note: string; href: string };
 export type Card = { icon: string; title: string; href: string; body: Part[] };
 export type Block =
   | { t: 'stats'; items: { v: string; l: string }[] }
   | ({ t: 'card' } & Card)
   | { t: 'pair'; cards: Card[] }
   | { t: 'note'; tone: 'warn' | 'info'; icon: string; html: string }
+  | { t: 'contacts'; items: Contact[] }
   | { t: 'raw'; html: string };
 
 const iconOf = (el: Element | null) => el?.querySelector('use')?.getAttribute('href')?.replace('#', '') || '';
@@ -35,8 +39,28 @@ const kids = (el: Element) => [...el.children];
 /** heading text without its icon */
 const textOf = (el: Element | null) => { if (!el) return ''; const c = el.cloneNode(true) as Element; c.querySelectorAll('svg,.ic').forEach((x) => x.remove()); return c.textContent?.trim() || ''; };
 
+/** phone / e-mail written as text → its link (tel:+374…, mailto:…); anything else → '' */
+export function autoHref(text: string): string {
+  const t = text.replace(/<[^>]+>/g, '').replace(/\(\d+\)/g, '').trim();
+  if (/^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(t)) return `mailto:${t}`;
+  if (!/^[+\d][\d\s\u2011()-]{5,}$/.test(t)) return '';
+  let d = t.replace(/\D/g, '');
+  if (t.startsWith('+')) return `tel:+${d}`;
+  if (d.startsWith('00')) return `tel:+${d.slice(2)}`;
+  if (d.startsWith('374')) return `tel:+${d}`;
+  if (d.startsWith('0')) d = d.slice(1);
+  return d.length === 8 ? `tel:+374${d}` : '';
+}
+/** "010 502‑802 · 011 502‑802" → each phone / e-mail becomes a link */
+const linkify = (v: string) => (/<a\b/.test(v) ? v : v.split(' · ').map((x) => { const h = autoHref(x); return h ? `<a href="${h}">${x.trim()}</a>` : x; }).join(' · '));
+const plain = (v: string) => v.replace(/<[^>]+>/g, '');
+const digits = (h: string) => decodeURIComponent(h).replace(/\D/g, '');
+
 function parsePart(el: Element): Part {
   const c = el.classList, tag = el.tagName;
+  if (el.querySelector('form') || tag === 'FORM' || el.textContent?.includes('[[form]]')) return { t: 'raw', html: el.outerHTML };
+  if (c.contains('ip-hours')) { const k = kids(el); const items = []; for (let i = 0; i + 1 < k.length; i += 2) items.push({ l: k[i].innerHTML.trim(), v: plain(k[i + 1].innerHTML).trim() }); return { t: 'rows', items }; }
+  if (tag === 'DIV' && el.children.length && kids(el).every((x) => x.matches('a.ip-pill.ip-wa, a.ip-pill.ip-vb'))) return { t: 'msgr', items: kids(el).map((x) => ({ k: x.classList.contains('ip-wa') ? 'wa' as const : 'vb' as const, phone: '+' + digits(x.getAttribute('href') || '') })) };
   if (tag === 'P') return { t: 'text', html: el.innerHTML.trim() };
   if (tag === 'H3') return { t: 'h3', text: textOf(el) };
   if (tag === 'OL' && c.contains('ip-steps')) return { t: 'steps', items: kids(el).map((li) => li.innerHTML.trim()) };
@@ -48,7 +72,7 @@ function parsePart(el: Element): Part {
   return { t: 'raw', html: el.outerHTML };
 }
 function parseCard(el: Element): Card | null {
-  if (!el.classList.contains('ip-card') || el.querySelector('form,iframe') || el.textContent?.includes('[[form]]')) return null;
+  if (!el.classList.contains('ip-card') || el.querySelector('iframe')) return null;
   const h2 = el.querySelector(':scope > h2');
   return { icon: iconOf(h2), title: textOf(h2), href: el.tagName === 'A' ? el.getAttribute('href') || '' : '', body: kids(el).filter((x) => x !== h2).map(parsePart) };
 }
@@ -60,6 +84,7 @@ export function parseBlocks(html: string): Block[] {
     const c = el.classList;
     if (c.contains('ip-stats')) out.push({ t: 'stats', items: kids(el).map((s) => ({ v: s.querySelector('b')?.innerHTML.trim() || '', l: s.querySelector('span')?.innerHTML.trim() || '' })) });
     else if (c.contains('ip-note')) out.push({ t: 'note', tone: c.contains('b') ? 'info' : 'warn', icon: iconOf(el), html: el.querySelector(':scope > div')?.innerHTML.trim() || '' });
+    else if (c.contains('ip-cc')) out.push({ t: 'contacts', items: kids(el).map((a) => { const sm = a.querySelectorAll(':scope > small'); return { icon: iconOf(a.querySelector('.ic')), label: sm[0]?.innerHTML.trim() || '', value: plain(a.querySelector('b')?.innerHTML || '').trim(), note: sm[1]?.innerHTML.trim() || '', href: a.getAttribute('href') || '' }; }) });
     else if (c.contains('ip-card') && parseCard(el)) out.push({ t: 'card', ...parseCard(el)! });
     else if (c.contains('ip-2') && kids(el).length && kids(el).every((x) => parseCard(x))) out.push({ t: 'pair', cards: kids(el).map((x) => parseCard(x)!) });
     else out.push({ t: 'raw', html: el.outerHTML });
@@ -76,6 +101,8 @@ function partHtml(p: Part): string {
     case 'tiles': return `<div class="ip-tiles">\n${p.items.map((x) => `    <div class="ip-tile"><span class="ic">${svg(x.icon || 'check')}</span><b>${x.title}</b>${x.text ? `<span>${x.text}</span>` : ''}</div>`).join('\n')}\n  </div>`;
     case 'pay': return `<div class="ip-pay">\n${p.items.map((x) => `    <div><h3>${svg(x.icon || 'card')}${esc(x.title)}</h3><p>${x.text}</p></div>`).join('\n')}\n  </div>`;
     case 'table': return `<table class="ip-table">\n    <thead><tr>${p.head.map((x) => `<th>${x}</th>`).join('')}</tr></thead>\n    <tbody>\n${p.rows.map((r) => `      <tr>${r.map((x) => `<td>${x}</td>`).join('')}</tr>`).join('\n')}\n    </tbody>\n  </table>`;
+    case 'rows': return `<div class="ip-hours">\n${p.items.map((x) => `      <span>${x.l}</span><b>${linkify(esc(x.v))}</b>`).join('\n')}\n    </div>`;
+    case 'msgr': return `<div style="margin-top:16px">${p.items.map((x) => { const d = x.phone.replace(/\D/g, ''); return x.k === 'wa' ? `<a class="ip-pill ip-wa" href="https://wa.me/${d}" target="_blank" rel="noopener" style="text-decoration:none"><svg class="i"><use href="#wa"/></svg>WhatsApp</a>` : `<a class="ip-pill ip-vb" href="viber://chat?number=%2B${d}" style="text-decoration:none"><svg class="i"><use href="#vb"/></svg>Viber</a>`; }).join('')}</div>`;
     case 'pills': return `<div style="margin-top:14px">${p.items.map((x) => `<span class="ip-pill">${x}</span>`).join('')}</div>`;
     default: return p.html;
   }
@@ -90,6 +117,7 @@ export function blocksHtml(bs: Block[]): string {
       case 'stats': return `<div class="ip-stats">\n${b.items.map((x) => `  <div class="ip-stat"><b>${x.v}</b><span>${x.l}</span></div>`).join('\n')}\n</div>`;
       case 'card': return cardHtml(b);
       case 'pair': return `<div class="ip-2">\n${b.cards.map(cardHtml).join('\n')}\n</div>`;
+      case 'contacts': return `<div class="ip-cc">\n${b.items.map((x) => { const href = autoHref(x.value) || x.href; const tag = href ? `a href="${esc(href)}"${/^https?:/.test(href) ? ' target="_blank" rel="noopener"' : ''}` : 'div'; return `  <${tag}><span class="ic">${svg(x.icon || 'call')}</span><small>${x.label}</small><b>${esc(x.value)}</b>${x.note ? `<small>${x.note}</small>` : ''}</${href ? 'a' : 'div'}>`; }).join('\n')}\n</div>`;
       case 'note': return `<div class="ip-note${b.tone === 'info' ? ' b' : ''}">${svg(b.icon || (b.tone === 'info' ? 'ix-info' : 'ix-alert'))}<div>${b.html}</div></div>`;
       default: return b.html;
     }
@@ -104,6 +132,11 @@ const TX = {
   text: ['Абзац', 'Paragraph'], h3: ['Подзаголовок', 'Subheading'], steps: ['Шаги 1-2-3', 'Steps 1-2-3'], list: ['Список с галочками', 'Checklist'],
   tiles: ['Плитки с иконками', 'Icon tiles'], pay: ['Пункты с иконкой и текстом', 'Items with icon and text'], table: ['Таблица', 'Table'],
   pills: ['Метки (ArCa, VISA…)', 'Labels (ArCa, VISA…)'],
+  contacts: ['Контакты (адрес, телефон, почта, часы)', 'Contacts (address, phone, e-mail, hours)'], rows: ['Строки «название — значение» (телефоны, адреса)', 'Rows "name — value" (phones, addresses)'],
+  msgr: ['Кнопки WhatsApp / Viber', 'WhatsApp / Viber buttons'], cLabel: ['Подпись сверху', 'Label above'], cValue: ['Главное (телефон, адрес, почта…)', 'Main value (phone, address, e-mail…)'],
+  cNote: ['Строка снизу (необязательно)', 'Line below (optional)'], cHref: ['Ссылка (для телефона и почты — сама)', 'Link (automatic for phone and e-mail)'],
+  rowL: ['Название', 'Name'], rowV: ['Значение: телефоны через « · » — станут ссылками сами', 'Value: phones separated by " · " become links by themselves'],
+  phone: ['Номер с кодом страны, +374…', 'Number with country code, +374…'], formNote: ['Форма обратной связи — меняется только в режиме HTML.', 'Contact form — edit it only in HTML mode.'],
   add: ['+ Добавить блок', '+ Add block'], addPart: ['+ Добавить в карточку', '+ Add to card'], addItem: ['+ пункт', '+ item'],
   addRow: ['+ строка', '+ row'], addCol: ['+ столбец', '+ column'], delCol: ['− столбец', '− column'],
   up: ['Выше', 'Up'], down: ['Ниже', 'Down'], dup: ['Копия', 'Duplicate'], del: ['Удалить', 'Delete'], sure: ['Удалить этот блок?', 'Delete this block?'],
@@ -189,7 +222,8 @@ const NEW_PART: Record<Part['t'], () => Part> = {
   text: () => ({ t: 'text', html: '' }), h3: () => ({ t: 'h3', text: '' }), steps: () => ({ t: 'steps', items: [''] }),
   list: () => ({ t: 'list', x: false, items: [''] }), tiles: () => ({ t: 'tiles', items: [{ icon: 'check', title: '', text: '' }] }),
   pay: () => ({ t: 'pay', items: [{ icon: 'card', title: '', text: '' }] }), table: () => ({ t: 'table', head: ['', ''], rows: [['', '']] }),
-  pills: () => ({ t: 'pills', items: [''] }), raw: () => ({ t: 'raw', html: '' }),
+  pills: () => ({ t: 'pills', items: [''] }), rows: () => ({ t: 'rows', items: [{ l: '', v: '' }] }),
+  msgr: () => ({ t: 'msgr', items: [{ k: 'wa', phone: '+374' }, { k: 'vb', phone: '+374' }] }), raw: () => ({ t: 'raw', html: '' }),
 };
 
 function PartEd({ p, set, icons }: { p: Part; set: (v: Part) => void; icons: string[] }) {
@@ -234,8 +268,56 @@ function PartEd({ p, set, icons }: { p: Part; set: (v: Part) => void; icons: str
         </div>
       );
     }
-    default: return <p className="muted small">{tx('rawNote')}</p>;
+    case 'rows': return (
+      <div className="pb-lines">
+        {p.items.map((x, i) => (
+          <div key={i} className="pb-line">
+            <input style={{ width: 180 }} placeholder={tx('rowL')} value={plain(x.l)} onChange={(e) => set({ ...p, items: upd(p.items, i, { ...x, l: esc(e.target.value) }) })} />
+            <input style={{ flex: 1 }} placeholder={tx('rowV')} title={tx('rowV')} value={x.v} onChange={(e) => set({ ...p, items: upd(p.items, i, { ...x, v: e.target.value }) })} />
+            <Tools list={p.items} i={i} set={(items) => set({ ...p, items })} />
+          </div>
+        ))}
+        <button type="button" className="pb-add" onClick={() => set({ ...p, items: [...p.items, { l: '', v: '' }] })}>{tx('addRow')}</button>
+      </div>
+    );
+    case 'msgr': return (
+      <div className="pb-lines">
+        {p.items.map((x, i) => (
+          <div key={i} className="pb-line">
+            <select value={x.k} onChange={(e) => set({ ...p, items: upd(p.items, i, { ...x, k: e.target.value as 'wa' | 'vb' }) })}><option value="wa">WhatsApp</option><option value="vb">Viber</option></select>
+            <input style={{ flex: 1 }} placeholder={tx('phone')} value={x.phone} onChange={(e) => set({ ...p, items: upd(p.items, i, { ...x, phone: e.target.value }) })} />
+            <Tools list={p.items} i={i} set={(items) => set({ ...p, items })} />
+          </div>
+        ))}
+        <button type="button" className="pb-add" onClick={() => set({ ...p, items: [...p.items, { k: 'wa', phone: '+374' }] })}>{tx('addItem')}</button>
+      </div>
+    );
+    default: return <p className="muted small">{/form|\[\[form\]\]/.test(p.html) ? tx('formNote') : tx('rawNote')}</p>;
   }
+}
+
+function ContactsEd({ items, set, icons }: { items: Contact[]; set: (v: Contact[]) => void; icons: string[] }) {
+  return (
+    <div className="pb-lines">
+      {items.map((x, i) => {
+        const auto = autoHref(x.value);
+        const ch = (v: Partial<Contact>) => set(upd(items, i, { ...x, ...v }));
+        return (
+          <div key={i} className="pb-tile">
+            <IconPick value={x.icon} icons={icons} onChange={(icon) => ch({ icon })} />
+            <div style={{ flex: 1, display: 'grid', gap: 4, gridTemplateColumns: '1fr 1fr' }}>
+              <label className="pb-small">{tx('cLabel')}<input value={plain(x.label)} onChange={(e) => ch({ label: esc(e.target.value) })} /></label>
+              <label className="pb-small">{tx('cValue')}<input value={x.value} onChange={(e) => ch({ value: e.target.value })} /></label>
+              <label className="pb-small">{tx('cNote')}<input value={plain(x.note)} onChange={(e) => ch({ note: esc(e.target.value) })} /></label>
+              <label className="pb-small">{tx('cHref')}<input value={auto || x.href} disabled={!!auto} onChange={(e) => ch({ href: e.target.value })} /></label>
+            </div>
+            <Tools list={items} i={i} set={set} />
+          </div>
+        );
+      })}
+      <button type="button" className="pb-add" onClick={() => set([...items, { icon: 'call', label: '', value: '', note: '', href: '' }])}>{tx('addItem')}</button>
+    </div>
+  );
 }
 
 function AddMenu<T extends string>({ label, kinds, onAdd }: { label: string; kinds: T[]; onAdd: (k: T) => void }) {
@@ -262,13 +344,14 @@ function CardEd({ c, set, icons }: { c: Card; set: (v: Card) => void; icons: str
           <PartEd p={p} icons={icons} set={(v) => set({ ...c, body: upd(c.body, i, v) })} />
         </div>
       ))}
-      <AddMenu label={tx('addPart')} kinds={['text', 'h3', 'list', 'steps', 'tiles', 'pay', 'table', 'pills'] as Part['t'][]} onAdd={(k) => set({ ...c, body: [...c.body, NEW_PART[k]()] })} />
+      <AddMenu label={tx('addPart')} kinds={['text', 'h3', 'list', 'steps', 'tiles', 'pay', 'table', 'pills', 'rows', 'msgr'] as Part['t'][]} onAdd={(k) => set({ ...c, body: [...c.body, NEW_PART[k]()] })} />
     </div>
   );
 }
 
 const NEW_CARD = (): Card => ({ icon: 'ix-info', title: '', href: '', body: [{ t: 'text', html: '' }] });
-const NEW_BLOCK: Record<'stats' | 'card' | 'pair' | 'note', () => Block> = {
+const NEW_BLOCK: Record<'stats' | 'card' | 'pair' | 'note' | 'contacts', () => Block> = {
+  contacts: () => ({ t: 'contacts', items: [{ icon: 'call', label: '', value: '', note: '', href: '' }] }),
   stats: () => ({ t: 'stats', items: [{ v: '', l: '' }, { v: '', l: '' }] }),
   card: () => ({ t: 'card', ...NEW_CARD() }),
   pair: () => ({ t: 'pair', cards: [NEW_CARD(), NEW_CARD()] }),
@@ -304,6 +387,8 @@ export function PageBuilder({ html, onChange, icons, lang }: { html: string; onC
             <CardEd c={b} icons={icons} set={(c) => set(upd(bs, i, { t: 'card', ...c }))} />
           ) : b.t === 'pair' ? (
             <div className="pb-pair">{b.cards.map((c, j) => <CardEd key={j} c={c} icons={icons} set={(v) => set(upd(bs, i, { ...b, cards: upd(b.cards, j, v) }))} />)}</div>
+          ) : b.t === 'contacts' ? (
+            <ContactsEd items={b.items} icons={icons} set={(items) => set(upd(bs, i, { ...b, items }))} />
           ) : b.t === 'note' ? (
             <>
               <div className="pb-row">
@@ -317,7 +402,7 @@ export function PageBuilder({ html, onChange, icons, lang }: { html: string; onC
           ) : <p className="muted small">{tx('rawNote')}</p>}
         </section>
       ))}
-      <AddMenu label={tx('add')} kinds={['card', 'pair', 'stats', 'note'] as ('card' | 'pair' | 'stats' | 'note')[]} onAdd={(k) => set([...bs, NEW_BLOCK[k]()])} />
+      <AddMenu label={tx('add')} kinds={['card', 'pair', 'stats', 'note', 'contacts'] as ('card' | 'pair' | 'stats' | 'note' | 'contacts')[]} onAdd={(k) => set([...bs, NEW_BLOCK[k]()])} />
     </div>
   );
 }
