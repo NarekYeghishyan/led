@@ -18,6 +18,9 @@ import { get, set, codeOf, type StoreItem } from '@/lib/store';
 import { api, ApiError, REGIONS } from '@/lib/auth';
 import { pageUrl } from '@/lib/pages';
 import { Icon } from '../Icon';
+import { useQuote } from '@/lib/loyalty';
+import { StatusLine } from '../info/Loyalty';
+import { loggedIn } from '@/lib/auth';
 
 const LI: Record<Lang, number> = { hy: 0, ru: 1, en: 2 };
 type L3 = [string, string, string];
@@ -243,6 +246,8 @@ export function CheckoutPage({ lang }: { lang: Lang }) {
   const field = (k: keyof Co) => ({ name: k, value: String(co[k] ?? ''), className: bad.has(k) ? 'bad' : undefined,
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => { upd({ [k]: e.target.value } as Partial<Co>); setBad((b) => { const n = new Set(b); n.delete(k); return n; }); } });
   const days = useMemo(() => [1, 2, 3, 4, 5].map((i) => { const d = new Date(); d.setDate(d.getDate() + i); return d; }), []);
+  const quote = useQuote(cart ? cart.map((x) => ({ code: codeOf(x.id), q: x.q || 1 })) : null);
+  const qp = (x: StoreItem) => quote?.lines.find((l) => l.code === codeOf(x.id))?.price ?? x.p;
   const dayVal = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
   if (done) {
@@ -404,11 +409,12 @@ export function CheckoutPage({ lang }: { lang: Lang }) {
         <aside className="sp-card sp-side">
           <h3 style={{ display: 'flex', justifyContent: 'space-between' }}>{L('inOrder')} <a href={href(lang, '/cart')} style={{ fontSize: 13.5, color: 'var(--blue-600)' }}>{L('edit')}</a></h3>
           <div className="co-its">
-            {cart.map((x) => <div key={x.id}><span className="im"><img src={x.img || '/img/placeholder/default.svg'} alt="" /><i>{x.q || 1}</i></span><span className="nm">{x.t}</span><b>{money(x.p * (x.q || 1))}</b></div>)}
+            {cart.map((x) => <div key={x.id}><span className="im"><img src={x.img || '/img/placeholder/default.svg'} alt="" /><i>{x.q || 1}</i></span><span className="nm">{x.t}</span><b>{qp(x) < x.p ? <><s className="lyw">{money(x.p * (x.q || 1))}</s> </> : null}{money(qp(x) * (x.q || 1))}</b></div>)}
           </div>
           <div className="sp-ln"><span>{L('goods')} ({n})</span><b>{money(goods)}</b></div>
+          <StatusLine lang={lang} quote={quote} guest={!u && !loggedIn()} />
           <div className="sp-ln"><span>{L('ship')}</span><b>{co.ship === 'pick' ? L('free') : L('fee')}</b></div>
-          <div className="sp-tot"><span>{L('total')}</span><b>{money(goods)}</b></div>
+          <div className="sp-tot"><span>{L('total')}</span><b>{money(quote?.total ?? goods)}</b></div>
           <label className={`co-chk${err === L('agreeReq') && !co.agree ? ' bad' : ''}`}>
             <input type="checkbox" checked={co.agree} onChange={(e) => { upd({ agree: e.target.checked }); if (e.target.checked && err === L('agreeReq')) setErr(''); }} />
             <span>{L('agree')} <a href={pageUrl(lang, 'exchange')} target="_blank" rel="noopener">{L('terms')}</a></span>
@@ -455,8 +461,9 @@ export function OneClick({ lang }: { lang: Lang }) {
     addEventListener('keydown', k);
     return () => { document.body.classList.remove('oc-lock'); removeEventListener('keydown', k); };
   }, [st]);
+  const quote = useQuote(st ? st.items.map((x) => ({ code: codeOf(x.id), q: x.q || 1 })) : null);
   if (!st) return null;
-  const tot = st.items.reduce((s, x) => s + x.p * (x.q || 1), 0);
+  const tot = quote?.total ?? st.items.reduce((s, x) => s + x.p * (x.q || 1), 0);
   const q = (i: number, d: number) => setSt((s) => s && { ...s, items: s.items.map((x, j) => (j === i ? { ...x, q: Math.max(1, Math.min(99, (x.q || 1) + d)) } : x)) });
   const go = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -497,6 +504,7 @@ export function OneClick({ lang }: { lang: Lang }) {
                   <b>{money(x.p * (x.q || 1))}</b></div>
               ))}
             </div>
+            <StatusLine lang={lang} quote={quote} guest={false} />
             <div className="oc-tot"><span>{L('total')}</span><b>{money(tot)}</b></div>
             <form className="oc-f" noValidate data-own-check onSubmit={go}>
               <label>{L('ocName')}<input value={f.name} autoComplete="name" maxLength={120} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>

@@ -18,7 +18,7 @@ import { identify } from './photos';
 import { autoOrder, autoShow } from './led-filters';
 import { facetMatch, facetValues, FILTER_ONLY, isShown, otherOf, SPEC_GROUPS, SPECS, SPEC_KEYS, specNum, specsOf } from './specs';
 import { aiSpecsOf, loadSpecEdits, specEditsOf } from './spec-edits';
-import { OLD_PRICE, ON_SALE, SELLABLE, SITE_PRICE, SPECIAL_ON } from './price';
+import { BASE_PRICE, OLD_PRICE, ON_SALE, SELLABLE, SITE_PRICE, SPECIAL_ON } from './price';
 import { norm, search } from './search';
 import { categoryWarranty } from './warranty';
 
@@ -108,10 +108,11 @@ export class StorefrontController {
   constructor(@InjectDataSource() private ds: DataSource) {}
 
   /** Current ֏ price, name and stock of sellable products by Access code — the order endpoint re-prices the cart with it (never trusts the browser). */
-  async orderLines(codes: number[]): Promise<{ code: number; name: string; quantity: number; price: number }[]> {
+  /** base = price before any sale (Access ЦенаПрайса) — the customer-status discount is counted from it (loyalty.ts). */
+  async orderLines(codes: number[]): Promise<{ code: number; name: string; quantity: number; price: number; base: number }[]> {
     if (!codes.length) return [];
     const rows = await this.ds.query(
-      `SELECT p.external_id AS code, p.name, p.quantity::float AS quantity, ${SITE_PRICE}::float AS price
+      `SELECT p.external_id AS code, p.name, p.quantity::float AS quantity, ${SITE_PRICE}::float AS price, ${BASE_PRICE}::float AS base
        FROM products p WHERE ${VISIBLE} AND p.external_id = ANY($1::int[])`, [codes]);
     return rows.filter((r: { price: number | null }) => r.price && r.price > 0);
   }

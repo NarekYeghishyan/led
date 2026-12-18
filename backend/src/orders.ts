@@ -25,6 +25,7 @@ import { StorefrontController } from './storefront';
 import { sendMail } from './mailer';
 import { TelegramService } from './telegram';
 import { PaymentService, egwConfig } from './payments';
+import { LoyaltyService } from './loyalty';
 
 export const ORDER_STATUSES = ['new', 'confirmed', 'shipped', 'done', 'cancelled'] as const;
 const LEGACY_STATUSES = ['received', 'process', 'resolved'] as const;
@@ -37,12 +38,45 @@ const str = (v: unknown, max: number) => String(v ?? '').replace(/[\u0000-\u001f
 const oneOf = <T extends string>(v: unknown, list: readonly T[], def: T): T => ((list as readonly string[]).includes(String(v)) ? (v as T) : def);
 const fmt = (n: number) => `${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} ֏`;
 
-type Line = { code: number; name: string; price: number; qty: number };
+type Line = { code: number; name: string; price: number; qty: number; was?: number };
+/** Customer-status price of one line: min(site price, base − pct rounded to 100 ֏) — sales and status never stack. */
+const statusPrice = (price: number, base: number, pct: number) => (pct > 0 && base > 0 ? Math.min(price, Math.round((base * (100 - pct)) / 10000) * 100) : price);
 
 @Controller('shop/orders')
 export class OrdersPublicController {
   constructor(@InjectDataSource() private ds: DataSource, private jwt: JwtService, private shop: StorefrontController, private tg: TelegramService,
-    private pay: PaymentService) {}
+    private pay: PaymentService, private loyalty: LoyaltyService) {}
+
+  /** items [{ code, q }] → merged, re-priced from the DB, customer status applied. Throws 'empty' / 'gone'. */
+  private async price(items: unknown, customerId: number | null) {
+    const want = new Map<number, number>();
+    for (const x of (Array.isArray(items) ? items : []).slice(0, 50) as { code?: unknown; q?: unknown }[]) {
+      const code = parseInt(String(x?.code), 10), q = Math.max(1, Math.min(99, parseInt(String(x?.q), 10) || 1));
+      if (code > 0 && code < 1e9) want.set(code, Math.min(99, (want.get(code) || 0) + q));
+    }
+    if (!want.size) throw fail(HttpStatus.BAD_REQUEST, 'empty', 'No products');
+    const rows = await this.shop.orderLines([...want.keys()]);
+    const gone = [...want.keys()].filter((c) => !rows.some((r) => r.code === c));
+    if (gone.length) throw new BadRequestException({ statusCode: 400, code: 'gone', message: 'Some products are no longer on sale', gone });
+    const st = await this.loyalty.discountFor(customerId).catch(() => null);
+    const pct = st?.pct || 0;
+    const lines: Line[] = rows.map((r) => {
+      const price = statusPrice(r.price, r.base, pct);
+      return { code: r.code, name: r.name, price, qty: want.get(r.code)!, ...(price < r.price ? { was: r.price } : {}) };
+    });
+    const total = lines.reduce((s, x) => s + x.price * x.qty, 0);
+    const saved = lines.reduce((s, x) => s + ((x.was ?? x.price) - x.price) * x.qty, 0);
+    return { lines, total, saved, status: st ? { id: st.tier.id, name: st.tier.name, look: st.tier.look, pct } : null };
+  }
+
+  /** POST /api/shop/orders/quote { items } → prices as the order would get them (cart / checkout summary). */
+  @Post('quote')
+  @Header('Cache-Control', 'no-store')
+  async quote(@Body() b: Record<string, unknown>, @Req() req: Request) {
+    limit(`quote:${ip(req)}`, 120, 600_000);
+    const s = await sessionOf(this.jwt, this.ds, req);
+    return this.price(b?.items, s && !s.imp ? s.sub : null);
+  }
 
   @Post()
   @Header('Cache-Control', 'no-store')
@@ -51,18 +85,10 @@ export class OrdersPublicController {
     const kind = b?.kind === 'oneclick' ? 'oneclick' : 'checkout';
     const lang = oneOf(b?.lang, ['hy', 'ru', 'en'] as const, 'hy');
 
-    // items: [{ code, q }] → merged by code, re-priced from the DB
-    const want = new Map<number, number>();
-    for (const x of (Array.isArray(b?.items) ? b.items : []).slice(0, 50) as { code?: unknown; q?: unknown }[]) {
-      const code = parseInt(String(x?.code), 10), q = Math.max(1, Math.min(99, parseInt(String(x?.q), 10) || 1));
-      if (code > 0 && code < 1e9) want.set(code, Math.min(99, (want.get(code) || 0) + q));
-    }
-    if (!want.size) throw fail(HttpStatus.BAD_REQUEST, 'empty', 'No products');
-    const rows = await this.shop.orderLines([...want.keys()]);
-    const gone = [...want.keys()].filter((c) => !rows.some((r) => r.code === c));
-    if (gone.length) throw new BadRequestException({ statusCode: 400, code: 'gone', message: 'Some products are no longer on sale', gone });
-    const lines: Line[] = rows.map((r) => ({ code: r.code, name: r.name, price: r.price, qty: want.get(r.code)! }));
-    const total = lines.reduce((s, x) => s + x.price * x.qty, 0);
+    const s = await sessionOf(this.jwt, this.ds, req);
+    const customerId = s && !s.imp ? s.sub : null; // an admin "viewing as" the customer doesn't order in their name (nor gets their status)
+    // items re-priced from the DB, customer status applied
+    const { lines, total, saved, status } = await this.price(b?.items, customerId);
 
     // contact
     const ph = parsePhone(b?.phone); const p8 = ph?.key || '';
@@ -99,20 +125,19 @@ export class OrdersPublicController {
     }
     const comment = str(b?.comment, 1000);
     const callMe = b?.call !== false;
-    const s = await sessionOf(this.jwt, this.ds, req);
-    const customerId = s && !s.imp ? s.sub : null; // an admin "viewing as" the customer doesn't order in their name
 
     const { number, id: orderId } = await this.ds.transaction(async (m) => {
       const [{ n }] = await m.query(`SELECT 'LED-' || nextval('customer_order_number_seq') AS n`);
       const [o] = await m.query(`
         INSERT INTO customer_orders (customer_id, source, ordered_at, contact_person, contact_phone, contact_email, country, city, address,
           total, shipping, currency, payment_type, shop_address, status, number, kind, lang, customer_type, company, tax_code, delivery, region,
-          delivery_day, delivery_slot, comment, call_me, updated_at, client_ip, pay_status)
+          delivery_day, delivery_slot, comment, call_me, updated_at, client_ip, pay_status, loyalty_tier, loyalty_pct, loyalty_saved)
         VALUES ($1, 'site', now(), $2, $3, $4, 'Armenia', $5, $6, $7, $8, 'AMD', $9, $10, 'new', $11, $12, $13, $14, $15, $16, $17, $18,
-          $19, $20, $21, $22, now(), $23, $24) RETURNING id`,
+          $19, $20, $21, $22, now(), $23, $24, $25, $26, $27) RETURNING id`,
         [customerId, name || null, ph!.e164, email || null, city || null, address || null, total, ship !== 'pick', pay,
           ship === 'pick' ? 'Կիևյան 11' : null, n, kind, lang, who, company || null, tax || null, ship, region || null, day, slot || null,
-          comment || null, callMe, ip(req), pay === 'online' ? 'pending' : null]);
+          comment || null, callMe, ip(req), pay === 'online' ? 'pending' : null,
+          status?.name.ru || status?.id || null, status?.pct ?? null, status ? saved : null]);
       for (const x of lines) {
         await m.query(`INSERT INTO customer_order_items (order_id, article, product_external_id, name, price, qty, total, currency)
           VALUES ($1, $2, $3, $4, $5, $6, $7, 'AMD')`, [o.id, String(x.code), x.code, x.name, x.price, x.qty, x.price * x.qty]);
@@ -121,21 +146,21 @@ export class OrdersPublicController {
       return { number: n as string, id: o.id as number };
     });
 
-    this.notify(number, { kind, name, phone: ph!.e164, email, ship, address: [region, city, address].filter(Boolean).join(', '), pay, comment, lines, total, company, tax, lang })
+    this.notify(number, { status: status ? `${status.name.ru || status.id} −${status.pct}% (−${fmt(saved)})` : '', kind, name, phone: ph!.e164, email, ship, address: [region, city, address].filter(Boolean).join(', '), pay, comment, lines, total, company, tax, lang })
       .catch(() => { /* mail problems never fail the order */ });
     void this.tg.orderCreated(orderId); // Telegram alert, never fails the order
     // online: the signed form for the bank's card page; if the gateway fails now, the order stays and can be paid from the result page
     const payment = pay === 'online' ? await this.pay.start(orderId, req, b?.browser).catch(() => null) : undefined;
-    return { number, total, items: lines.map((x) => ({ code: x.code, name: x.name, price: x.price, qty: x.qty })),
+    return { number, total, saved, status, items: lines.map((x) => ({ code: x.code, name: x.name, price: x.price, qty: x.qty, was: x.was })),
       ...(pay === 'online' ? { k: PaymentService.key(number), payment } : {}) };
   }
 
-  private async notify(number: string, o: { kind: string; name: string; phone: string; email: string; ship: string; address: string; pay: string;
+  private async notify(number: string, o: { status: string; kind: string; name: string; phone: string; email: string; ship: string; address: string; pay: string;
     comment: string; lines: Line[]; total: number; company: string; tax: string; lang: string }) {
     const list = o.lines.map((x) => `${x.qty} × ${x.name} (${x.code}) — ${fmt(x.price * x.qty)}`).join('\n');
     const staff = String(process.env.ORDER_NOTIFY_EMAIL || '').split(',').map((x) => x.trim()).filter(Boolean);
     const text = `${o.kind === 'oneclick' ? '1-click' : 'Checkout'} ${number}\n${o.name} ${o.phone} ${o.email}\n${o.company ? `${o.company} ${o.tax}\n` : ''}` +
-      `Delivery: ${o.ship} ${o.address}\nPayment: ${o.pay}\n${o.comment ? `Comment: ${o.comment}\n` : ''}\n${list}\n\nTotal: ${fmt(o.total)}\n` +
+      `Delivery: ${o.ship} ${o.address}\nPayment: ${o.pay}\n${o.status ? `Customer status: ${o.status}\n` : ''}${o.comment ? `Comment: ${o.comment}\n` : ''}\n${list}\n\nTotal: ${fmt(o.total)}\n` +
       `${process.env.SITE_URL || 'https://led.creativeweb.am'}/admin/orders`;
     for (const to of staff) await sendMail(to, `New order ${number} — ${fmt(o.total)}`, text);
     if (o.email) {
@@ -207,6 +232,7 @@ export class OrdersAdminController {
              c.name AS "customerName", o.contact_person AS name, o.contact_phone AS phone, o.contact_email AS email, o.customer_type AS "customerType",
              o.company, o.tax_code AS tax, o.delivery, o.region, o.city, o.address, o.delivery_day AS "day", o.delivery_slot AS slot,
              o.payment_type AS pay, o.pay_status AS "payStatus", o.comment, o.call_me AS "callMe", o.staff_note AS "staffNote", o.total::float AS total,
+             o.loyalty_tier AS "loyaltyTier", o.loyalty_pct::float AS "loyaltyPct", o.loyalty_saved::float AS "loyaltySaved",
              COALESCE((SELECT json_agg(json_build_object('code', i.product_external_id, 'name', i.name, 'price', i.price::float, 'qty', i.qty,
                'total', i.total::float, 'article', i.article, 'productId', p.id, 'stock', p.quantity::float) ORDER BY i.id)
                FROM customer_order_items i LEFT JOIN products p ON p.external_id = i.product_external_id WHERE i.order_id = o.id), '[]') AS items,

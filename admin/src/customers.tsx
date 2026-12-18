@@ -1,3 +1,4 @@
+import { CustomerLoyalty } from './loyalty';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api, type Paged } from './api';
@@ -293,7 +294,9 @@ export function CustomerPage() {
       {error && <div className="error">{error}</div>}
       {msg && <div className="success">{msg}</div>}
 
-      <div className="grid2">
+      <CustomerLoyalty id={c.id} />
+
+      <div className="grid2" style={{ marginTop: 16 }}>
         <form className="card cu-form" onSubmit={(e) => { e.preventDefault(); save(form, t('cu.saved')); }}>
           <h2>{t('cu.profile')}</h2>
           <div className="cu-grid">

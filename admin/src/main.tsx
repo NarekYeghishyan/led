@@ -19,6 +19,7 @@ import { StaffPage } from './staff';
 import { TelegramPage } from './telegram';
 import { DiscountsPage } from './discounts';
 import { CreditPage } from './credit';
+import { LoyaltyPage } from './loyalty';
 import './styles.css';
 
 function Login() {
@@ -101,6 +102,7 @@ function Layout() {
           <NavLink to="/products?stock=in"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/></svg>{t('nav.products')}</NavLink>
           <NavLink to="/orders"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18M16 10a4 4 0 0 1-8 0"/></svg>{t('nav.orders')}</NavLink>
           <NavLink to="/customers"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-6"/></svg>{t('nav.customers')}</NavLink>
+          <NavLink to="/loyalty"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="m12 8 1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z"/></svg>{lang === 'ru' ? 'Статусы клиентов' : 'Customer status'}</NavLink>
           <NavLink to="/home"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6"/></svg>{t('nav.home')}</NavLink>
           <NavLink to="/discounts"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/></svg>{lang === 'ru' ? 'Скидки' : 'Discounts'}</NavLink>
           <NavLink to="/credit"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v13H3zM3 10h18M7 15h4"/></svg>{lang === 'ru' ? 'Рассрочка' : 'Instalments'}</NavLink>
@@ -162,6 +164,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="telegram" element={<TelegramPage />} />
             <Route path="discounts/:id?" element={<DiscountsPage />} />
             <Route path="credit" element={<CreditPage />} />
+            <Route path="loyalty" element={<LoyaltyPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

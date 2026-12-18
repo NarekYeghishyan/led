@@ -8,6 +8,7 @@
  * 'info': { [page]: { [hy|ru|en]: { title, h1, lead, html } } } — edited texts of the info pages (empty field = template
  *   text). html goes through html-clean.ts (formatting only).
  * 'credit': { on, rate, months, min, round, sum, tip } — instalment settings (admin "Рассрочка", formula in web/src/lib/credit.ts).
+ * 'loyalty': customer status tiers (admin "Статусы клиентов", loyalty.ts).
  * Data is cleaned against a whitelist — nothing but these fields is stored.
  */
 import { BadRequestException, Body, Controller, Get, Header, Param, Put, Req, UseGuards } from '@nestjs/common';
@@ -16,11 +17,12 @@ import { DataSource } from 'typeorm';
 import { JwtGuard } from './auth';
 import { revalidateSite } from './revalidate';
 import { cleanHtml } from './html-clean';
+import { cleanLoyalty } from './loyalty';
 
 type Req = { user?: { email?: string } };
 type L3 = Record<'hy' | 'ru' | 'en', string>;
 export const HOME_BLOCKS = ['cfgPromo', 'gaming', 'quick', 'stats', 'trust', 'best', 'build', 'credit', 'b2b', 'brands'] as const;
-const KEYS = ['home', 'info', 'credit'] as const;
+const KEYS = ['home', 'info', 'credit', 'loyalty'] as const;
 /** info pages whose texts the admin can edit (the storefront InfoPage keys; login/account pages are forms, not texts) */
 export const INFO_PAGES = ['credit', 'about', 'buy', 'order', 'pay', 'delivery', 'warranty', 'exchange', 'contacts'] as const;
 
@@ -83,7 +85,8 @@ function cleanCredit(b: Record<string, unknown>) {
     tip: txt(b.tip, 300),
   };
 }
-const clean = (key: string, b: Record<string, unknown>) => (key === 'info' ? cleanInfo(b) : key === 'credit' ? cleanCredit(b) : cleanHome(b));
+const clean = (key: string, b: Record<string, unknown>, strict = false) => (key === 'info' ? cleanInfo(b) : key === 'credit' ? cleanCredit(b)
+  : key === 'loyalty' ? cleanLoyalty(b, strict) : cleanHome(b));
 
 @Controller('admin/site-blocks')
 @UseGuards(JwtGuard)
@@ -100,7 +103,7 @@ export class SiteBlocksController {
   @Put(':key')
   async put(@Param('key') key: string, @Body() b: Record<string, unknown>, @Req() req: Req) {
     if (!(KEYS as readonly string[]).includes(key)) throw new BadRequestException('Unknown block');
-    const data = clean(key, b || {});
+    const data = clean(key, b || {}, true);
     const who = req.user?.email ?? 'admin';
     const [old] = await this.ds.query(`SELECT data FROM site_blocks WHERE key = $1`, [key]);
     await this.ds.query(

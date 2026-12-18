@@ -5,6 +5,7 @@
  * filter, expandable items, progress), profile edit, address book (add / edit / default / delete), password change,
  * "log out on all devices". Admin "view as customer" shows a yellow banner with Exit (→ /admin/customers).
  */
+import { AccountLoyalty } from './Loyalty';
 import { phoneValid } from '@/lib/phone';
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -199,6 +200,7 @@ export function Account({ lang }: { lang: Lang }) {
           <p style={{ margin: 0, color: 'var(--muted)' }}>{since ? `${t('since')} ${since}` : ''}</p>
           {!u.name || !u.email ? <p className="ac-fill"><a href="#profile" onClick={(e) => { e.preventDefault(); go('profile'); }}>{t('fill')}</a></p> : null}
         </div>
+        <AccountLoyalty lang={lang} dfmt={dfmt} />
         <div className="ac-stats" style={{ marginTop: 18 }}>
           <a href="#orders" onClick={(e) => { e.preventDefault(); go('orders'); }}><span className="ic"><Icon name="ix-box" /></span><b>{orders.length || u.orderCount || 0}</b><small>{t('orders')}</small></a>
           <a href={store('fav')}><span className="ic"><Icon name="heart" /></span><b>{counts.fav}</b><small>{t('fav')}</small></a>
