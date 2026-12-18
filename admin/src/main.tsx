@@ -73,7 +73,15 @@ function Layout() {
   const [open, setOpen] = useState(false);
 
   // Close the drawer on navigation; Escape closes it; lock page scroll while open.
-  useEffect(() => setOpen(false), [pathname, search]);
+  const [tools, setTools] = useState(false);
+  const toolsActive = /^\/(categories|sync|tables|import)(\/|$)/.test(pathname);
+  useEffect(() => { setOpen(false); setTools(false); }, [pathname, search]);
+  useEffect(() => {
+    if (!tools) return;
+    const onDoc = (e: MouseEvent) => { if (!(e.target as Element).closest?.('.tools')) setTools(false); };
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, [tools]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
@@ -119,16 +127,24 @@ function Layout() {
           <NavLink to="/specs"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 12h7M4 18h10"/><circle cx="17" cy="12" r="3"/><path d="m19.5 14.5 2 2"/></svg>{t('nav.specs')}</NavLink>
           <NavLink to="/compat"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="m9 12 2 2 4-4M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>{lang === 'ru' ? 'Совместимость (AI)' : 'Compatibility (AI)'}</NavLink>
           <NavLink to="/photo-batch"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 8"/></svg>{t('nav.photoBatch')}</NavLink>
-          <NavLink to="/categories"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l2-3h5l2 3h9v13H3z"/></svg>{t('nav.categories')}</NavLink>
-          <NavLink to="/sync"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15 6.7L3 16M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M3 21v-5h5"/></svg>{t('nav.sync')}</NavLink>
-          <NavLink to="/tables"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>{t('nav.tables')}</NavLink>
           <NavLink to="/logs"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5"/></svg>{t('nav.logs')}</NavLink>
-          <NavLink to="/import"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>{t('nav.import')}</NavLink>
           <NavLink to="/staff"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7M17 3l1.5 1.5L21 2"/></svg>{t('nav.staff')}</NavLink>
           <NavLink to="/telegram"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4 3 11l6 2 2 6 3-4 5 4z M9 13l8-6"/></svg>{t('nav.telegram')}</NavLink>
         </nav>}
         {who ? <div className="muted small" style={{ padding: '0 16px 8px' }}>{who.name || who.email}<br />{t(who.role === 'admin' ? 'role.admin' : 'role.orders')}</div> : null}
-        <div className="switches"><LangSwitch /><ThemeSwitch /></div>
+        <div className="switches"><LangSwitch /><ThemeSwitch />
+          {!worker && <div className="tools">
+            <button className={`tools-btn${toolsActive ? ' on' : ''}`} title={lang === 'ru' ? 'Служебное' : 'Service'} aria-expanded={tools} onClick={() => setTools((v) => !v)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+            </button>
+            {tools && <div className="tools-pop" role="menu">
+              <NavLink to="/categories">{t('nav.categories')}</NavLink>
+              <NavLink to="/sync">{t('nav.sync')}</NavLink>
+              <NavLink to="/tables">{t('nav.tables')}</NavLink>
+              <NavLink to="/import">{t('nav.import')}</NavLink>
+            </div>}
+          </div>}
+        </div>
         <button className="link" onClick={() => { auth.set(null); nav('/login'); }}>{t('nav.signout')}</button>
       </aside>
       <main><Outlet /></main>

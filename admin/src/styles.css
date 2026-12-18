@@ -162,6 +162,16 @@ code { background: #0000000d; padding: 1px 5px; border-radius: 4px; font-size: 1
 .login .theme button { color: var(--muted); }
 .login .theme button.on { color: var(--accent-ink); }
 .switches { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.tools { position: relative; }
+.tools-btn { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border-radius: 8px; background: transparent; border: 1px solid rgba(255,255,255,.18); color: var(--side-text); box-shadow: none; }
+.tools-btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .3s; }
+.tools-btn:hover, .tools-btn.on { background: var(--side-hover); color: #fff; }
+.tools-btn:hover svg { transform: rotate(45deg); }
+.tools-btn.on { border-color: #6aa8f7; }
+.tools-pop { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 50; min-width: 200px; display: flex; flex-direction: column; padding: 6px; border-radius: 10px; background: #13233c; border: 1px solid rgba(255,255,255,.12); box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+.tools-pop a { color: var(--side-text); padding: 8px 10px; border-radius: 7px; font-size: 14px; white-space: nowrap; }
+.tools-pop a:hover { background: var(--side-hover); color: #fff; text-decoration: none; }
+.tools-pop a.active { background: var(--side-active); color: #fff; }
 .sync-badge { display: inline-flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 
 /* ------------------------------------------------------------------ responsive */
