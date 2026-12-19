@@ -6,7 +6,7 @@
  * parts: no invented delivery fees, promo codes, instalment maths or "best LED score". 1-click and checkout come with
  * real orders (step 10): checkout = /checkout, 1-click = components/orders/Orders.tsx.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { href, money, pageHy, pick, specValue, swapHy, t, type Lang, type TKey } from '@/lib/i18n';
 import { add, codeOf, get, set, toast, toggle, type StoreItem, type StoreKey } from '@/lib/store';
 import { Icon } from '../Icon';
@@ -96,6 +96,7 @@ export function CartPage({ lang }: { lang: Lang }) {
                     </button>
                   </div>
                 </div>
+                <CartGal x={x} href={url(lang, x)} />
                 <div className="sp-ctl">
                   <button className="rm sp-del" title={t(lang, 'del')} aria-label={t(lang, 'del')} onClick={() => removeWithUndo(lang, 'cart', x.id)}><Icon name="sp-trash" /></button>
                   <div className="sp-qty">
@@ -271,5 +272,21 @@ export function ComparePage({ lang }: { lang: Lang }) {
       </div>
       <div className="sp-leg"><span><b>★</b> — {t(lang, 'bestV')}</span><span>▮ {t(lang, 'diffL')}</span></div>
     </>
+  );
+}
+
+/** Phone cart: full-width photo slider (native scroll-snap), dots follow the scroll. Hidden on wider screens (app.css). */
+function CartGal({ x, href }: { x: StoreItem; href: string }) {
+  const list = x.imgs && x.imgs.length ? x.imgs : [img(x)];
+  const [i, setI] = useState(0);
+  const trk = useRef<HTMLDivElement>(null);
+  const go = (n: number) => { const el = trk.current; if (el) el.scrollTo({ left: n * el.clientWidth, behavior: 'smooth' }); };
+  return (
+    <div className="sp-gal">
+      <div className="sp-gal-t" ref={trk} onScroll={(e) => { const el = e.currentTarget; setI(Math.round(el.scrollLeft / Math.max(1, el.clientWidth))); }}>
+        {list.map((src, k) => <a key={k} href={href}><img src={src} alt="" loading={k ? 'lazy' : undefined} /></a>)}
+      </div>
+      {list.length > 1 ? <div className="sp-gal-d">{list.map((_, k) => <button key={k} aria-label={String(k + 1)} className={k === i ? 'on' : ''} onClick={() => go(k)} />)}</div> : null}
+    </div>
   );
 }

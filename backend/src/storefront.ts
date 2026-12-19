@@ -403,7 +403,7 @@ export class StorefrontController {
     await loadHyNames(this.ds);
     return ids.map((id) => byId.get(id)).filter((r): r is NonNullable<typeof r> => !!r).map((r) => ({
       code: r.code, slug: slugOf(r), name: r.name, nameHy: hyOf(r.code), brand: brandOf(r.name), price: Number(r.price), unit: r.unit,
-      stock: stockOf(r.quantity), image: r.images?.[0] ?? null, section: sectionOf(r.id), oldPrice: oldOf(r.oldPrice, Number(r.price)), special: !!r.special,
+      stock: stockOf(r.quantity), image: r.images?.[0] ?? null, images: (r.images || []).slice(0, 8), section: sectionOf(r.id), oldPrice: oldOf(r.oldPrice, Number(r.price)), special: !!r.special,
       specs: cardSpecs(r.name, allSpecs),
     }));
   }
