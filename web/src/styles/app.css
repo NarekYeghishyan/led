@@ -134,6 +134,20 @@ body:has(.sbar.show) .fab{bottom:92px}
 #best .tabs::-webkit-scrollbar{display:none}
 #best .tabs span{white-space:nowrap;flex:0 0 auto}
 
+/* contacts: "Addresses and departments" list — label | value rows with dividers, stacked on narrow cards */
+.ip-hours{grid-template-columns:minmax(120px,38%) minmax(0,1fr);gap:0;font-size:14.5px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.ip-hours>span,.ip-hours>b{padding:12px 16px;border-top:1px solid var(--line);display:flex;align-items:center;min-width:0}
+.ip-hours>span:first-child,.ip-hours>span:first-child+b{border-top:0}
+.ip-hours>span{background:#F6F9FC;color:var(--muted);font-size:13px;font-weight:500;line-height:1.35}
+.ip-hours>b{font-weight:600;color:var(--ink,#0E1A2E);flex-wrap:wrap;gap:2px 6px;line-height:1.4;overflow-wrap:anywhere}
+.ip-hours>b a{color:var(--blue-600);text-decoration:none;white-space:nowrap;transition:color .15s}
+.ip-hours>b a:hover{color:var(--blue-700);text-decoration:underline;text-underline-offset:3px}
+.ip-hours>span:hover,.ip-hours>span:hover+b{background:var(--blue-50)}
+@container (max-width:420px){.ip-hours{grid-template-columns:minmax(0,1fr)}.ip-hours>b{border-top:0;padding-top:0}.ip-hours>span{background:none;padding-bottom:4px}.ip-hours>span:hover,.ip-hours>span:hover+b{background:none}}
+@media (max-width:560px){.ip-hours{grid-template-columns:minmax(0,1fr)}.ip-hours>b{border-top:0;padding-top:0}.ip-hours>span{background:none;padding-bottom:4px}}
+.ip-card:has(.ip-hours){container-type:inline-size}
+.ip-hours+div{display:flex;flex-wrap:wrap;gap:8px}.ip-hours+div .ip-pill{margin:0}
+
 /* contacts: messenger pills with icons */
 .ip-pill.ip-wa,.ip-pill.ip-vb{padding:8px 14px 8px 10px;font-size:14px;gap:8px;color:#fff;transition:transform .15s,box-shadow .15s}
 .ip-pill.ip-wa{background:#25D366}.ip-pill.ip-vb{background:#7360F2}

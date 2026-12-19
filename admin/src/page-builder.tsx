@@ -74,7 +74,9 @@ function parsePart(el: Element): Part {
 function parseCard(el: Element): Card | null {
   if (!el.classList.contains('ip-card') || el.querySelector('iframe')) return null;
   const h2 = el.querySelector(':scope > h2');
-  return { icon: iconOf(h2), title: textOf(h2), href: el.tagName === 'A' ? el.getAttribute('href') || '' : '', body: kids(el).filter((x) => x !== h2).map(parsePart) };
+  return { icon: iconOf(h2), title: textOf(h2), href: el.tagName === 'A' ? el.getAttribute('href') || '' : '', body: [...el.childNodes].flatMap((n): Part[] => n.nodeType === 1 ? (n === h2 ? [] : [parsePart(n as Element)])
+    // the contact form placeholder is a bare text node: keep it (before 2026-12-20 a save dropped it)
+    : n.nodeType === 3 && n.textContent?.includes('[[form]]') ? [{ t: 'raw', html: '[[form]]' }] : []) };
 }
 export function parseBlocks(html: string): Block[] {
   const doc = new DOMParser().parseFromString(`<div>${html}</div>`, 'text/html');
