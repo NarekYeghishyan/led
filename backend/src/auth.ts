@@ -8,7 +8,7 @@ import { Repository } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { timingSafeEqual } from 'crypto';
 import { AdminUser } from './entities';
-import { recordLogin } from './login-record';
+import { clientIp, recordLogin } from './login-record';
 
 /** Protects /api/sync/* — the store agent sends header X-Api-Key. */
 @Injectable()
@@ -77,14 +77,17 @@ export function requireAdmin(req: { user?: AdminClaims }) {
   if (req.user?.role !== 'admin') throw new ForbiddenException('Super admin only');
 }
 
+// Admin login limits (in memory, one API instance): 10 tries / 15 min per real visitor address (clientIp: Cloudflare-aware)
+// and 10 WRONG passwords / 15 min per account, so rotating addresses doesn't help guessing one account's password.
 const tries = new Map<string, number[]>();
-function loginLimit(key: string) {
-  const now = Date.now();
-  const arr = (tries.get(key) || []).filter((t) => now - t < 15 * 60_000);
-  if (arr.length >= 10) throw new HttpException('Too many attempts, try again in 15 minutes', HttpStatus.TOO_MANY_REQUESTS);
-  arr.push(now);
-  tries.set(key, arr);
-  if (tries.size > 5000) tries.clear();
+const recent = (key: string, now: number) => (tries.get(key) || []).filter((t) => now - t < 15 * 60_000);
+function checkLimit(key: string, max: number) {
+  if (recent(key, Date.now()).length >= max) throw new HttpException('Too many attempts, try again in 15 minutes', HttpStatus.TOO_MANY_REQUESTS);
+}
+function hit(key: string) {
+  const now = Date.now(), arr = recent(key, now);
+  arr.push(now); tries.set(key, arr);
+  if (tries.size > 5000) for (const [k, v] of tries) if (!v.some((t) => now - t < 15 * 60_000)) tries.delete(k);
 }
 
 @Injectable()
@@ -103,10 +106,14 @@ export class AuthService implements OnApplicationBootstrap {
 
   /** remember = "remember me": 30-day token (the admin keeps it in localStorage); else 12 h, kept only for the browser session. */
   async login(email: string, password: string, req: { ip?: string; headers?: Record<string, unknown> }, remember = false) {
-    loginLimit(`ip:${req.ip || 'unknown'}`);
-    const user = await this.users.findOneBy({ email: String(email || '').toLowerCase().trim() });
+    const em = String(email || '').toLowerCase().trim();
+    const ipKey = `ip:${clientIp(req)}`, acKey = `acct:${em}`;
+    checkLimit(ipKey, 10); checkLimit(acKey, 10);
+    hit(ipKey);
+    const user = await this.users.findOneBy({ email: em });
     const ds = this.users.manager.connection;
     if (!user || !user.active || !(await bcrypt.compare(String(password || ''), user.passwordHash))) {
+      hit(acKey);
       if (user) await recordLogin(ds, 'admin', user.id, req, false, 'password', remember);
       throw new UnauthorizedException('Wrong email or password');
     }

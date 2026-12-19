@@ -16,7 +16,7 @@ import * as bcrypt from 'bcryptjs';
 import { randomInt } from 'crypto';
 import { checkCustomerPassword, hashCustomerPassword } from './legacy';
 import { mailConfigured, sendResetCode, smsConfigured } from './mailer';
-import { recordLogin } from './login-record';
+import { clientIp, recordLogin } from './login-record';
 
 export const COOKIE = 'led_s';
 export const COOKIE_PATH = '/api/shop';
@@ -39,7 +39,7 @@ export function limit(key: string, max: number, windowMs: number) {
   hits.set(key, arr);
   if (hits.size > 20000) for (const [k, v] of hits) if (!v.some((t) => now - t < 3600_000)) hits.delete(k);
 }
-export const ip = (req: Request) => req.ip || 'unknown';
+export const ip = (req: Request) => clientIp(req as never); // real visitor behind Cloudflare (login-record.ts)
 
 function readCookie(req: Request, name: string) {
   for (const part of String(req.headers.cookie || '').split(';')) {
