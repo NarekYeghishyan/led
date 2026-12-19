@@ -433,6 +433,9 @@ s.lyw{color:var(--muted);font-weight:400;font-size:12px}
 
 /* home.css phone .wrap padding hit the catalog popup (white strips) */
 .wrap.mega-in{padding:0}
+/* phones: full-screen catalog popup keeps its scroll; the page under it never moves */
+@media (max-width:760px){.mega{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.mega .mega-l{overscroll-behavior-x:contain}
+ html:has(body.mega-open),body.mega-open{overflow:hidden;overscroll-behavior:none}}
 
 /* product "Delivery and payment" card: label above value (long HY text wrapped unevenly side by side) */
 .side .ln{flex-direction:column;gap:2px;padding:10px 0}.side .ln span{font-size:12.5px}.side .ln b{font-weight:600}.side .ln b a{color:var(--blue-700)}
