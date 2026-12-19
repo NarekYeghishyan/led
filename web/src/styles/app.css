@@ -491,8 +491,8 @@ s.lyw{color:var(--muted);font-weight:400;font-size:12px}
   .asm-card .asm-row{grid-template-columns:40px minmax(0,1fr) auto 28px!important;grid-template-areas:"ic t pr x" "sel sel sel q"!important;gap:10px!important}
   .asm-card .asm-row:not(.on){grid-template-areas:"ic t t t" "sel sel sel sel"!important}
   .asm-card .asm-row>.ic{grid-area:ic}.asm-card .asm-row>b{grid-area:t}.asm-card .asm-row>.pr{grid-area:pr}.asm-card .asm-row>.x{grid-area:x}
-  .asm-card .asm-row>select{grid-area:sel!important;grid-column:auto!important;min-width:0}
-  .asm-card .asm-row>.asm-q{grid-area:q!important;grid-column:auto!important;justify-self:end}
+  .asm-card .asm-row>select{grid-area:sel!important;min-width:0}
+  .asm-card .asm-row>.asm-q{grid-area:q!important;justify-self:end}
   .asm-card .asm-row:not(.on)>.asm-q,.asm-card .asm-row:not(.on)>.pr,.asm-card .asm-row:not(.on)>span:empty{display:none}
   .asm-card .asm-row>.asm-warn{grid-column:1/-1!important;grid-area:auto}
 }
