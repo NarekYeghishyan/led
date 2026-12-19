@@ -506,3 +506,10 @@ s.lyw{color:var(--muted);font-weight:400;font-size:12px}
   .sp-row>.sp-sum{justify-content:flex-end;flex-direction:row!important;gap:8px;align-items:center!important}
   .sp-row>.sp-sum b{font-size:17px!important}
 }
+@media (max-width:600px){
+  .sp-row{column-gap:0!important}
+  .sp-row>div:nth-child(2){padding-left:12px}
+  .sp-row .sp-ctl{gap:10px}
+  .sp-row .sp-ctl .sp-del{flex:none;width:38px!important;height:38px!important;min-width:38px}
+  .sp-row .sp-qty{height:38px}
+}
