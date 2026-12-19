@@ -465,3 +465,7 @@ s.lyw{color:var(--muted);font-weight:400;font-size:12px}
 .perks .dvi svg.i{color:#fff;width:20px;height:20px;margin:0}
 .perks li:hover .dvi em{transform:translateX(110%)}
 .perks li:hover .dvi{transform:translateY(-2px) rotate(-4deg);transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
+.dvi svg.i{transform-origin:50% 50%;transform-box:fill-box}
+.dvi.sh svg{animation:dvGlow 2.6s ease-in-out infinite}
+@keyframes dvGlow{0%,100%{filter:drop-shadow(0 0 0 rgba(255,255,255,0))}50%{filter:drop-shadow(0 0 5px rgba(255,255,255,.9))}}
+.perks{align-content:start}
