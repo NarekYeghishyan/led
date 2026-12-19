@@ -482,12 +482,12 @@ s.lyw{color:var(--muted);font-weight:400;font-size:12px}
   header nav.cats:not(.icons) a{justify-content:center}
 }
 /* header action labels stay on one line (Անձնական էջ wrapped at ~1024px) */
-@media (min-width:761px){.h .acts .act span{white-space:nowrap}}
+@media (min-width:761px){.h .acts .act span{white-space:nowrap}.h .catbtn{flex:none}}
 
 /* configurator: one column under 1000px (site.css kept two columns down to 761px),
    rows stacked while the summary sits beside them (the product select was squeezed to a few px) */
 @media (max-width:1000px){.asm-grid{grid-template-columns:minmax(0,1fr)!important}}
-@media (min-width:1001px) and (max-width:1200px){
+@media (min-width:701px) and (max-width:1200px){
   .asm-row{grid-template-columns:44px minmax(0,1fr) auto}
   .asm-row select{grid-column:1/-1}
   .asm-row .asm-q{grid-column:1/2}
