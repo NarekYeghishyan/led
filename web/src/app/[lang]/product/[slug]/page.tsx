@@ -182,9 +182,9 @@ export default async function ProductPage({ params }: P) {
         </div>
         <div className="side psec">
           <div className="card"><h3>{t(lang, 'deliveryPay')}</h3>
-            <div className="ln"><span>{t(lang, 'pkDelivery')}</span><b>{t(lang, 'pkDeliveryT')}</b></div>
-            <div className="ln"><span>{t(lang, 'pkPickup')}</span><b>{t(lang, 'pkPickupT')}</b></div>
-            <div className="ln"><span>{t(lang, 'contactsH')}</span><b><a href={`tel:${PHONE}`}>010 502‑802</a></b></div>
+            <div className="ln dv"><i className="dvi tr"><Icon name="truck" /><em /></i><p><span>{t(lang, 'pkDelivery')}</span><b>{t(lang, 'pkDeliveryT')}</b></p></div>
+            <div className="ln dv"><i className="dvi st"><Icon name="pin" /><em /></i><p><span>{t(lang, 'pkPickup')}</span><b>{t(lang, 'pkPickupT')}</b></p></div>
+            <a className="ln dv cl" href={`tel:${PHONE}`}><i className="dvi ph"><Icon name="call" /><em /></i><p><span>{t(lang, 'contactsH')}</span><b>010 502‑802</b></p></a>
           </div>
         </div>
       </div>

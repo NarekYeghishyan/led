@@ -1033,3 +1033,4 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
 - 2026-12-19 — Phone gallery right arrow, take 2: the closed contact menu's box (`.fab-menu`) still caught taps over the arrow when the photo sat low on the screen (`.fab>*{pointer-events:auto}` had switched it back on). Now only `.fab-btn` and an open menu take taps (app.css). Deployed.
 - 2026-12-19 — Home on phones: catalog popup had white strips left/right (home.css phone `.wrap` padding applied to `.mega-in`); `.wrap.mega-in{padding:0}` in app.css. Deployed.
 - 2026-12-19 — Product page "Delivery and payment" card: each row = grey label above the value (side-by-side wrapped unevenly in HY). Deployed.
+- 2026-12-19 — Product "Delivery and payment" card: gradient icon tiles per row (truck blue / pin green / phone purple, gentle loop animation, shine + tilt on hover; contact row is the tel: link). Deployed.
