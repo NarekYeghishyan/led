@@ -136,10 +136,10 @@ export default async function ProductPage({ params }: P) {
             <BuyActions lang={lang} item={item} max={p.stock.qty} phone={PHONE} />
           </div>
           <ul className="perks">
-            <li><Icon name="truck" /><span><b>{t(lang, 'pkDelivery')}</b><span>{t(lang, 'pkDeliveryT')}</span></span></li>
-            <li><Icon name="store" /><span><b>{t(lang, 'pkPickup')}</b><span>{t(lang, 'pkPickupT')}</span></span></li>
-            <li><Icon name="shield" /><span><b>{t(lang, warranty ? 'warranty' : 'pkWarranty')}</b><span>{warranty || t(lang, 'pkWarrantyT')}</span></span></li>
-            <li><Icon name="card" /><span><b>{t(lang, 'pkPay')}</b><span>{t(lang, 'pkPayT')}</span></span></li>
+            <li><i className="dvi tr"><Icon name="truck" /><em /></i><span><b>{t(lang, 'pkDelivery')}</b><span>{t(lang, 'pkDeliveryT')}</span></span></li>
+            <li><i className="dvi st"><Icon name="pin" /><em /></i><span><b>{t(lang, 'pkPickup')}</b><span>{t(lang, 'pkPickupT')}</span></span></li>
+            <li><i className="dvi sh"><Icon name="shield" /><em /></i><span><b>{t(lang, warranty ? 'warranty' : 'pkWarranty')}</b><span>{warranty || t(lang, 'pkWarrantyT')}</span></span></li>
+            <li><i className="dvi cd"><Icon name="card" /><em /></i><span><b>{t(lang, 'pkPay')}</b><span>{t(lang, 'pkPayT')}</span></span></li>
           </ul>
         </aside>
       </div>
