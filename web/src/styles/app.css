@@ -430,3 +430,6 @@ s.lyw{color:var(--muted);font-weight:400;font-size:12px}
 .ac-all:hover svg { transform: translateX(3px); }
 .ac-all:focus-visible { outline: 2px solid #e03838; outline-offset: 2px; }
 @media (max-width: 600px) { .ac-all { width: 100%; justify-content: center; } }
+
+/* home.css phone .wrap padding hit the catalog popup (white strips) */
+.wrap.mega-in{padding:0}
