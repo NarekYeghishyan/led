@@ -513,3 +513,9 @@ s.lyw{color:var(--muted);font-weight:400;font-size:12px}
   .sp-row .sp-ctl .sp-del{flex:none;width:38px!important;height:38px!important;min-width:38px}
   .sp-row .sp-qty{height:38px}
 }
+/* cart item on phones: full-width photo on top, then text, then the delete · qty … price bar */
+@media (max-width:600px){
+  .sp-row{grid-template-columns:minmax(0,1fr) auto!important;grid-template-areas:"im im" "info info" "ctl sum"!important;row-gap:12px!important}
+  .sp-row>.im{width:100%!important;height:200px!important;border-radius:12px}
+  .sp-row>div:nth-child(2){padding-left:0}
+}
