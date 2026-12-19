@@ -543,3 +543,8 @@ s.lyw{color:var(--muted);font-weight:400;font-size:12px}
   .sp-gal-t img{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;padding:12px}
 }
 @media (max-width:600px){.sp-list .sp-row{grid-template-columns:minmax(0,1fr) auto!important;grid-template-areas:"im im" "info info" "ctl sum"!important}}
+/* favourites on phones: same photo slider as the cart */
+@media (max-width:600px){
+  .sp-f>.im.im{display:none}
+  .sp-f>.sp-gal{display:block;position:relative;min-width:0;margin-bottom:12px}
+}

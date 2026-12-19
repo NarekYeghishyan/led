@@ -164,6 +164,7 @@ export function FavPage({ lang }: { lang: Lang }) {
             <button className="ht" aria-label={t(lang, 'del')} onClick={() => removeWithUndo(lang, 'fav', x.id)}><Icon name="heart" /></button>
             <button className={`cb${cmp.has(x.id) ? ' on' : ''}`} aria-label={t(lang, 'compareBtn')} onClick={() => toggle('cmp', x)}><Icon name="cmp" /></button>
             <div className="im"><img src={img(x)} alt="" /></div>
+            <CartGal x={x} href={url(lang, x)} />
             <span className="sp-ok">● {t(lang, 'inStockLong')}</span>
             <h4>{x.t}</h4>
             {x.spec ? <div className="sp">{x.spec}</div> : null}
