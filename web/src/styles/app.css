@@ -488,7 +488,7 @@ s.lyw{color:var(--muted);font-weight:400;font-size:12px}
    rows stacked while the summary sits beside them (the product select was squeezed to a few px) */
 @media (max-width:1000px){.asm-grid{grid-template-columns:minmax(0,1fr)!important}}
 @media (max-width:1200px){
-  .asm-card .asm-row{grid-template-columns:40px minmax(0,1fr) auto 28px!important;grid-template-areas:"ic t pr x" "sel sel sel q"!important;gap:10px!important}
+  .asm-card .asm-row{grid-template-columns:40px minmax(0,1fr) auto 28px!important;grid-template-areas:"ic t pr x" "sel sel q q"!important;gap:10px!important}
   .asm-card .asm-row:not(.on){grid-template-areas:"ic t t t" "sel sel sel sel"!important}
   .asm-card .asm-row>.ic{grid-area:ic}.asm-card .asm-row>b{grid-area:t}.asm-card .asm-row>.pr{grid-area:pr}.asm-card .asm-row>.x{grid-area:x}
   .asm-card .asm-row>select{grid-area:sel!important;min-width:0}
