@@ -12,13 +12,14 @@ export function Footer({ lang, cats }: { lang: Lang; cats: CatNode[] }) {
     <footer>
       <FooterFx />
       <div className="wrap">
+        {/* Newsletter block hidden 2026-12-20 (owner): no subscriber storage yet. Restore when a backend exists.
         <div className="news">
           <h4>{t(lang, 'news')}</h4>
           <form action="#" method="get">
             <input type="email" placeholder={t(lang, 'email')} aria-label={t(lang, 'email')} />
             <button type="button" className="btn p" style={{ border: 0, font: 'inherit', fontWeight: 600 }}>{t(lang, 'subscribe')}</button>
           </form>
-        </div>
+        </div> */}
         <div className="fgrid">
           <div>
             <a className="logo" href="/"><img src="/img/logo.png" alt="LED Computers" width={94} height={48} /></a>
