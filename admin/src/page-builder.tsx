@@ -274,7 +274,7 @@ function PartEd({ p, set, icons }: { p: Part; set: (v: Part) => void; icons: str
       <div className="pb-lines">
         {p.items.map((x, i) => (
           <div key={i} className="pb-line">
-            <input style={{ width: 180 }} placeholder={tx('rowL')} value={plain(x.l)} onChange={(e) => set({ ...p, items: upd(p.items, i, { ...x, l: esc(e.target.value) }) })} />
+            <input style={{ flex: '0 1 40%' }} placeholder={tx('rowL')} value={plain(x.l)} onChange={(e) => set({ ...p, items: upd(p.items, i, { ...x, l: esc(e.target.value) }) })} />
             <input style={{ flex: 1 }} placeholder={tx('rowV')} title={tx('rowV')} value={x.v} onChange={(e) => set({ ...p, items: upd(p.items, i, { ...x, v: e.target.value }) })} />
             <Tools list={p.items} i={i} set={(items) => set({ ...p, items })} />
           </div>
@@ -286,7 +286,7 @@ function PartEd({ p, set, icons }: { p: Part; set: (v: Part) => void; icons: str
       <div className="pb-lines">
         {p.items.map((x, i) => (
           <div key={i} className="pb-line">
-            <select value={x.k} onChange={(e) => set({ ...p, items: upd(p.items, i, { ...x, k: e.target.value as 'wa' | 'vb' }) })}><option value="wa">WhatsApp</option><option value="vb">Viber</option></select>
+            <select style={{ flex: '0 0 120px' }} value={x.k} onChange={(e) => set({ ...p, items: upd(p.items, i, { ...x, k: e.target.value as 'wa' | 'vb' }) })}><option value="wa">WhatsApp</option><option value="vb">Viber</option></select>
             <input style={{ flex: 1 }} placeholder={tx('phone')} value={x.phone} onChange={(e) => set({ ...p, items: upd(p.items, i, { ...x, phone: e.target.value }) })} />
             <Tools list={p.items} i={i} set={(items) => set({ ...p, items })} />
           </div>
