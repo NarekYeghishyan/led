@@ -498,3 +498,11 @@ s.lyw{color:var(--muted);font-weight:400;font-size:12px}
 }
 /* home configurator card on narrow screens: gap between the icon chain and its heading */
 @media (max-width:1000px){.promo .pv.chain{margin-bottom:16px}}
+/* cart item on phones: photo + text on top, a full-width bar under them (delete · qty … price) */
+@media (max-width:600px){
+  .sp-row{grid-template-columns:72px minmax(0,1fr) auto!important;grid-template-areas:"im info info" "ctl ctl sum"!important;gap:12px!important;align-items:start!important}
+  .sp-row>.im{width:72px!important;height:72px!important;align-self:start}
+  .sp-row>.sp-ctl,.sp-row>.sp-sum{border-top:1px dashed var(--line);padding-top:12px;align-self:stretch!important;display:flex;align-items:center}
+  .sp-row>.sp-sum{justify-content:flex-end;flex-direction:row!important;gap:8px;align-items:center!important}
+  .sp-row>.sp-sum b{font-size:17px!important}
+}
