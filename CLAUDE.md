@@ -1038,3 +1038,4 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
 - 2026-12-19 — Perk icons: shield centred (animations scale around the icon centre; shield now glows instead of growing); no gap between perks (site.css grid + grid-row span stretched rows). Deployed.
 - 2026-12-19 — Perk/delivery icon tile classes renamed `dv-tr/st/sh/cd/ph` (`.sh` is the site's section-heading class and pushed the warranty icon off-centre + added a gap). Deployed.
 - 2026-12-19 — Product spec table on phones: long one-word labels (Վիդեոհիշողություն) wrap inside their column instead of running under the value (`overflow-wrap:anywhere` on dt/dd). Perk icon tiles already show on phones. Deployed.
+- 2026-12-19 — Phone catalog popup: scrolling it no longer moves the page under it (`overscroll-behavior:contain` on `.mega`, `html`+`body` locked while `body.mega-open`; app.css). Deployed.
