@@ -532,3 +532,8 @@ s.lyw{color:var(--muted);font-weight:400;font-size:12px}
   .sp-gal-d button{width:7px;height:7px;padding:0;border:0;border-radius:4px;background:#CBD5E1;transition:width .2s,background .2s}
   .sp-gal-d button.on{width:18px;background:var(--blue-600)}
 }
+@media (max-width:600px){
+  .sp-gal-t{overflow-y:hidden;overscroll-behavior-x:contain;touch-action:pan-x pan-y}
+  .sp-gal-t>a{overflow:hidden}
+  .sp-gal-t img{display:block;box-sizing:border-box;max-width:100%;max-height:100%}
+}
