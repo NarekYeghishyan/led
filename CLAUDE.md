@@ -1036,3 +1036,4 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
 - 2026-12-19 — Product "Delivery and payment" card: gradient icon tiles per row (truck blue / pin green / phone purple, gentle loop animation, shine + tilt on hover; contact row is the tel: link). Deployed.
 - 2026-12-19 — Buy-box perks use the same gradient icon tiles (truck / pin / shield orange / card teal); delivery card rows left-aligned (were pushed right by space-between). Deployed.
 - 2026-12-19 — Perk icons: shield centred (animations scale around the icon centre; shield now glows instead of growing); no gap between perks (site.css grid + grid-row span stretched rows). Deployed.
+- 2026-12-19 — Perk/delivery icon tile classes renamed `dv-tr/st/sh/cd/ph` (`.sh` is the site's section-heading class and pushed the warranty icon off-centre + added a gap). Deployed.

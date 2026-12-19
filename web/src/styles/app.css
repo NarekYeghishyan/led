@@ -442,12 +442,12 @@ s.lyw{color:var(--muted);font-weight:400;font-size:12px}
 .dvi{flex:none;position:relative;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;color:#fff;overflow:hidden;box-shadow:0 8px 18px -6px var(--c)}
 .dvi svg.i{width:22px;height:22px;position:relative;z-index:1}
 .dvi em{position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.45) 50%,transparent 70%);transform:translateX(-110%);transition:transform .6s}
-.dvi.tr{--c:rgba(20,104,220,.55);background:linear-gradient(135deg,#2F7FEA,#1257C4)}
-.dvi.st{--c:rgba(22,163,74,.5);background:linear-gradient(135deg,#34C77B,#15803D)}
-.dvi.ph{--c:rgba(124,58,237,.5);background:linear-gradient(135deg,#9B6BFF,#6D28D9)}
-.dvi.tr svg{animation:dvDrive 2.4s ease-in-out infinite}
-.dvi.st svg{animation:dvDrop 2.4s ease-in-out infinite}
-.dvi.ph svg{animation:dvRing 3s ease-in-out infinite}
+.dvi.dv-tr{--c:rgba(20,104,220,.55);background:linear-gradient(135deg,#2F7FEA,#1257C4)}
+.dvi.dv-st{--c:rgba(22,163,74,.5);background:linear-gradient(135deg,#34C77B,#15803D)}
+.dvi.dv-ph{--c:rgba(124,58,237,.5);background:linear-gradient(135deg,#9B6BFF,#6D28D9)}
+.dvi.dv-tr svg{animation:dvDrive 2.4s ease-in-out infinite}
+.dvi.dv-st svg{animation:dvDrop 2.4s ease-in-out infinite}
+.dvi.dv-ph svg{animation:dvRing 3s ease-in-out infinite}
 .ln.dv:hover .dvi em{transform:translateX(110%)}
 .ln.dv:hover .dvi{transform:translateY(-2px) rotate(-4deg);transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
 .ln.dv.cl:hover b{color:var(--blue-600)}
@@ -456,9 +456,9 @@ s.lyw{color:var(--muted);font-weight:400;font-size:12px}
 @keyframes dvRing{0%,70%,100%{transform:rotate(0)}75%,85%{transform:rotate(-14deg)}80%,90%{transform:rotate(14deg)}}
 @media (prefers-reduced-motion:reduce){.dvi svg{animation:none!important}}
 .side .ln.dv{justify-content:flex-start;text-align:left}.side .ln.dv p{align-items:flex-start}
-.dvi.sh{--c:rgba(234,88,12,.5);background:linear-gradient(135deg,#FFA24C,#EA580C)}
-.dvi.cd{--c:rgba(13,148,136,.5);background:linear-gradient(135deg,#2DD4BF,#0F766E)}
-.dvi.sh svg{animation:dvPulse 2.6s ease-in-out infinite}.dvi.cd svg{animation:dvFlip 3.2s ease-in-out infinite}
+.dvi.dv-sh{--c:rgba(234,88,12,.5);background:linear-gradient(135deg,#FFA24C,#EA580C)}
+.dvi.dv-cd{--c:rgba(13,148,136,.5);background:linear-gradient(135deg,#2DD4BF,#0F766E)}
+.dvi.dv-sh svg{animation:dvPulse 2.6s ease-in-out infinite}.dvi.dv-cd svg{animation:dvFlip 3.2s ease-in-out infinite}
 @keyframes dvPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
 @keyframes dvFlip{0%,70%,100%{transform:rotateY(0)}85%{transform:rotateY(180deg)}}
 .perks li{align-items:center}.perks .dvi{width:40px;height:40px;border-radius:12px}
@@ -466,6 +466,6 @@ s.lyw{color:var(--muted);font-weight:400;font-size:12px}
 .perks li:hover .dvi em{transform:translateX(110%)}
 .perks li:hover .dvi{transform:translateY(-2px) rotate(-4deg);transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
 .dvi svg.i{transform-origin:50% 50%;transform-box:fill-box}
-.dvi.sh svg{animation:dvGlow 2.6s ease-in-out infinite}
+.dvi.dv-sh svg{animation:dvGlow 2.6s ease-in-out infinite}
 @keyframes dvGlow{0%,100%{filter:drop-shadow(0 0 0 rgba(255,255,255,0))}50%{filter:drop-shadow(0 0 5px rgba(255,255,255,.9))}}
 .perks{align-content:start}

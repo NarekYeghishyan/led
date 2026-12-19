@@ -136,10 +136,10 @@ export default async function ProductPage({ params }: P) {
             <BuyActions lang={lang} item={item} max={p.stock.qty} phone={PHONE} />
           </div>
           <ul className="perks">
-            <li><i className="dvi tr"><Icon name="truck" /><em /></i><span><b>{t(lang, 'pkDelivery')}</b><span>{t(lang, 'pkDeliveryT')}</span></span></li>
-            <li><i className="dvi st"><Icon name="pin" /><em /></i><span><b>{t(lang, 'pkPickup')}</b><span>{t(lang, 'pkPickupT')}</span></span></li>
-            <li><i className="dvi sh"><Icon name="shield" /><em /></i><span><b>{t(lang, warranty ? 'warranty' : 'pkWarranty')}</b><span>{warranty || t(lang, 'pkWarrantyT')}</span></span></li>
-            <li><i className="dvi cd"><Icon name="card" /><em /></i><span><b>{t(lang, 'pkPay')}</b><span>{t(lang, 'pkPayT')}</span></span></li>
+            <li><i className="dvi dv-tr"><Icon name="truck" /><em /></i><span><b>{t(lang, 'pkDelivery')}</b><span>{t(lang, 'pkDeliveryT')}</span></span></li>
+            <li><i className="dvi dv-st"><Icon name="pin" /><em /></i><span><b>{t(lang, 'pkPickup')}</b><span>{t(lang, 'pkPickupT')}</span></span></li>
+            <li><i className="dvi dv-sh"><Icon name="shield" /><em /></i><span><b>{t(lang, warranty ? 'warranty' : 'pkWarranty')}</b><span>{warranty || t(lang, 'pkWarrantyT')}</span></span></li>
+            <li><i className="dvi dv-cd"><Icon name="card" /><em /></i><span><b>{t(lang, 'pkPay')}</b><span>{t(lang, 'pkPayT')}</span></span></li>
           </ul>
         </aside>
       </div>
@@ -182,9 +182,9 @@ export default async function ProductPage({ params }: P) {
         </div>
         <div className="side psec">
           <div className="card"><h3>{t(lang, 'deliveryPay')}</h3>
-            <div className="ln dv"><i className="dvi tr"><Icon name="truck" /><em /></i><p><span>{t(lang, 'pkDelivery')}</span><b>{t(lang, 'pkDeliveryT')}</b></p></div>
-            <div className="ln dv"><i className="dvi st"><Icon name="pin" /><em /></i><p><span>{t(lang, 'pkPickup')}</span><b>{t(lang, 'pkPickupT')}</b></p></div>
-            <a className="ln dv cl" href={`tel:${PHONE}`}><i className="dvi ph"><Icon name="call" /><em /></i><p><span>{t(lang, 'contactsH')}</span><b>010 502‑802</b></p></a>
+            <div className="ln dv"><i className="dvi dv-tr"><Icon name="truck" /><em /></i><p><span>{t(lang, 'pkDelivery')}</span><b>{t(lang, 'pkDeliveryT')}</b></p></div>
+            <div className="ln dv"><i className="dvi dv-st"><Icon name="pin" /><em /></i><p><span>{t(lang, 'pkPickup')}</span><b>{t(lang, 'pkPickupT')}</b></p></div>
+            <a className="ln dv cl" href={`tel:${PHONE}`}><i className="dvi dv-ph"><Icon name="call" /><em /></i><p><span>{t(lang, 'contactsH')}</span><b>010 502‑802</b></p></a>
           </div>
         </div>
       </div>
