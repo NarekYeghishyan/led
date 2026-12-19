@@ -332,7 +332,8 @@ footer{z-index:0}
 @media (max-width:760px){.cr-in input{font-size:18px}}
 .card.desc p{white-space:pre-line}
 /* closed contact menu items are invisible: they must not catch taps (they sat over the gallery's right arrow on phones) */
-.fab{pointer-events:none}.fab>*{pointer-events:auto}
+.fab{pointer-events:none}.fab>.fab-btn{pointer-events:auto}
+.fab .fab-menu{pointer-events:none}.fab.open .fab-menu{pointer-events:auto}
 .fab:not(.open) .fm{pointer-events:none;visibility:hidden}
 .fab.open .fm{visibility:visible}
 /* product gallery: thumbnail column as tall as the main photo, scrolls inside with ▲ ▼ */
