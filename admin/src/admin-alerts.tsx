@@ -21,8 +21,8 @@ const TX = {
   enabled: ['Уведомления включены', 'Alerts on'], events: ['Какие уведомления присылать', 'Which alerts to send'],
   catalog: ['Каталог', 'Catalog'], system: ['Работа системы', 'System'], orders: ['Заказы и оплата', 'Orders and payment'], security: ['Безопасность', 'Security'], report: ['Отчёты', 'Reports'],
   all: ['Все', 'All'], noneBtn: ['Ни одного', 'None'],
-  save: ['Сохранить', 'Save'], saved: ['Сохранено', 'Saved'], test: ['Отправить проверку', 'Send test'], daily: ['Прислать сводку сейчас', 'Send summary now'],
-  ok: ['отправлено', 'sent'], lastErr: ['Последняя ошибка отправки', 'Last sending error'],
+  save: ['Сохранить', 'Save'], saved: ['Настройки сохранены', 'Settings saved'], test: ['Отправить проверку', 'Send test'], daily: ['Прислать сводку сейчас', 'Send summary now'],
+  ok: ['сообщение отправлено', 'message sent'], lastErr: ['Последняя ошибка отправки', 'Last sending error'],
 } as const;
 
 export function AdminAlerts() {
@@ -42,7 +42,8 @@ export function AdminAlerts() {
     setBusy(true); setErr(''); setMsg('');
     try { await fn(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
-  const put = (body: Record<string, unknown>) => run(async () => { take(await api<S>('/admin/admin-alerts', { method: 'PUT', body: JSON.stringify(body) })); setMsg(tx('saved')); });
+  const put = (body: Record<string, unknown>) => run(async () => { take(await api<S>('/admin/admin-alerts', { method: 'PUT', body: JSON.stringify(body) })); setMsg(`${tx('saved')} · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`); });
+  useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(''), 6000); return () => clearTimeout(t); }, [msg]);
   if (!s) return err ? <div className="error">{err}</div> : null;
   const options = [...sel, ...(found || []).filter((c) => !sel.some((x) => x.id === c.id))];
   const groups = ['catalog', 'system', 'orders', 'security', 'report'] as const;
@@ -106,7 +107,14 @@ export function AdminAlerts() {
               setMsg(r.results.map((x) => `${x.chat}: ${x.ok ? tx('ok') : x.error}`).join(' · '));
             })}>{tx('test')}</button>
             <button disabled={busy || !s.enabled} onClick={() => run(async () => { await api('/admin/admin-alerts/daily', { method: 'POST' }); setMsg(tx('ok')); })}>{tx('daily')}</button>
-            {msg ? <span className="muted small">{msg}</span> : null}
+            {msg ? (
+              <span role="status" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 14px', borderRadius: 10,
+                background: '#E8F7EE', color: '#137A3F', border: '1px solid #B7E4C7', fontWeight: 600, fontSize: 14, animation: 'aaIn .25s ease' }}>
+                <span style={{ display: 'inline-grid', placeItems: 'center', width: 20, height: 20, borderRadius: '50%', background: '#1F9D55', color: '#fff', fontSize: 12 }}>✓</span>
+                {msg}
+              </span>
+            ) : null}
+            <style>{'@keyframes aaIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}'}</style>
           </div>
           {err ? <div className="error" style={{ marginTop: 8 }}>{err}</div> : null}
         </section>
