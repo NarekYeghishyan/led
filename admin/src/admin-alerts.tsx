@@ -98,7 +98,7 @@ export function AdminAlerts() {
                   <input type="checkbox" checked={!!ev[e.key]} onChange={(x) => setEv({ ...ev, [e.key]: x.target.checked })} style={{ marginTop: 3 }} />
                   <span>{L ? e.en : e.ru}</span>
                   {e.key === 'daily' ? (
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginLeft: 8 }} onClick={(x) => x.preventDefault()}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginLeft: 8 }}>
                       <span className="muted small">{tx('at')}</span>
                       <input type="time" value={at} step={300} onChange={(x) => setAt(x.target.value)} style={{ width: 110, padding: '4px 8px' }} />
                       <span className="muted small">{tx('tz')}</span>
