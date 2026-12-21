@@ -4,7 +4,7 @@
 table{border-collapse:collapse;width:100%}th{background:#0E1A2E;color:#fff;text-align:left;padding:7px}td{padding:7px;border-bottom:1px solid #E3E9F1;vertical-align:top}
 .f{color:#15803D;font-weight:600}.p{color:#B45309;font-weight:600}.o{color:#B91C1C;font-weight:600}.n{color:#475569;font-weight:600}h2{font-size:16px;margin:22px 0 8px}</style></head><body>
 <h1>led.creativeweb.am — Bug list status</h1><p class="s">Client QA report of 17 Dec 2026 · status on 21 Dec 2026</p>
-<div class="k"><div><b>11</b>Fixed</div><div><b>2</b>Partly fixed</div><div><b>3</b>Not a bug / on purpose</div><div><b>4</b>Untouched</div></div>
+<div class="k"><div><b>13</b>Fixed</div><div><b>2</b>Partly fixed</div><div><b>3</b>Not a bug / on purpose</div><div><b>2</b>Untouched</div></div>
 <table><tr><th>ID</th><th>Issue</th><th>Status</th><th>What was done / why</th></tr>
 <tr><td>BUG-01</td><td>Currency switcher ֏ / $ does nothing</td><td class="f">Fixed</td><td>Switch works: $ shows every price in USD at the latest USD rate from Access (now 365). Display only; checkout, payment and tracking stay in ֏.</td></tr>
 <tr><td>BUG-02</td><td>Contact form overflows its card</td><td class="f">Fixed</td><td>Form columns and inputs fit the card; one column on phones.</td></tr>
@@ -16,9 +16,9 @@ table{border-collapse:collapse;width:100%}th{background:#0E1A2E;color:#fff;text-
 <tr><td>BUG-08</td><td>Different opening hours</td><td class="f">Fixed</td><td>Everywhere: Mon–Fri 10:30–19:30, Sat 11:00–16:00 (as on the contacts page).</td></tr>
 <tr><td>BUG-09</td><td>English site shows Russian names</td><td class="f">Fixed</td><td>English product names made automatically for all in-stock products, new ones too; editable on the product card in the admin.</td></tr>
 <tr><td>BUG-10</td><td>Heatsink in SSDs, battery in UPS</td><td class="f">Fixed</td><td>Configurator lists exclude M.2 heatsinks and UPS batteries.</td></tr>
-<tr><td>BUG-11</td><td>Floating phone button covers content</td><td class="o">Untouched</td><td>Position not changed yet.</td></tr>
-<tr><td>BUG-12</td><td>Unloaded hidden images, empty alt</td><td class="o">Untouched</td><td>Not checked yet.</td></tr>
-<tr><td>BUG-13</td><td>Missing product photos and brand logos</td><td class="p">Partly</td><td>Most in-stock products now have photos (rounds from brand sites and old led.am). The 9 missing brand logos are not added yet.</td></tr>
+<tr><td>BUG-11</td><td>Floating phone button covers content</td><td class="f">Fixed</td><td>Footer has extra bottom room so the button never covers its links; button is smaller on phones (50 px, closer to the corner).</td></tr>
+<tr><td>BUG-12</td><td>Unloaded hidden images, empty alt</td><td class="f">Fixed</td><td>Every product image carries the product name as alt text (cards, gallery, slider, cart, favourites, checkout, search, catalog menu); no empty alt left. Off-screen images load lazily on purpose.</td></tr>
+<tr><td>BUG-13</td><td>Missing product photos and brand logos</td><td class="p">Partly</td><td>Most in-stock products now have photos (rounds from brand sites and old led.am). Official logos added for 8 of the 9 brands (Lanberg, Orico, Patriot, Genesis, Sven, CrownMicro, Ugreen, Thermaltake). XYZ has no official website, so it stays a text tile. A few products still wait for photos.</td></tr>
 <tr><td>BUG-14</td><td>"1 products" / "1 товаров"</td><td class="f">Fixed</td><td>Correct singular and plural forms in all three languages.</td></tr>
 <tr><td>BUG-15</td><td>Armenian typos «Իրան», «րադիատոր», «м)»</td><td class="o">Untouched</td><td>These come from the Armenian names in the store's Access database. «Իրան» is the word old led.am uses for PC case. The store should correct them in Access; the site follows.</td></tr>
 <tr><td>BUG-16</td><td>BRIX Mini-PC called «Մոնոբլոկ»</td><td class="o">Untouched</td><td>Product name comes from Access; the store should rename it there.</td></tr>
@@ -27,5 +27,5 @@ table{border-collapse:collapse;width:100%}th{background:#0E1A2E;color:#fff;text-
 <tr><td>BUG-19</td><td>Missing glyph on compare remove</td><td class="f">Fixed</td><td>Icon is now an SVG; × used everywhere else.</td></tr>
 <tr><td>BUG-20</td><td>Breadcrumb root, empty links</td><td class="p">Partly</td><td>Checkout / tracking breadcrumbs start with "Home". The Help dropdown trigger is still a link without an address.</td></tr>
 </table>
-<h2>Left to do</h2><p>BUG-11 phone button position · BUG-12 alt texts and hidden images · BUG-13 brand logos · BUG-20 Help dropdown trigger · BUG-15/16 name fixes in Access (store).</p>
+<h2>Left to do</h2><p>BUG-13 XYZ logo (none exists) and remaining product photos · BUG-20 Help dropdown trigger · BUG-15/16 name fixes in Access (store).</p>
 </body></html>
