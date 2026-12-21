@@ -14,7 +14,10 @@
  *     block (by itself when the order is cancelled) or refunds a completed payment (admin button, super admin only).
  *
  * MAC (spec 3.1): HMAC-SHA1 over the fields in the spec's order, each value prefixed with its byte length, absent = '-'; key = EGW_KEY
- * (hex, from the bank). Matches the spec's own example. Other algorithms (3DES / AES CBC MAC, RSA) are not implemented.
+ * (hex, from the bank). Matches the spec's own example. Or RSA/SHA1 (spec 3.1 option; ACBA's choice): EGW_RSA_KEY = path of our private key
+ * PEM (EGW_RSA_PASS = its password, default EGW_KEY_TEXT), EGW_RSA_BANK = path of the bank's public key PEM; P_SIGN = hex of the
+ * PKCS#1 v1.5 SHA-1 signature of the same MAC source; answers verified with the bank's key. RSA set = HMAC key not needed.
+ * EGW_REQ_MAC (comma list) overrides the request field order.
  *
  * Config (api env): EGW_URL, EGW_MERCHANT, EGW_TERMINAL, EGW_KEY — all four set = online payment is offered at checkout. Optional:
  * EGW_KEY_TEXT (instead of EGW_KEY: a text key, e.g. ACBA's "merchantpass"), EGW_TRTYPE (0 default | 1 = one-stage purchase), EGW_CURRENCY (AMD), EGW_MERCH_NAME, EGW_MERCH_URL, EGW_COUNTRY, EGW_MERCH_GMT,
@@ -27,7 +30,8 @@ import {
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import type { Request, Response } from 'express';
-import { createHmac, randomBytes, timingSafeEqual } from 'crypto';
+import { createHmac, createPrivateKey, createPublicKey, sign as rsaSign, verify as rsaVerify, randomBytes, timingSafeEqual, type KeyObject } from 'crypto';
+import { readFileSync } from 'fs';
 import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
 import { type AdminClaims, JwtGuard, requireAdmin } from './auth';
 import { fail, ip, limit } from './shop';
@@ -37,7 +41,7 @@ import { TelegramService } from './telegram';
 
 type F = Record<string, string>;
 export interface EgwConfig {
-  url: string; merchant: string; terminal: string; key: Buffer; trtype: '0' | '1'; currency: string; merchName: string; merchUrl: string;
+  url: string; merchant: string; terminal: string; key: Buffer; rsa?: { priv: KeyObject; bank: KeyObject }; reqMac: string[]; trtype: '0' | '1'; currency: string; merchName: string; merchUrl: string;
   country: string; gmt: string; email: string; site: string; respMac: string[]; minfo: boolean;
 }
 
@@ -48,6 +52,7 @@ const OP_MAC = ['ORDER', 'AMOUNT', 'CURRENCY', 'RRN', 'INT_REF', 'TRTYPE', 'TERM
 const RESP_MAC = [
   ['TERMINAL', 'TRTYPE', 'ORDER', 'AMOUNT', 'CURRENCY', 'ACTION', 'RC', 'APPROVAL', 'RRN', 'INT_REF', 'TIMESTAMP', 'NONCE'],
   ['AMOUNT', 'CURRENCY', 'ORDER', 'MERCH_NAME', 'MERCHANT', 'TERMINAL', 'EMAIL', 'TRTYPE', 'TIMESTAMP', 'NONCE', 'BACKREF', 'RESULT', 'RC', 'RCTEXT', 'AUTHCODE', 'RRN', 'INT_REF'],
+  ['TERMINAL', 'TRTYPE', 'AMOUNT', 'CURRENCY', 'ORDER', 'BACKREF', 'TIMESTAMP', 'NONCE'], // the 8 fields ACBA listed (21 Dec)
 ];
 /** ISO 4217 numeric codes — some gateways echo "051" for "AMD" */
 const CUR_NUM: Record<string, string> = { AMD: '051', USD: '840', EUR: '978', RUB: '643', GEL: '981' };
@@ -64,16 +69,28 @@ export function egwConfig(): EgwConfig | null {
   // EGW_KEY = hex key (spec); EGW_KEY_TEXT = key given by the bank as a text password (its UTF-8 bytes are the HMAC key)
   const keyText = String(e.EGW_KEY_TEXT || '');
   const keyHex = keyText ? Buffer.from(keyText, 'utf8').toString('hex') : String(e.EGW_KEY || '').replace(/\s/g, '');
-  if (!url || !merchant || !terminal || !keyHex) return null;
+  let rsa: EgwConfig['rsa'];
+  if (e.EGW_RSA_KEY && e.EGW_RSA_BANK) {
+    try {
+      rsa = {
+        priv: createPrivateKey({ key: readFileSync(String(e.EGW_RSA_KEY)), passphrase: String(e.EGW_RSA_PASS ?? e.EGW_KEY_TEXT ?? '') }),
+        bank: createPublicKey(readFileSync(String(e.EGW_RSA_BANK))),
+      };
+    } catch (err) {
+      if (!warned) { new Logger('Payments').error(`EGW RSA keys can't be read (${(err as Error).message}) — online payment is off`); warned = true; }
+      return null;
+    }
+  }
+  if (!url || !merchant || !terminal || (!keyHex && !rsa)) return null;
   // https only (http just for a local test gateway); key ≥ 112 bits (spec 3.1)
   const urlOk = /^https:\/\//i.test(url) || /^http:\/\/(127\.0\.0\.1|localhost)[:/]/i.test(url);
-  if (!urlOk || !/^[0-9a-f]+$/i.test(keyHex) || keyHex.length % 2 || keyHex.length < 28) {
+  if (!urlOk || (!rsa && (!/^[0-9a-f]+$/i.test(keyHex) || keyHex.length % 2 || keyHex.length < 28))) {
     if (!warned) { new Logger('Payments').error('EGW_* config is invalid (EGW_URL must be https, EGW_KEY hex ≥ 28 digits) — online payment is off'); warned = true; }
     return null;
   }
   const site = String(e.SITE_URL || 'https://led.creativeweb.am').replace(/\/+$/, '');
   return {
-    url, merchant, terminal, key: Buffer.from(keyHex, 'hex'), trtype: e.EGW_TRTYPE === '1' ? '1' : '0', currency: String(e.EGW_CURRENCY || 'AMD').trim(),
+    url, merchant, terminal, key: Buffer.from(keyHex, 'hex'), rsa, reqMac: String(e.EGW_REQ_MAC || '').split(',').map((x) => x.trim().toUpperCase()).filter(Boolean), trtype: e.EGW_TRTYPE === '1' ? '1' : '0', currency: String(e.EGW_CURRENCY || 'AMD').trim(),
     merchName: ascii(e.EGW_MERCH_NAME || 'LED Computers', 50), merchUrl: String(e.EGW_MERCH_URL || site).trim().slice(0, 250),
     country: String(e.EGW_COUNTRY || '').trim(), gmt: String(e.EGW_MERCH_GMT || '').trim(), email: String(e.EGW_EMAIL || '').trim(), site,
     respMac: String(e.EGW_RESP_MAC || '').split(',').map((s) => s.trim().toUpperCase()).filter(Boolean), minfo: e.EGW_MINFO !== '0',
@@ -83,13 +100,22 @@ export function egwConfig(): EgwConfig | null {
 export const macSource = (f: Partial<F>, keys: string[]) =>
   keys.map((k) => { const v = f[k]; return v == null || v === '' ? '-' : `${Buffer.byteLength(v, 'utf8')}${v}`; }).join('');
 export const macOf = (key: Buffer, f: Partial<F>, keys: string[]) => createHmac('sha1', key).update(macSource(f, keys), 'utf8').digest('hex').toUpperCase();
+/** P_SIGN of an outgoing message: RSA/SHA1 when RSA keys are set, else HMAC-SHA1. */
+export const signOf = (c: EgwConfig, f: Partial<F>, keys: string[]) =>
+  c.rsa ? rsaSign('sha1', Buffer.from(macSource(f, keys), 'utf8'), c.rsa.priv).toString('hex').toUpperCase() : macOf(c.key, f, keys);
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 /** Signature of a message from the gateway: ok | bad | none (no P_SIGN). */
 export function macCheck(c: EgwConfig, f: F): 'ok' | 'bad' | 'none' {
   const got = String(f.P_SIGN || '').trim().toUpperCase();
   if (!got) return 'none';
-  return (c.respMac.length ? [c.respMac] : RESP_MAC).some((keys) => same(macOf(c.key, f, keys), got)) ? 'ok' : 'bad';
+  const lists = c.respMac.length ? [c.respMac] : RESP_MAC;
+  if (c.rsa) {
+    if (!/^[0-9A-F]+$/.test(got) || got.length % 2) return 'bad';
+    const sig = Buffer.from(got, 'hex');
+    return lists.some((keys) => rsaVerify('sha1', Buffer.from(macSource(f, keys), 'utf8'), c.rsa!.bank, sig)) ? 'ok' : 'bad';
+  }
+  return lists.some((keys) => same(macOf(c.key, f, keys), got)) ? 'ok' : 'bad';
 }
 
 /** Gateway answer: URL-encoded (spec 2.5) or an HTML page with a form (as the browser gets it). Keys upper-cased. */
@@ -207,7 +233,7 @@ export class PaymentService {
         ON CONFLICT (gw_order) DO NOTHING RETURNING id`, [o.id, f.ORDER, c.trtype, o.total, c.currency, o.lang]);
       id = p?.id || 0;
     }
-    f.P_SIGN = macOf(c.key, f, REQ_MAC);
+    f.P_SIGN = signOf(c, f, c.reqMac.length ? c.reqMac : REQ_MAC);
     for (const k of Object.keys(f)) if (f[k] === '') delete f[k]; // absent: '-' in the MAC, not posted
     if (c.minfo) { const m = mInfo(o, req, browser); if (m) f.M_INFO = m; }
     await this.event(id, 'start', null, null, clean(f), ip(req));
@@ -269,7 +295,7 @@ export class PaymentService {
         ORDER: p.gw_order, AMOUNT: Number(p.auth_amount ?? p.amount).toFixed(2), CURRENCY: p.currency, RRN: p.rrn, INT_REF: p.int_ref,
         TRTYPE: kind === 'complete' ? '21' : '24', TERMINAL: c.terminal, TIMESTAMP: stamp(), NONCE: nonce(),
       };
-      f.P_SIGN = macOf(c.key, f, OP_MAC);
+      f.P_SIGN = signOf(c, f, OP_MAC);
       let res: F = {}, http = 0, text = '';
       try {
         const r = await fetch(c.url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
