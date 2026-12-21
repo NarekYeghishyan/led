@@ -42,9 +42,11 @@ export function ResultInfo({ res }: { res: SearchResult }) {
  * Found photos as a grid: click to select (click order = order on the product, the first becomes main unless unticked),
  * "+ gallery photos", save. onSave gets the urls not yet saved.
  */
-export function CandidatePicker({ res, room, disabled, saved = [], onSave }: {
+export function CandidatePicker({ res, room, disabled, saved = [], onSave, onRemove, onClear }: {
   res: SearchResult; room: number; disabled?: boolean; saved?: string[];
   onSave: (urls: string[], main: boolean) => Promise<void>;
+  /** optional: drop one suggestion / all suggestions (product card) */
+  onRemove?: (url: string) => void; onClear?: () => void;
 }) {
   const { t } = useT();
   const [sel, setSel] = useState<string[]>(() => (res.best >= 0 && !saved.includes(res.candidates[res.best].url) ? [res.candidates[res.best].url] : []));
@@ -84,6 +86,10 @@ export function CandidatePicker({ res, room, disabled, saved = [], onSave }: {
                 {c.gallery && <span className="ph-gal">{t('photo.forGallery')}</span>}
                 {c.source === 'icecat' ? <span className="ph-src">Icecat</span> : c.official ? <span className="ph-src">{t('photo.official')}</span> : c.shop ? <span className="ph-src shop">{t('photo.shop')}</span> : null}
               </span>
+              {onRemove && !done && (
+                <span className="ph-rm" role="button" title={t('photo.rmCand')}
+                  onClick={(e) => { e.stopPropagation(); setSel((s) => s.filter((x) => x !== c.url)); onRemove(c.url); }}>×</span>
+              )}
               <span className="ph-chk">{done ? '✓' : n >= 0 ? (n === 0 && asMain ? '★' : n + 1) : ''}</span>
               <span className="ph-meta">
                 {c.match !== null ? <>{t('photo.match')} {c.match}% · {t('photo.quality')} {c.quality}%</> : t('photo.notRated')}
@@ -111,6 +117,11 @@ export function CandidatePicker({ res, room, disabled, saved = [], onSave }: {
           <input type="checkbox" checked={asMain} onChange={(e) => setAsMain(e.target.checked)} /> {t('photo.firstMain')}
         </label>
         {toSave.length > room && <span className="error small">{t('photo.tooMany')} {MAX_PHOTOS}</span>}
+        {onClear && (
+          <button type="button" className="ghost danger" disabled={off} onClick={() => { if (confirm(t('photo.clearAsk'))) onClear(); }}>
+            × {t('photo.clearCands')}
+          </button>
+        )}
         {saved.length > 0 && <span className="tag ok">✓ {t('photo.saved')}: {saved.length}</span>}
       </div>
     </>
@@ -138,7 +149,14 @@ export function ProductPhotos({ id, images: initial }: { id: number; images: str
   useEffect(() => {
     if (stored) return;
     api<{ job: { id: number; result: SearchResult; saved: string[] } | null }>(`/admin/photo-batch/product/${id}`)
-      .then((r) => { if (r.job && Array.isArray(r.job.result?.candidates) && r.job.result.candidates.length) { setJobId(r.job.id); setRes(r.job.result); setSaved(r.job.saved || []); } })
+      .then((r) => {
+        if (!r.job || !Array.isArray(r.job.result?.candidates)) return;
+        let hide: string[] = []; try { hide = JSON.parse(localStorage.getItem(`led-photo-hide-${id}`) || '[]'); } catch { /* */ }
+        const cands = r.job.result.candidates.filter((c) => !hide.includes(c.url));
+        if (!cands.length) return;
+        const bu = r.job.result.best >= 0 ? r.job.result.candidates[r.job.result.best]?.url : '';
+        setJobId(r.job.id); setRes({ ...r.job.result, candidates: cands, best: cands.findIndex((c) => c.url === bu) }); setSaved(r.job.saved || []);
+      })
       .catch(() => undefined);
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [secs, setSecs] = useState(0);
@@ -171,6 +189,26 @@ export function ProductPhotos({ id, images: initial }: { id: number; images: str
       const r = await api<{ images: string[] }>(path, { method: 'POST', body: JSON.stringify({ urls, main }) });
       setImages(r.images); setSaved((s) => [...s, ...urls]);
     } catch (e) { setError((e as Error).message); }
+  }
+
+  /** Drops one AI suggestion. Batch-job suggestions come from the server, so the hidden ones are remembered in the browser. */
+  const hideKey = `led-photo-hide-${id}`;
+  function removeCand(u: string) {
+    if (!res) return;
+    const left = res.candidates.filter((c) => c.url !== u);
+    if (jobId) { try { const h = JSON.parse(localStorage.getItem(hideKey) || '[]'); localStorage.setItem(hideKey, JSON.stringify([...h, u])); } catch { /* quota */ } }
+    if (!left.some((c) => !saved.includes(c.url))) { clearCands(); return; }
+    const bu = res.best >= 0 ? res.candidates[res.best]?.url : '';
+    setRes({ ...res, candidates: left, best: left.findIndex((c) => c.url === bu) });
+  }
+  /** Drops all suggestions; a batch job waiting for review is marked "skipped" so it leaves the review list. */
+  async function clearCands() {
+    setError('');
+    if (jobId) {
+      try { await api(`/admin/photo-batch/jobs/${jobId}/skip`, { method: 'POST' }); localStorage.removeItem(hideKey); }
+      catch (e) { setError((e as Error).message); return; }
+    }
+    setJobId(null); setRes(null); setSaved([]);
   }
 
   async function update(next: string[]) {
@@ -277,7 +315,8 @@ export function ProductPhotos({ id, images: initial }: { id: number; images: str
         <div className="ph-res">
           {jobId && <p className="tag warn">{t('photo.fromBatch')}</p>}
           <ResultInfo res={res} />
-          <CandidatePicker key={res.ms} res={res} room={MAX_PHOTOS - images.length} disabled={!!busy} saved={saved} onSave={save} />
+          <CandidatePicker key={res.ms} res={res} room={MAX_PHOTOS - images.length} disabled={!!busy} saved={saved} onSave={save}
+            onRemove={removeCand} onClear={clearCands} />
           {res.candidates.length > 0 && <p className="muted small">{t('photo.selHint')}</p>}
         </div>
       )}
