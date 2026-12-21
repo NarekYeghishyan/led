@@ -217,7 +217,7 @@ export function Fab({ lang }: { lang: Lang }) {
         <a href="viber://chat?number=%2B37499502802" className="fm vb" role="menuitem"><span className="fi"><Icon name="vb" /></span><span><b>Viber</b><small>099 502‑802</small></span></a>
       </div>
       <button className="fab-btn" id="fabBtn" aria-expanded={open} aria-controls="fabMenu" aria-label={t(lang, 'contact')} onClick={() => setOpen(!open)}>
-        <Icon name="call" className="i ic-call" /><span className="ic-x">✕</span>
+        <Icon name="call" className="i ic-call" /><span className="ic-x">×</span>
       </button>
     </div>
   );

@@ -9,7 +9,7 @@ const SORT_LABEL: Record<(typeof SORTS)[number], [TKey, string]> = {
 };
 const VIEW_KEY = 'led-view';
 
-/** Active-filter chips (✕ removes one), sort menu and grid/list switch — markup of the template's .toolbar. */
+/** Active-filter chips (× removes one), sort menu and grid/list switch — markup of the template's .toolbar. */
 export function Toolbar({ lang, base, q, chips }: { lang: Lang; base: string; q: CatQuery; chips: { label: string; change: Partial<CatQuery> }[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -29,7 +29,7 @@ export function Toolbar({ lang, base, q, chips }: { lang: Lang; base: string; q:
     <div className="toolbar">
       <div className="chips">
         {chips.map((c) => (
-          <span key={c.label}>{c.label} <i role="button" tabIndex={0} aria-label={t(lang, 'reset')} onClick={() => go(c.change)}>✕</i></span>
+          <span key={c.label}>{c.label} <i role="button" tabIndex={0} aria-label={t(lang, 'reset')} onClick={() => go(c.change)}>×</i></span>
         ))}
       </div>
       <div className="tb-r">

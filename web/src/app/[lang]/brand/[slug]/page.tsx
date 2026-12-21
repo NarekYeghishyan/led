@@ -6,7 +6,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getProducts, type ProductList } from '@/lib/api';
-import { href, money, pick, specValue, t, type Lang } from '@/lib/i18n';
+import { href, money, pick, specValue, t, type Lang, productsWord } from '@/lib/i18n';
 import { BRAND_INFO, COUNTRY, getBrands } from '@/lib/brands';
 import { ProductCard } from '@/components/ProductCard';
 import { Filters, FiltersButton } from '@/components/catalog/Filters';
@@ -108,7 +108,7 @@ export default async function BrandPage({ params, searchParams }: P) {
           <h3>{t(lang, 'brOther')}</h3>
           <div className="br-grid sm">
             {others.map((x) => (
-              <a key={x.slug} className="sp-card br-t" href={href(lang, `/brand/${x.slug}`)}><BrandLogo name={x.name} /><b>{x.name}</b><small>{x.n} {t(lang, 'products')}</small></a>
+              <a key={x.slug} className="sp-card br-t" href={href(lang, `/brand/${x.slug}`)}><BrandLogo name={x.name} /><b>{x.name}</b><small>{x.n} {productsWord(lang, x.n)}</small></a>
             ))}
           </div>
         </section>

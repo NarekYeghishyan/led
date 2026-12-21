@@ -7,7 +7,7 @@
  *   the top menu / button / visible panel (.mega-in)
  * - hovering a top-menu tile opens the popup on that section; the tile of the shown section is active
  * - popup section buttons: hover/focus shows the section, a mouse click opens it; on touch a tap only switches
- * - Esc, ✕ and the backdrop close it; on phones it is full screen and the page does not scroll (body.mega-open)
+ * - Esc, × and the backdrop close it; on phones it is full screen and the page does not scroll (body.mega-open)
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CatNode, ProductCard } from '@/lib/api';
@@ -116,7 +116,7 @@ export function Header({ lang, cats, extras }: { lang: Lang; cats: CatNode[]; ex
               <div className="mega-h">
                 <div><small id="megaCount">{(sec.c?.length ?? 0)} {t(lang, 'subcats')}</small><h3 id="megaTitle">{pick(sec.n, lang)}</h3></div>
                 <a href={secPath(sec)} id="megaAll">{t(lang, 'allProducts')}</a>
-                <button className="mx" id="megaX" aria-label={t(lang, 'close')} onClick={() => show(false)}>✕</button>
+                <button className="mx" id="megaX" aria-label={t(lang, 'close')} onClick={() => show(false)}>×</button>
               </div>
               <div className="mega-g" id="megaGrid" key={sec.s}>
                 {(sec.c ?? []).map((g, k) => (

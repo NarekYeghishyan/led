@@ -136,7 +136,7 @@ export function Assembly({ lang, parts }: { lang: Lang; parts: Record<RowKey, Pa
                         onChange={(e) => { const v = { ...st }; if (e.target.value) v[k] = { code: Number(e.target.value), q: 1 }; else delete v[k]; save(v); }}>
                         <option value="">{!list.length ? tx('out') : x ? tx('none') : !good.length ? tx('nofit') : tx('pick')}</option>
                         {good.map(opt)}
-                        {!rest.length ? null : all ? <optgroup label={`✕ ${tx('bad')}`}>{rest.map(opt)}</optgroup> : <option value="-" disabled>{`${tx('hid')} ${rest.length}`}</option>}
+                        {!rest.length ? null : all ? <optgroup label={`× ${tx('bad')}`}>{rest.map(opt)}</optgroup> : <option value="-" disabled>{`${tx('hid')} ${rest.length}`}</option>}
                       </select>
                       <span className="asm-q">{x ? <>
                         <button aria-label="−" disabled={q <= 1} onClick={() => save({ ...st, [k]: { code: x.code, q: Math.max(1, q - 1) } })}>−</button><span>{q}</span>

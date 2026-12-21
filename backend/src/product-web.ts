@@ -77,7 +77,8 @@ export class ProductWebController {
       _barcode: p.barcode || '', _weight: p.weight ? String(p.weight) : '', _code: String(p.external_id) };
     const [w] = await this.ds.query(`SELECT slug FROM products WHERE id = $1`, [id]);
     const autoSlug = translit(p.name) || 'product';
-    return { url: `/product/${(w?.slug && translit(w.slug)) || autoSlug}-${p.external_id}`, autoSlug, parsed, ai, auto, keys: SPEC_KEYS.filter((k) => !FILTER_ONLY.has(k) || (parsed[k] && !parsed.gpu)).map((k) => ({ k, names: SPECS[k].names, group: SPECS[k].group, options: SPEC_OPTIONS[k] || [] })) };
+    const [en] = await this.ds.query(`SELECT name, by FROM product_names_en WHERE product_id = $1`, [id]);
+    return { nameEn: en?.name || '', nameEnBy: en?.by || null, url: `/product/${(w?.slug && translit(w.slug)) || autoSlug}-${p.external_id}`, autoSlug, parsed, ai, auto, keys: SPEC_KEYS.filter((k) => !FILTER_ONLY.has(k) || (parsed[k] && !parsed.gpu)).map((k) => ({ k, names: SPECS[k].names, group: SPECS[k].group, options: SPEC_OPTIONS[k] || [] })) };
   }
 
   /**
@@ -140,6 +141,21 @@ export class ProductWebController {
       const extra = new Set<string>(EXTRA_KEYS);
       for (const [k, v] of Object.entries(e)) if (SPECS[k] || extra.has(k)) out[k] = String(v ?? '').trim().slice(0, k === '_other' ? 300 : 80);
       set.spec_edit = out;
+    }
+    // English name (names-en.ts): typed by a person → kept (AI never overwrites it); empty → removed, the AI translates it again
+    if (b.nameEn !== undefined) {
+      const en = String(b.nameEn ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
+      const [old] = await this.ds.query(`SELECT name, by FROM product_names_en WHERE product_id = $1`, [id]);
+      if (en !== (old?.by === 'ai' ? '' : old?.name || '') || (en && old?.name !== en)) {
+        if (en) await this.ds.query(`INSERT INTO product_names_en (product_id, src, name, by) VALUES ($1, $2, $3, 'admin')
+          ON CONFLICT (product_id) DO UPDATE SET src = $2, name = $3, by = 'admin', updated_at = now()`, [id, p.name, en]);
+        else if (old?.by !== 'ai') await this.ds.query(`DELETE FROM product_names_en WHERE product_id = $1`, [id]);
+        if (en !== (old?.name || '') && (en || old?.by !== 'ai')) {
+          await this.ds.query(`INSERT INTO change_log (entity, action, external_id, name, changes) VALUES ('product_web', 'updated', $1, $2, $3)`,
+            [p.external_id, p.name, JSON.stringify({ name_en: [old?.name ?? null, en || null], by: [null, req.user?.email ?? 'admin'] })]);
+        }
+        revalidateSite(['products']);
+      }
     }
     const cols = Object.keys(set);
     if (!cols.length) return { ok: true };

@@ -1,6 +1,6 @@
 /** /brands (+ /ru, /en): every brand with products in stock, A–Z, logo + count (template brand.html without ?b). */
 import type { Metadata } from 'next';
-import { href, t, type Lang } from '@/lib/i18n';
+import { href, t, type Lang, productsWord } from '@/lib/i18n';
 import { getBrands } from '@/lib/brands';
 import { Icon } from '@/components/Icon';
 import { BrandLogo } from '@/components/brand/BrandLogo';
@@ -34,7 +34,7 @@ export default async function BrandsPage({ params }: P) {
       <div className="br-grid">
         {brands.map((b) => (
           <a key={b.slug} className="sp-card br-t" data-n={b.name.toLowerCase()} href={href(lang, `/brand/${b.slug}`)}>
-            <BrandLogo name={b.name} /><b>{b.name}</b><small>{b.n} {t(lang, 'products')}</small>
+            <BrandLogo name={b.name} /><b>{b.name}</b><small>{b.n} {productsWord(lang, b.n)}</small>
           </a>
         ))}
       </div>

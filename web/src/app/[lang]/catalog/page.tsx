@@ -3,7 +3,7 @@ import { getByCodes, getCategories, getHomeBlocks, getProducts, type ProductCard
 import { ProductCard } from '@/components/ProductCard';
 import { brandSlug } from '@/lib/brands';
 import { pageUrl } from '@/lib/pages';
-import { href, isLang, pick, t, type Lang } from '@/lib/i18n';
+import { href, isLang, pick, t, type Lang, productsWord } from '@/lib/i18n';
 import { Icon } from '@/components/Icon';
 
 /** /catalog — every catalog section with its groups (from the admin "Категории сайта"), in-stock counts from the API. */
@@ -27,7 +27,7 @@ const TX: Record<string, L3> = {
   eye: ['LED Computers · 20+ տարի', 'LED Computers · 20+ лет', 'LED Computers · 20+ years'],
   h: ['Ամեն ինչ համակարգչի համար՝ մեկ վայրում', 'Всё для компьютера — в одном месте', 'Everything for your computer, in one place'],
   p: ['Համակարգիչներ, նոութբուքեր, համալրող սարքեր և պարագաներ՝ առկա պահեստում, պաշտոնական երաշխիքով և արագ առաքմամբ Երևանում։', 'Компьютеры, ноутбуки, комплектующие и периферия — в наличии на складе, с официальной гарантией и быстрой доставкой по Еревану.', 'Computers, laptops, components and peripherals — in stock, with official warranty and fast delivery in Yerevan.'],
-  inStock: ['ապրանք առկա է', 'товаров в наличии', 'products in stock'],
+  inStock: ['ապրանք առկա է', 'товаров в наличии', 'products in stock'],
   brands: ['բրենդ', 'брендов', 'brands'],
   cats: ['կատեգորիա', 'категорий', 'categories'],
   top: ['Լավագույն առաջարկներ', 'Лучшие предложения', 'Top picks'],
@@ -97,7 +97,7 @@ export default async function CatalogPage({ params }: P) {
             <aside className="cg">
               <a className="cg-h" href={href(lang, `/${c.s}`)}>
                 <span className="cg-ic"><Icon name={c.i || 'pc'} /></span>
-                <span className="cg-t"><b>{pick(c.n, lang)}</b><small>{c.k ? `${c.k} ${t(lang, 'products')}` : ' '}</small></span>
+                <span className="cg-t"><b>{pick(c.n, lang)}</b><small>{c.k ? `${c.k} ${productsWord(lang, c.k)}` : ' '}</small></span>
                 <span className="cg-go" aria-hidden>→</span>
               </a>
               <ul className="cg-l">

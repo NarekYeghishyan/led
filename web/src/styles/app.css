@@ -563,3 +563,17 @@ s.lyw{color:var(--muted);font-weight:400;font-size:12px}
   .sp-f>.sp-gal{display:block;position:relative;min-width:0;margin-bottom:12px}
 }
 @media (max-width:600px){.sp-fgrid{grid-template-columns:minmax(0,1fr)!important}}
+/* footer: social buttons are links (QA BUG-06) */
+.soc a{text-decoration:none;color:inherit}
+.soc a:nth-child(1) span:hover{background:#1877F2;box-shadow:0 8px 20px rgba(24,119,242,.45)}
+.soc a:nth-child(2) span:hover{background:linear-gradient(45deg,#F58529,#DD2A7B,#8134AF);box-shadow:0 8px 20px rgba(221,42,123,.45)}
+.soc a:nth-child(3) span:hover{background:#FF0000;box-shadow:0 8px 20px rgba(255,0,0,.4)}
+.soc a:nth-child(4) span:hover{background:#25D366;box-shadow:0 8px 20px rgba(37,211,102,.45)}
+.soc a:nth-child(5) span:hover{background:#7360F2;box-shadow:0 8px 20px rgba(115,96,242,.45)}
+a.ft-l{color:inherit;text-decoration:none}
+a.ft-l:hover{text-decoration:underline}
+/* info forms (contacts…): columns may shrink, inputs fill their column — the right column ran past the card (QA BUG-02) */
+.ip-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ip-form label{min-width:0}
+.ip-form input,.ip-form select,.ip-form textarea{width:100%;min-width:0;box-sizing:border-box}
+@media (max-width:600px){.ip-form:not(.rg){grid-template-columns:minmax(0,1fr)}}

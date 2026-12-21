@@ -59,7 +59,7 @@ const T = {
   warrantyRet: ['Երաշխիք և վերադարձ', 'Гарантия и возврат', 'Warranty & returns'],
   contactsH: ['Կապ', 'Контакты', 'Contacts'],
   address: ['Երևան, Կիևյան փ. 11‑34', 'Ереван, ул. Киевяна 11‑34', '11‑34 Kievyan St, Yerevan'],
-  hours: ['Երկ–Շբթ 10:00–19:00', 'Пн–Сб 10:00–19:00', 'Mon–Sat 10:00–19:00'],
+  hours: ['Երկ–Ուրբ 10:30–19:30, Շբթ 11:00–16:00', 'Пн–Пт 10:30–19:30, Сб 11:00–16:00', 'Mon–Fri 10:30–19:30, Sat 11:00–16:00'],
   legal: ['© 2026 LED Computers։ Բոլոր գները ներառում են ԱԱՀ։', '© 2026 LED Computers. Все цены указаны с НДС.', '© 2026 LED Computers. All prices include VAT.'],
   madeBy: ['Կայքը ստեղծել է', 'Разработка сайта', 'Website by'],
   home: ['Գլխավոր', 'Главная', 'Home'],
@@ -130,12 +130,12 @@ const T = {
   pkDelivery: ['Առաքում', 'Доставка', 'Delivery'],
   pkDeliveryT: ['Երևանում և ամբողջ Հայաստանում', 'По Еревану и всей Армении', 'In Yerevan and across Armenia'],
   pkPickup: ['Վերցնել խանութից', 'Самовывоз', 'Pick-up'],
-  pkPickupT: ['Կիևյան 11‑34, 10:00–19:00', 'Киевяна 11‑34, 10:00–19:00', '11‑34 Kievyan St, 10:00–19:00'],
+  pkPickupT: ['Կիևյան 11‑34, Երկ–Ուրբ 10:30–19:30, Շբթ 11:00–16:00', 'Киевяна 11‑34, Пн–Пт 10:30–19:30, Сб 11:00–16:00', '11‑34 Kievyan St, Mon–Fri 10:30–19:30, Sat 11:00–16:00'],
   pkWarranty: ['Պաշտոնական երաշխիք', 'Официальная гарантия', 'Official warranty'],
   pkWarrantyT: ['Արտադրողի երաշխիք', 'Гарантия производителя', 'Manufacturer warranty'],
   noWarranty: ['Առանց երաշխիքի', 'Без гарантии', 'Without warranty'],
   pkPay: ['Վճարում', 'Оплата', 'Payment'],
-  pkPayT: ['Կանխիկ, քարտ, Idram, անկանխիկ, ապառիկ', 'Наличные, карта, Idram, безнал, рассрочка', 'Cash, card, Idram, bank transfer, instalments'],
+  pkPayT: ['Կանխիկ, քարտ, անկանխիկ, ապառիկ', 'Наличные, карта, безнал, рассрочка', 'Cash, card, bank transfer, instalments'],
   specsH: ['Բնութագրեր', 'Характеристики', 'Specifications'],
   descH: ['Նկարագրություն', 'Описание', 'Description'],
   similarH: ['Նմանատիպ ապրանքներ', 'Похожие товары', 'Similar products'],
@@ -187,7 +187,7 @@ const T = {
   each: ['հատը', 'за шт.', 'each'],
   dl: ['Ստանալու եղանակը', 'Способ получения', 'Delivery'],
   shipPick: ['Վերցնել խանութից', 'Самовывоз', 'Pick-up'],
-  shipPickS: ['Կիևյան 11‑34, 10:00–19:00', 'Киевяна 11‑34, 10:00–19:00', '11‑34 Kievyan St, 10:00–19:00'],
+  shipPickS: ['Կիևյան 11‑34, Երկ–Ուրբ 10:30–19:30, Շբթ 11:00–16:00', 'Киевяна 11‑34, Пн–Пт 10:30–19:30, Сб 11:00–16:00', '11‑34 Kievyan St, Mon–Fri 10:30–19:30, Sat 11:00–16:00'],
   shipCour: ['Առաքիչ Երևանում', 'Курьер по Еревану', 'Courier, Yerevan'],
   shipCourS: ['Համաձայնեցված օրը', 'В согласованный день', 'On the agreed day'],
   shipReg: ['Ամբողջ Հայաստանով', 'По Армении', 'Across Armenia'],
@@ -233,7 +233,7 @@ const T = {
   gmGo: ['Խաղալ առավելագույնով', 'Играть на максимум', 'Play at max'],
   qkNew: ['Նորույթներ', 'Новинки', 'New'],
   qkNewS: ['Նոր ստացված ապրանքներ', 'Свежие поступления', 'Fresh arrivals'],
-  stInStock: ['ապրանք առկա է', 'товаров в наличии', 'products in stock'],
+  stInStock: ['ապրանք առկա է', 'товаров в наличии', 'products in stock'],
   stBrands: ['բրենդ', 'брендов', 'brands'],
   stCats: ['բաժին', 'разделов', 'categories'],
   tDelivery: ['Առաքում ամբողջ Հայաստանում', 'Доставка по Армении', 'Delivery across Armenia'],
@@ -352,6 +352,13 @@ export function swapName<T>(d: T, lang: Lang): T {
 export const swapHy = <T,>(d: T): T => swapName(d, 'hy');
 /** browser: is this an Armenian page (`<html lang="hy">`)? */
 export const pageHy = () => typeof document !== 'undefined' && document.documentElement.lang === 'hy';
+/** "1 product" / "2 товара" / "5 товаров" — the word after a product count (Armenian has one form) */
+export function productsWord(lang: Lang, n: number) {
+  if (lang === 'hy') return 'ապրանք';
+  if (lang === 'en') return n === 1 ? 'product' : 'products';
+  const a = Math.abs(n) % 100, b = a % 10;
+  return a > 10 && a < 20 ? 'товаров' : b === 1 ? 'товар' : b >= 2 && b <= 4 ? 'товара' : 'товаров';
+}
 /** browser: product names of the page's language */
 export const swapPage = <T,>(d: T): T => {
   const l = typeof document !== 'undefined' ? document.documentElement.lang : 'ru';

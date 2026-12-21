@@ -9,7 +9,7 @@ import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { cache } from 'react';
 import { getCategories, getProducts, NotFound, resolvePath, type ProductList } from '@/lib/api';
-import { href, money, pick, specValue, t, type Lang } from '@/lib/i18n';
+import { href, money, pick, specValue, t, type Lang, productsWord } from '@/lib/i18n';
 import { ProductCard } from '@/components/ProductCard';
 import { Tree } from '@/components/catalog/Tree';
 import { Filters, FiltersButton } from '@/components/catalog/Filters';
@@ -102,7 +102,7 @@ export default async function CategoryPage({ params, searchParams }: P) {
           : <b key={c.url}>{c.name}</b>))}
       </nav>
       <div className="cat-head">
-        <div><h1 id="catTitle">{name}</h1><p><b id="catCount">{data.total}</b> <span>{t(lang, 'products')}</span></p></div>
+        <div><h1 id="catTitle">{name}</h1><p><b id="catCount">{data.total}</b> <span>{productsWord(lang, data.total)}</span></p></div>
       </div>
       <div className="cat-body">
         <Filters lang={lang} base={base} q={q} brands={data.facets.brands} price={data.facets.price} specs={data.facets.specs} sale={data.facets.sale} total={data.total}>

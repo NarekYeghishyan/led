@@ -13,7 +13,7 @@ import { phoneValid } from '@/lib/phone';
 import { TelInput } from '@/components/PhoneMask';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { href, money, type Lang } from '@/lib/i18n';
+import { href, money, t, type Lang } from '@/lib/i18n';
 import { get, set, codeOf, type StoreItem } from '@/lib/store';
 import { api, ApiError, REGIONS } from '@/lib/auth';
 import { pageUrl } from '@/lib/pages';
@@ -44,7 +44,7 @@ const T = {
   city: ['Քաղաք / գյուղ', 'Город / село', 'Town / village'], marz: ['Մարզ', 'Область', 'Province'], adr: ['Փողոց, շենք, բնակարան', 'Улица, дом, квартира', 'Street, building, flat'],
   date: ['Ամսաթիվ', 'Дата', 'Date'], time: ['Ժամ', 'Время', 'Time'], saved: ['Իմ հասցեները', 'Мои адреса', 'My addresses'],
   store: ['LED Computers ցուցասրահ', 'Шоурум LED Computers', 'LED Computers showroom'],
-  storeA: ['Կիևյան 11‑34, Երևան · Երկ–Շբթ 10:30–19:30', 'Киевян 11‑34, Ереван · Пн–Сб 10:30–19:30', '11‑34 Kievyan St, Yerevan · Mon–Sat 10:30–19:30'],
+  storeA: ['Կիևյան 11‑34, Երևան · Երկ–Ուրբ 10:30–19:30, Շբթ 11:00–16:00', 'Киевян 11‑34, Ереван · Пн–Пт 10:30–19:30, Сб 11:00–16:00', '11‑34 Kievyan St, Yerevan · Mon–Fri 10:30–19:30, Sat 11:00–16:00'],
   storeR: ['Մենեջերը կզանգի, երբ պատվերը պատրաստ լինի։', 'Менеджер позвонит, когда заказ будет готов.', 'A manager will call you when the order is ready.'],
   c3: ['Վճարման եղանակը', 'Способ оплаты', 'Payment'],
   cash: ['Կանխիկ', 'Наличными', 'Cash'], cashS: ['Ստանալիս՝ խանութում կամ առաքիչին', 'При получении: в магазине или курьеру', 'On receipt: in store or to the courier'],
@@ -103,7 +103,7 @@ const T = {
   ocName: ['Անուն', 'Имя', 'Name'], ocCmt: ['Մեկնաբանություն', 'Комментарий', 'Comment'], ocGo: ['Սպասում եմ զանգի', 'Жду звонка', 'Call me back'],
   ocAgree: ['Սեղմելով կոճակը՝ համաձայնում եք', 'Нажимая кнопку, вы соглашаетесь с', 'By clicking you agree to the'],
   ocOk: ['Հայտն ընդունված է։', 'Заявка принята!', 'Request received!'], ocOkP: ['Մենեջերը կզանգի', 'Менеджер перезвонит на', 'A manager will call'],
-  ocOkT: ['աշխատանքային ժամերին (Երկ–Շբթ 10:30–19:30)։', 'в рабочее время (Пн–Сб 10:30–19:30).', 'during working hours (Mon–Sat 10:30–19:30).'],
+  ocOkT: ['աշխատանքային ժամերին (Երկ–Ուրբ 10:30–19:30, Շբթ 11:00–16:00)։', 'в рабочее время (Пн–Пт 10:30–19:30, Сб 11:00–16:00).', 'during working hours (Mon–Fri 10:30–19:30, Sat 11:00–16:00).'],
   close: ['Փակել', 'Закрыть', 'Close'], badPhone: ['Մուտքագրեք ճիշտ հեռախոսահամար', 'Введите правильный номер телефона', 'Enter a valid phone number'],
   // tracking
   tn: ['Պատվերի համար', 'Номер заказа', 'Order number'], tgo: ['Հետևել', 'Отследить', 'Track'],
@@ -253,7 +253,7 @@ export function CheckoutPage({ lang }: { lang: Lang }) {
   if (done) {
     return (
       <>
-        <nav className="crumbs" aria-label="breadcrumb"><a href={href(lang, '/')}>LED</a><span>/</span><b>{L('h')}</b></nav>
+        <nav className="crumbs" aria-label="breadcrumb"><a href={href(lang, '/')}>{t(lang, 'home')}</a><span>/</span><b>{L('h')}</b></nav>
         <div className="sp-card co-done">
           <div className="art"><Icon name="check" /></div>
           <h1>{L('ok')}</h1>
@@ -334,7 +334,7 @@ export function CheckoutPage({ lang }: { lang: Lang }) {
   );
   return (
     <>
-      <nav className="crumbs" aria-label="breadcrumb"><a href={href(lang, '/')}>LED</a><span>/</span><a href={href(lang, '/cart')}>{L('cart')}</a><span>/</span><b>{L('h')}</b></nav>
+      <nav className="crumbs" aria-label="breadcrumb"><a href={href(lang, '/')}>{t(lang, 'home')}</a><span>/</span><a href={href(lang, '/cart')}>{L('cart')}</a><span>/</span><b>{L('h')}</b></nav>
       <div className="sp-head">
         <div><h1><span className="ic"><Icon name="ix-box" /></span>{L('h')}</h1><p>{n} {L('items')} · {money(goods)}</p></div>
         <div className="sp-tools"><div className="sp-steps">
@@ -482,7 +482,7 @@ export function OneClick({ lang }: { lang: Lang }) {
   const box = (
     <div className="oc open" role="dialog" aria-modal="true" onMouseDown={(e) => { if (e.target === e.currentTarget) setSt(null); }}>
       <div className="oc-box">
-        <button className="oc-x" type="button" aria-label={L('close')} onClick={() => setSt(null)}>✕</button>
+        <button className="oc-x" type="button" aria-label={L('close')} onClick={() => setSt(null)}>×</button>
         {done ? (
           <div className="oc-ok">
             <div className="art"><Icon name="check" /></div>
@@ -566,7 +566,7 @@ export function PayResult({ lang }: { lang: Lang }) {
       setBusy(false);
     }
   };
-  const crumbs = <nav className="crumbs" aria-label="breadcrumb"><a href={href(lang, '/')}>LED</a><span>/</span><b>{L('pay')}</b></nav>;
+  const crumbs = <nav className="crumbs" aria-label="breadcrumb"><a href={href(lang, '/')}>{t(lang, 'home')}</a><span>/</span><b>{L('pay')}</b></nav>;
   if (state === 'load' || (state === 'wait' && d?.payStatus === 'pending')) {
     return <>{crumbs}<div className="sp-card co-done"><div className="art pay-wait"><Icon name="clock" /></div><h1>{L('payWait')}</h1></div></>;
   }

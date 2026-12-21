@@ -6,7 +6,7 @@
  */
 import type { Metadata } from 'next';
 import { getProducts, type ProductList } from '@/lib/api';
-import { href, money, pick, specValue, t, type Lang } from '@/lib/i18n';
+import { href, money, pick, specValue, t, type Lang, productsWord } from '@/lib/i18n';
 import { ProductCard } from '@/components/ProductCard';
 import { Filters, FiltersButton } from '@/components/catalog/Filters';
 import { Grid, Toolbar } from '@/components/catalog/Toolbar';
@@ -67,7 +67,7 @@ export default async function SearchPage({ params, searchParams }: P) {
       <div className="cat-head">
         <div>
           <h1 id="catTitle">{t(lang, 'searchFor', { q: q.q })}</h1>
-          <p><b id="catCount">{data.total}</b> <span>{t(lang, 'products')}</span>
+          <p><b id="catCount">{data.total}</b> <span>{productsWord(lang, data.total)}</span>
             {fix ? <> · <span>{t(lang, 'showingFix', { fix })}</span></> : null}</p>
         </div>
       </div>

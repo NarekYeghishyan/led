@@ -32,7 +32,7 @@ export function Filters({ lang, base, q, brands, price, specs = [], sale = 0, to
   const sel = new Set(q.brand.map((b) => b.toLowerCase()));
   return (
     <aside className="filters">
-      <div className="flt-hd"><span>{t(lang, 'filters')}</span><button type="button" aria-label={t(lang, 'close')} onClick={closeDrawer}>✕</button></div>
+      <div className="flt-hd"><span>{t(lang, 'filters')}</span><button type="button" aria-label={t(lang, 'close')} onClick={closeDrawer}>×</button></div>
       {children}
       <div className="fh">
         <b>{t(lang, 'filters')}</b>

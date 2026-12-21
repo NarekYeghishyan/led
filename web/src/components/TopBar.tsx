@@ -51,7 +51,7 @@ export function TopBar({ lang }: { lang: Lang }) {
         </div>
       </div>
       <LangSwitch lang={lang} />
-      <div className="pill"><span className="on">֏</span><span>$</span></div>
+      {/* currency switch hidden: prices are only in ֏ (client QA BUG-01) */}
     </div></div>
   );
 }

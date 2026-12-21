@@ -129,7 +129,7 @@ export function CartPage({ lang }: { lang: Lang }) {
           <button className="sp-b big" onClick={() => openOneClick(v, true)}>{t(lang, 'oneClick')}</button>
           <a className="sp-tel" href={`tel:${PHONE}`}><Icon name="call" />010 502-802</a>
           <div className="sp-safe"><Icon name="sp-shield" />{t(lang, 'safe')}</div>
-          <div className="sp-pay"><span>ArCa</span><span>VISA</span><span>Mastercard</span><span>Idram</span></div>
+          <div className="sp-pay"><span>ArCa</span><span>VISA</span><span>Mastercard</span></div>
         </aside>
       </div>
     </>
@@ -232,7 +232,7 @@ export function ComparePage({ lang }: { lang: Lang }) {
               {v.map((x, i) => (
                 <td key={x.id}>
                   <div className="sp-pc" style={{ animationDelay: `${i * 60}ms` }}>
-                    <button className="x" aria-label={t(lang, 'del')} onClick={() => removeWithUndo(lang, 'cmp', x.id)}>✕</button>
+                    <button className="x" aria-label={t(lang, 'del')} onClick={() => removeWithUndo(lang, 'cmp', x.id)}><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
                     <a className="im" href={url(lang, x)}><img src={img(x)} alt="" /></a>
                     <h4><a href={url(lang, x)}>{x.t}</a></h4>
                     <div className="row">

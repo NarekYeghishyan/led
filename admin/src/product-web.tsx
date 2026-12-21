@@ -15,7 +15,7 @@ export interface WebFields { id: number; isVisible: boolean; inPriceList: boolea
   warranty: number | null; categoryWarranty: { months: number; category: string } | null }
 interface SpecKey { k: string; names: [string, string, string]; group: string; options?: string[] }
 type Auto = Record<'_brand' | '_other' | '_barcode' | '_weight' | '_code', string>;
-interface SpecInfo { url: string; autoSlug: string; parsed: Record<string, string>; ai?: Record<string, string>; auto: Auto; keys: SpecKey[] }
+interface SpecInfo { nameEn?: string; nameEnBy?: string | null; url: string; autoSlug: string; parsed: Record<string, string>; ai?: Record<string, string>; auto: Auto; keys: SpecKey[] }
 /** Groups and order of the site's spec table (web product page GROUPS); extra rows = product page rows that are not name specs. */
 const GROUPS: [string, string, string][] = [['main', 'Основные', 'General'], ['cpu', 'Процессор', 'Processor'], ['display', 'Экран', 'Display'],
   ['memory', 'Память и накопитель', 'Memory and storage'], ['graphics', 'Графика', 'Graphics'], ['ports', 'Связь и разъёмы', 'Connectivity'],
@@ -30,6 +30,10 @@ const TX = {
   note: ['Эти поля видит только сайт; данные магазина (Access) не меняются. Пустое поле = текст по умолчанию.', 'Only the website uses these; store data (Access) is not changed. Empty field = default text.'],
   visible: ['Показывать на сайте', 'Show on the website'],
   noList: ['Не показывается на сайте: в Access «Прайс-Лист» = Нет. Включите его в программе магазина — товар вернётся на сайт сам.', 'Not on the website: «Прайс-Лист» is off in Access. Turn it on in the store program and the product comes back by itself.'],
+  nameEn: ['Название на английском (страницы /en)', 'English name (/en pages)'],
+  nameEnAi: ['перевод AI — можно исправить; пусто = AI переведёт снова', 'AI translation — edit it if needed; empty = the AI translates again'],
+  nameEnOwn: ['введено вручную — AI его не меняет', 'typed by hand — the AI keeps it'],
+  nameEnNone: ['ещё нет — AI переведёт в течение 10 минут (только товары в наличии)', 'none yet — the AI translates it within 10 min (in-stock products)'],
   slug: ['URL (slug)', 'URL slug'], slugHint: ['пусто = из названия', 'empty = from the name'], slugNow: ['Сейчас на сайте', 'Live link'],
   warHint: ['своё значение важнее, чем у категории', 'the product’s own value wins over the category’s'],
   promo: ['Специальная цена и скидка', 'Special price and discount'],
@@ -61,6 +65,7 @@ export function ProductWeb({ p, price, onSaved }: { p: WebFields; price: number 
   const [tab, setTab] = useState<L3>('hy');
   const [specs, setSpecs] = useState<SpecInfo | null>(null);
   const [extra, setExtra] = useState('');
+  const [nameEn, setNameEn] = useState<string | null>(null); // null = not touched
   const [specsAll, setSpecsAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(''), [err, setErr] = useState('');
@@ -71,7 +76,7 @@ export function ProductWeb({ p, price, onSaved }: { p: WebFields; price: number 
     setBusy(true); setMsg(''); setErr('');
     try {
       await api(`/admin/products/${p.id}/web`, { method: 'PATCH', body: JSON.stringify({ ...f, oldPrice: f.oldPrice.trim() === '' ? null : Number(f.oldPrice.replace(/\s/g, '')),
-        specialPrice: special || null, ownDiscount: disc || null, promoFrom: f.promoFrom || null, promoTo: f.promoTo || null }) });
+        specialPrice: special || null, ownDiscount: disc || null, ...(nameEn !== null ? { nameEn } : {}), promoFrom: f.promoFrom || null, promoTo: f.promoTo || null }) });
       setMsg(tx('saved')); onSaved?.();
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
@@ -125,6 +130,8 @@ export function ProductWeb({ p, price, onSaved }: { p: WebFields; price: number 
       <label className="check"><input type="checkbox" checked={p.inPriceList && f.isVisible} disabled={!p.inPriceList} onChange={(e) => setF({ ...f, isVisible: e.target.checked })} /> {tx('visible')}</label>
       {!p.inPriceList && <p className="small" style={{ margin: '-4px 0 0', color: 'var(--warn, #B45309)' }}>{tx('noList')}</p>}
       <div className="cu-grid">
+        <label>{tx('nameEn')}<input lang="en" value={nameEn ?? specs?.nameEn ?? ''} placeholder={specs?.nameEn || ''} onChange={(e) => setNameEn(e.target.value)} />
+          {specs && <small className="muted">{(nameEn ?? specs.nameEn) ? (specs.nameEnBy === 'ai' && nameEn === null ? tx('nameEnAi') : tx('nameEnOwn')) : tx('nameEnNone')}</small>}</label>
         <label>{tx('slug')}<input value={f.slug} placeholder={specs?.autoSlug || tx('slugHint')} onChange={(e) => setF({ ...f, slug: e.target.value })} />
           {specs && <small className="muted">{tx('slugNow')}: <a href={specs.url} target="_blank" rel="noreferrer" style={{ wordBreak: 'break-all' }}>{location.origin}{specs.url}</a></small>}</label>
         <label>{tx('old')}<input inputMode="numeric" value={f.oldPrice} onChange={(e) => setF({ ...f, oldPrice: e.target.value })} />

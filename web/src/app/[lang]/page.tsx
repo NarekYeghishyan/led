@@ -8,7 +8,7 @@
  */
 import type { Metadata } from 'next';
 import { getByCodes, getCategories, getCredit, getHomeBlocks, getProducts, type HomeBlocks, type CatNode, type ProductCard as Card, type ProductList } from '@/lib/api';
-import { href, pick, t, type Lang } from '@/lib/i18n';
+import { href, pick, t, type Lang, productsWord } from '@/lib/i18n';
 import { ProductCard, splitName } from '@/components/ProductCard';
 import { Icon } from '@/components/Icon';
 import { pageUrl } from '@/lib/pages';
@@ -123,7 +123,7 @@ export default async function Home({ params }: P) {
         {gaming ? (
           <a className="qk-c sale" href={href(lang, '/computers/gaming')}>
             <i className="qi" dangerouslySetInnerHTML={{ __html: QK_SALE }} />
-            <div className="qx"><b>{pick(gaming.n, lang)}</b><span>{gaming.k ?? 0} {t(lang, 'products')}</span></div>
+            <div className="qx"><b>{pick(gaming.n, lang)}</b><span>{gaming.k ?? 0} {productsWord(lang, gaming.k ?? 0)}</span></div>
             <i className="qa"><Icon name="arrow" /></i>
           </a>
         ) : null}

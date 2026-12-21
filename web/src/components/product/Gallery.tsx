@@ -72,7 +72,7 @@ export function Gallery({ images, alt, placeholder }: { images: string[]; alt: s
       {/* rendered into <body>: inside the gallery the sticky header and the buy box were painted over it */}
       {lb ? createPortal(<div className="lb open" style={{ zIndex: 1000 }} onClick={() => { setLb(false); show(i); }} {...sw}>
         <img src={pics[i]} alt={alt} onClick={(e) => e.stopPropagation()} />
-        <button className="x" aria-label="close">✕</button>
+        <button className="x" aria-label="close">×</button>
         {many ? <>
           <button className="pv" aria-label="prev" onClick={arrow(-1)}>‹</button>
           <button className="nx" aria-label="next" onClick={arrow(1)}>›</button>

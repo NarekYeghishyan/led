@@ -36,7 +36,7 @@ const T: Record<string, [string, string, string]> = {
   contacts: ['Կոնտակտներ', 'Контакты', 'Contacts'], register: ['Գրանցում', 'Регистрация', 'Registration'], login: ['Մուտք', 'Вход', 'Log in'],
   account: ['Անձնական էջ', 'Личный кабинет', 'My account'], forgot: ['Գաղտնաբառի վերականգնում', 'Восстановление пароля', 'Password recovery'],
   track: ['Պատվերի կարգավիճակ', 'Отследить заказ', 'Track order'], home: ['Գլխավոր', 'Главная', 'Home'], info: ['Գնորդներին', 'Покупателям', 'Customers'],
-  q: ['Հարցեր ունե՞ք', 'Остались вопросы?', 'Have a question?'], qd: ['Երկ–Շբթ 10:30–19:30', 'Пн–Сб 10:30–19:30', 'Mon–Sat 10:30–19:30'],
+  q: ['Հարցեր ունե՞ք', 'Остались вопросы?', 'Have a question?'], qd: ['Երկ–Ուրբ 10:30–19:30, Շբթ 11:00–16:00', 'Пн–Пт 10:30–19:30, Сб 11:00–16:00', 'Mon–Fri 10:30–19:30, Sat 11:00–16:00'],
 };
 const IC: Record<InfoKey, string> = { credit: 'card', about: 'store', buy: 'cart', order: 'ix-box', pay: 'ix-wallet', delivery: 'truck', warranty: 'shield',
   exchange: 'ix-ref', contacts: 'pin', register: 'user', login: 'shield', account: 'user', forgot: 'shield', track: 'truck' };
