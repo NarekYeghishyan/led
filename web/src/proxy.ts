@@ -58,5 +58,5 @@ export async function proxy(req: NextRequest) {
 
 export const config = {
   // not for Next's own files, the API or images
-  matcher: ['/((?!_next|api|internal|img|robots.txt|sitemap.xml).*)'],
+  matcher: ['/((?!_next|api|internal|img|brand-logos|robots.txt|sitemap.xml).*)'],
 };

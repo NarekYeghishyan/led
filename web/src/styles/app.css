@@ -580,3 +580,7 @@ a.ft-l:hover{text-decoration:underline}
 /* QA BUG-11: floating call button must not sit on content — room under the footer, smaller on phones */
 footer{padding-bottom:96px}
 @media (max-width:760px){.fab{right:14px;bottom:14px}.fab-btn{width:50px;height:50px}.fab-btn svg.i{width:22px;height:22px}footer{padding-bottom:80px}}
+/* Brand logo files (home "Brands"): grey like the drawn logos, own colours on hover; white logos stay a dark silhouette */
+.brands .br-img{max-width:120px;max-height:34px;object-fit:contain;filter:brightness(0);opacity:.38;transition:filter .15s,opacity .15s}
+.brands a:hover .br-img{filter:none;opacity:1}.brands a:hover .br-img.w{filter:brightness(0);opacity:.85}
+.br-lg.br-im{display:inline-flex;align-items:center;justify-content:center}.br-lg.br-im img{max-width:100%;max-height:100%;object-fit:contain}.br-lg.br-im img.w{filter:brightness(0);opacity:.85}

@@ -13,6 +13,7 @@ import { ProductCard, splitName } from '@/components/ProductCard';
 import { Icon } from '@/components/Icon';
 import { pageUrl } from '@/lib/pages';
 import { BestTabs, CreditCalc, TopBuilds, GamingCard, HeroSlider, type Slide } from '@/components/home/HomeClient';
+import { IMG_LOGOS } from '@/components/brand/BrandLogo';
 import { BRAND_LOGOS, CHAIN, QK_NEW, QK_SALE } from '@/components/home/art';
 import { getBuilds } from '@/lib/builds';
 import { brandSlug } from '@/lib/brands';
@@ -214,7 +215,9 @@ export default async function Home({ params }: P) {
               const logo = BRAND_LOGOS[b.v.toLowerCase()];
               return (
                 <a key={b.v} href={href(lang, `/brand/${brandSlug(b.v)}`)} style={{ ['--bc' as string]: logo?.[0] ?? '#16243B' }} title={`${b.v} · ${b.n}`}>
-                  {logo ? <span style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: logo[1] }} /> : <b className="br-txt">{b.v}</b>}
+                  {logo ? <span style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: logo[1] }} />
+                    : IMG_LOGOS[b.v.toLowerCase()] ? <img className={`br-img${IMG_LOGOS[b.v.toLowerCase()][1] ? ' w' : ''}`} src={`/brand-logos/${IMG_LOGOS[b.v.toLowerCase()][0]}`} alt={b.v} loading="lazy" />
+                    : <b className="br-txt">{b.v}</b>}
                   <span>{b.v}</span>
                 </a>
               );
