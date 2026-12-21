@@ -1,3 +1,4 @@
+import { AdminAlertsController, AdminAlertsService } from './admin-alerts';
 import 'reflect-metadata';
 import { Controller, Get, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
@@ -79,8 +80,8 @@ class HealthController {
     TypeOrmModule.forFeature([AdminUser]),
     JwtModule.register({ secret: process.env.JWT_SECRET, signOptions: { expiresIn: '12h' } }),
   ],
-  controllers: [HealthController, AuthController, SyncController, AdminController, ImportController, CustomersController, ShopController, PhotosController, SiteCategoriesController, SiteCategoriesPublicController, SiteIconsController, ProductCategoriesController, PhotoBatchController, StorefrontController, ProductWebController, SiteBlocksController, SiteBlocksPublicController, OrdersPublicController, OrdersAdminController, StaffController, TelegramController, PaymentsPublicController, PaymentsAdminController, SpecReportController, SpecConfigController, AiTextsController, DiscountsController, CompatAiController, LoyaltyPublicController, LoyaltyAdminController, LoginLogController, DashboardController],
-  providers: [AuthService, SyncService, ApiKeyGuard, JwtGuard, CustomerGuard, ProductCategoriesService, PhotoBatchService, StorefrontController, TelegramService, PaymentService, LogCleanupService, DiscountsService, SeoTextsService, CompatAiService, LoyaltyService],
+  controllers: [HealthController, AuthController, SyncController, AdminController, ImportController, CustomersController, ShopController, PhotosController, SiteCategoriesController, SiteCategoriesPublicController, SiteIconsController, ProductCategoriesController, PhotoBatchController, StorefrontController, ProductWebController, SiteBlocksController, SiteBlocksPublicController, OrdersPublicController, OrdersAdminController, StaffController, TelegramController, PaymentsPublicController, PaymentsAdminController, SpecReportController, SpecConfigController, AiTextsController, DiscountsController, CompatAiController, LoyaltyPublicController, LoyaltyAdminController, LoginLogController, DashboardController, AdminAlertsController],
+  providers: [AuthService, SyncService, ApiKeyGuard, JwtGuard, CustomerGuard, ProductCategoriesService, PhotoBatchService, StorefrontController, TelegramService, PaymentService, LogCleanupService, DiscountsService, SeoTextsService, CompatAiService, LoyaltyService, AdminAlertsService],
 })
 class AppModule {}
 

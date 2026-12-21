@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
 import { useI18n } from './i18n';
+import { AdminAlerts } from './admin-alerts';
 
 type Chat = { id: string; title: string };
 interface S { hasToken: boolean; tokenHint: string; botName: string; enabled: boolean; chats: Chat[]; lastError: { at: string; message: string } | null }
@@ -104,6 +105,7 @@ export function TelegramPage() {
       ) : null}
 
       {s.lastError ? <p className="muted small">{tx('lastErr')}: {new Date(s.lastError.at).toLocaleString()} — {s.lastError.message}</p> : null}
+      <AdminAlerts />
     </>
   );
 }
