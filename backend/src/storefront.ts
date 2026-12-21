@@ -351,6 +351,18 @@ export class StorefrontController {
     return [...n.values()].sort((a, b) => b.n - a.n).slice(0, 12);
   }
 
+  /** GET /api/shop/rate → latest USD rate in Access `Курсы` (КодВалюты 1 = USD, newest operation) for the header's ֏ / $ switch.
+   *  Display only: prices, orders and payment stay in ֏. */
+  @Get('rate')
+  @Header('Cache-Control', 'public, max-age=300')
+  async rate() {
+    const [r] = await this.ds.query(
+      `SELECT (data->>'Курс')::float AS usd, (data->>'Дата')::date::text AS date FROM mirror_rows
+       WHERE tbl = 'Курсы' AND deleted_at IS NULL AND data->>'КодВалюты' = '1' AND (data->>'Курс')::float > 0
+       ORDER BY (data->>'Дата')::timestamp DESC, key::int DESC LIMIT 1`);
+    return { usd: r?.usd ?? null, date: r?.date ?? null };
+  }
+
   /** GET /api/shop/suggest?q= → header dropdown: { total, fix, cats (top 4), items (top 5 cards) }. Same matching as the list. */
   @Get('suggest')
   @Header('Cache-Control', 'public, max-age=30')

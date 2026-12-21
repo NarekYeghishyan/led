@@ -2,6 +2,7 @@
 /** Top bar: tagline, Instalments · About · Help ▾ · Contacts , phone list, language, currency. */
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
+import { Currency } from './Currency';
 import { LANGS, t, type Lang } from '@/lib/i18n';
 import { Icon } from './Icon';
 import { pageUrl } from '@/lib/pages';
@@ -51,7 +52,7 @@ export function TopBar({ lang }: { lang: Lang }) {
         </div>
       </div>
       <LangSwitch lang={lang} />
-      {/* currency switch hidden: prices are only in ֏ (client QA BUG-01) */}
+      <Currency />{/* ֏ / $ by the Access Курсы rate (Currency.tsx) */}
     </div></div>
   );
 }
