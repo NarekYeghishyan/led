@@ -61,7 +61,7 @@ function StickyBar({ lang, item, onAdd }: { lang: Lang; item: StoreItem; onAdd: 
   return createPortal(
     <div className={`sbar${show ? ' show' : ''}`}>
       <div className="wrap">
-        {item.img ? <img src={item.img} alt="" /> : null}
+        {item.img ? <img src={item.img} alt={item.t} /> : null}
         <div className="t"><b>{item.t}</b><span>{t(lang, 'inStockLong')}</span></div>
         <div className="p"><b>{money(item.p)}</b></div>
         <button className="addc" onClick={onAdd}><Icon name="cart" /><span>{t(lang, 'addCart')}</span></button>

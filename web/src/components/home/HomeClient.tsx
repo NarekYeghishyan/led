@@ -95,7 +95,7 @@ export function HeroSlider({ lang, slides }: { lang: Lang; slides: Slide[] }) {
           <a key={x.url} className="sl-card" href={x.url} data-p={pos(k)} data-k={k} aria-label={x.title}
             style={k === cur && tilt ? { ['--tilt' as string]: tilt } : undefined}
             >
-            <img src={x.img} className="cover" alt="" />
+            <img src={x.img} className="cover" alt={x.title} />
           </a>
         ))}
       </div>

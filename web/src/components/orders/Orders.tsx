@@ -409,7 +409,7 @@ export function CheckoutPage({ lang }: { lang: Lang }) {
         <aside className="sp-card sp-side">
           <h3 style={{ display: 'flex', justifyContent: 'space-between' }}>{L('inOrder')} <a href={href(lang, '/cart')} style={{ fontSize: 13.5, color: 'var(--blue-600)' }}>{L('edit')}</a></h3>
           <div className="co-its">
-            {cart.map((x) => <div key={x.id}><span className="im"><img src={x.img || '/img/placeholder/default.svg'} alt="" /><i>{x.q || 1}</i></span><span className="nm">{x.t}</span><b>{qp(x) < x.p ? <><s className="lyw">{money(x.p * (x.q || 1))}</s> </> : null}{money(qp(x) * (x.q || 1))}</b></div>)}
+            {cart.map((x) => <div key={x.id}><span className="im"><img src={x.img || '/img/placeholder/default.svg'} alt={x.t} /><i>{x.q || 1}</i></span><span className="nm">{x.t}</span><b>{qp(x) < x.p ? <><s className="lyw">{money(x.p * (x.q || 1))}</s> </> : null}{money(qp(x) * (x.q || 1))}</b></div>)}
           </div>
           <div className="sp-ln"><span>{L('goods')} ({n})</span><b>{money(goods)}</b></div>
           <StatusLine lang={lang} quote={quote} guest={!u && !loggedIn()} />
@@ -498,7 +498,7 @@ export function OneClick({ lang }: { lang: Lang }) {
             <div className="oc-hd"><h3><span className="ic"><Icon name="call" /></span>{L('ocH')}</h3><p>{L('ocP')}</p></div>
             <div className="oc-its">
               {st.items.map((x, i) => (
-                <div className="oc-it" key={x.id}><img src={x.img || '/img/placeholder/default.svg'} alt="" />
+                <div className="oc-it" key={x.id}><img src={x.img || '/img/placeholder/default.svg'} alt={x.t} />
                   <div><span className="nm">{x.t}</span><small>{money(x.p)}</small><br />
                     <span className="oc-q"><button type="button" onClick={() => q(i, -1)}>−</button><span>{x.q || 1}</span><button type="button" onClick={() => q(i, 1)}>+</button></span></div>
                   <b>{money(x.p * (x.q || 1))}</b></div>

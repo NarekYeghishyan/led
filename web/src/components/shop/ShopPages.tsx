@@ -85,7 +85,7 @@ export function CartPage({ lang }: { lang: Lang }) {
           <div className="sp-card sp-list">
             {v.map((x) => (
               <div className="sp-row" key={x.id}>
-                <a className="im" href={url(lang, x)}><img src={img(x)} alt="" /></a>
+                <a className="im" href={url(lang, x)}><img src={img(x)} alt={x.t} /></a>
                 <div>
                   <span className="sp-ok">● {t(lang, 'inStockLong')}</span>
                   <h4><a href={url(lang, x)}>{x.t}</a></h4>
@@ -163,7 +163,7 @@ export function FavPage({ lang }: { lang: Lang }) {
             onClick={(e) => { if (!(e.target as HTMLElement).closest('button')) { if (e.ctrlKey || e.metaKey) open(url(lang, x), '_blank'); else location.href = url(lang, x); } }}>
             <button className="ht" aria-label={t(lang, 'del')} onClick={() => removeWithUndo(lang, 'fav', x.id)}><Icon name="heart" /></button>
             <button className={`cb${cmp.has(x.id) ? ' on' : ''}`} aria-label={t(lang, 'compareBtn')} onClick={() => toggle('cmp', x)}><Icon name="cmp" /></button>
-            <div className="im"><img src={img(x)} alt="" /></div>
+            <div className="im"><img src={img(x)} alt={x.t} /></div>
             <CartGal x={x} href={url(lang, x)} />
             <span className="sp-ok">● {t(lang, 'inStockLong')}</span>
             <h4>{x.t}</h4>
@@ -233,7 +233,7 @@ export function ComparePage({ lang }: { lang: Lang }) {
                 <td key={x.id}>
                   <div className="sp-pc" style={{ animationDelay: `${i * 60}ms` }}>
                     <button className="x" aria-label={t(lang, 'del')} onClick={() => removeWithUndo(lang, 'cmp', x.id)}><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
-                    <a className="im" href={url(lang, x)}><img src={img(x)} alt="" /></a>
+                    <a className="im" href={url(lang, x)}><img src={img(x)} alt={x.t} /></a>
                     <h4><a href={url(lang, x)}>{x.t}</a></h4>
                     <div className="row">
                       <div><b>{money(x.p)}</b></div>
@@ -285,7 +285,7 @@ function CartGal({ x, href }: { x: StoreItem; href: string }) {
   return (
     <div className="sp-gal">
       <div className="sp-gal-t" ref={trk} onScroll={(e) => { const el = e.currentTarget; setI(Math.round(el.scrollLeft / Math.max(1, el.clientWidth))); }}>
-        {list.map((src, k) => <a key={k} href={href}><img src={src} alt="" loading={k ? 'lazy' : undefined} /></a>)}
+        {list.map((src, k) => <a key={k} href={href}><img src={src} alt={k ? `${x.t} — ${k + 1}` : x.t} loading={k ? 'lazy' : undefined} /></a>)}
       </div>
       {list.length > 1 ? <div className="sp-gal-d">{list.map((_, k) => <button key={k} aria-label={String(k + 1)} className={k === i ? 'on' : ''} onClick={() => go(k)} />)}</div> : null}
     </div>

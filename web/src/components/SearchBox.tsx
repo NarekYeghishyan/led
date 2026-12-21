@@ -100,7 +100,7 @@ export function SearchBox({ lang, initial = '' }: { lang: Lang; initial?: string
               <h6><span>{t(lang, 'productsH')}</span></h6>
               {data.items.map((p) => (
                 <a key={p.code} data-k={k++} href={href(lang, `/product/${p.slug}`)} onClick={() => rememberSearch(v)}>
-                  <img src={p.image || `/img/placeholder/${p.section || 'default'}.svg`} alt="" />
+                  <img src={p.image || `/img/placeholder/${p.section || 'default'}.svg`} alt={p.name} />
                   <span className="nm"><Hl text={p.name.replace(/\s*\(.*$/, '')} q={data.fix || v} /><small>{p.name.match(/\((.*)\)?$/)?.[1]?.replace(/\)$/, '') || ''}</small></span>
                   <b>{money(p.price)}</b>
                 </a>

@@ -577,3 +577,6 @@ a.ft-l:hover{text-decoration:underline}
 .ip-form label{min-width:0}
 .ip-form input,.ip-form select,.ip-form textarea{width:100%;min-width:0;box-sizing:border-box}
 @media (max-width:600px){.ip-form:not(.rg){grid-template-columns:minmax(0,1fr)}}
+/* QA BUG-11: floating call button must not sit on content — room under the footer, smaller on phones */
+footer{padding-bottom:96px}
+@media (max-width:760px){.fab{right:14px;bottom:14px}.fab-btn{width:50px;height:50px}.fab-btn svg.i{width:22px;height:22px}footer{padding-bottom:80px}}

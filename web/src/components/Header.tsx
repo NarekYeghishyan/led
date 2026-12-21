@@ -129,7 +129,7 @@ export function Header({ lang, cats, extras }: { lang: Lang; cats: CatNode[]; ex
                   <div id="megaHot">
                     {(ex?.hot ?? []).map((p, k) => (
                       <a key={p.code} className="mh" href={href(lang, `/product/${p.slug}`)} style={{ animationDelay: `${k * 50}ms` }}>
-                        <div className="im">{p.image ? <img src={p.image} alt="" loading="lazy" /> : <Icon name={sec.i || 'pc'} />}</div>
+                        <div className="im">{p.image ? <img src={p.image} alt={p.name} loading="lazy" /> : <Icon name={sec.i || 'pc'} />}</div>
                         <span>{p.name}</span><b>{money(p.price)}</b>
                       </a>
                     ))}
