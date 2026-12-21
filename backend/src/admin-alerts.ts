@@ -30,7 +30,8 @@ type State = {
   seen?: Record<string, number>;      // not-ready product id → first seen (ms)
   told?: number[];                    // not-ready product ids already reported
   init?: boolean;                     // first not-ready run done
-  orders?: number[]; pays?: number[]; // order ids already reported (waiting / payment review)
+  orders?: number[]; pays?: number[];
+  photoRev?: number[]; catRev?: number[]; // review ids already reported // order ids already reported (waiting / payment review)
   loginId?: number;                   // last login_log id looked at
   daily?: string;                     // last summary date (Yerevan)
   down?: Record<string, number>;      // component → down since (ms)
@@ -40,6 +41,8 @@ type State = {
 /** Event keys, group, default on/off, RU/EN labels for the admin page. */
 export const EVENTS: { key: string; group: string; on: boolean; ru: string; en: string }[] = [
   { key: 'not_ready', group: 'catalog', on: true, ru: 'Новые товары в наличии, не готовые к показу (нет цены / прайс-листа / категории / фото / описания)', en: 'New in-stock products not ready for the site (no price / price list / category / photo / description)' },
+  { key: 'photo_review', group: 'catalog', on: true, ru: 'AI нашёл фото, нужно подтвердить («Фото товаров (AI)» → на проверку)', en: 'AI found photos that need your confirmation (AI photos → review)' },
+  { key: 'cat_review', group: 'catalog', on: true, ru: 'AI предложил категорию, нужно подтвердить («Привязка товаров» → AI на проверку)', en: 'AI suggested a category that needs your confirmation (Product placement → review)' },
   { key: 'ai_paused', group: 'catalog', on: true, ru: 'AI-подбор фото остановлен (закончился баланс OpenAI или AI выключен)', en: 'AI photo queue paused (OpenAI credit ran out or AI is off)' },
   { key: 'api_down', group: 'system', on: true, ru: 'API (сервер сайта) не отвечает / снова работает — отправляет сторож на сервере', en: 'API (site backend) down / back — sent by the server watchdog' },
   { key: 'web', group: 'system', on: true, ru: 'Сайт (витрина) недоступен / снова работает', en: 'Storefront down / back up' },
@@ -199,6 +202,7 @@ export class AdminAlertsService implements OnApplicationBootstrap, OnApplication
       await this.disk(s);
       await this.notReady(s);
       await this.orders(s);
+      await this.reviews(s);
       await this.logins(s);
       if (this.photos.paused && this.due(`ai_paused:${this.photos.paused.slice(0, 40)}`, 24 * 60 * MIN))
         await this.send('ai_paused', `⏸ AI-подбор фото остановлен:\n${esc(this.photos.paused.slice(0, 300))}\n<a href="${site()}/admin/photo-batch">Фото товаров (AI)</a>`, s);
@@ -253,6 +257,33 @@ export class AdminAlertsService implements OnApplicationBootstrap, OnApplication
       if (await this.send('not_ready', L.join('\n'), s) || !this.on(s, 'not_ready')) for (const r of fresh) told.add(r.id);
     }
     this.st.told = [...told];
+  }
+
+  /** AI results waiting for a person: photo jobs in review, category suggestions below the auto-apply level (in-stock only). */
+  private async reviews(s: Settings) {
+    const photo: { id: number; code: number; name: string }[] = await this.ds.query(`
+      SELECT p.id, p.external_id AS code, p.name FROM product_photo_jobs j JOIN products p ON p.id = j.product_id
+      WHERE j.status = 'review' AND p.deleted_at IS NULL AND p.quantity > 0 ORDER BY j.id`);
+    const cat: { id: number; code: number; name: string; cat: string | null; conf: number | null }[] = await this.ds.query(`
+      SELECT p.id, p.external_id AS code, p.name, k.name_ru AS cat, a.confidence AS conf FROM product_ai_categories a
+      JOIN products p ON p.id = a.product_id LEFT JOIN site_categories k ON k.id = a.site_category_id
+      WHERE a.status = 'pending' AND p.deleted_at IS NULL AND p.quantity > 0 ORDER BY a.confidence DESC NULLS LAST`);
+    const run = async (key: string, rows: typeof photo, prev: number[] | undefined, title: string, link: string, line: (r: any) => string) => {
+      const told = new Set(prev || []);
+      const fresh = rows.filter((r) => !told.has(r.id));
+      if (fresh.length) {
+        const L = [`${title}: <b>${fresh.length}</b> новых (всего ждут: ${rows.length})`, ''];
+        for (const r of fresh.slice(0, 15)) L.push(line(r));
+        if (fresh.length > 15) L.push(`… и ещё ${fresh.length - 15}`);
+        L.push('', `<a href="${site()}${link}">Открыть и подтвердить</a>`);
+        await this.send(key, L.join('\n'), s);
+      }
+      return rows.map((r) => r.id); // forget the ones handled, keep the waiting ones
+    };
+    this.st.photoRev = await run('photo_review', photo, this.st.photoRev, '🖼 <b>AI нашёл фото — нужно подтвердить</b>', '/admin/photo-batch',
+      (r) => `• <a href="${site()}/admin/products/${r.id}">#${r.code}</a> ${esc(String(r.name).slice(0, 70))}`);
+    this.st.catRev = await run('cat_review', cat, this.st.catRev, '🗂 <b>AI предложил категорию — нужно подтвердить</b>', '/admin/product-categories?view=pending',
+      (r) => `• <a href="${site()}/admin/products/${r.id}">#${r.code}</a> ${esc(String(r.name).slice(0, 60))}${r.cat ? ` → <i>${esc(r.cat)}</i>` : ''}${r.conf != null ? ` (${Math.round(Number(r.conf))} %)` : ''}`);
   }
 
   private async orders(s: Settings) {
@@ -316,7 +347,9 @@ export class AdminAlertsService implements OnApplicationBootstrap, OnApplication
           COUNT(*) FILTER (WHERE p.quantity > 0 AND jsonb_array_length(COALESCE(p.images, '[]')) = 0)::int AS "noPhoto",
           COUNT(*) FILTER (WHERE p.quantity > 0 AND ${BASE_PRICE} = 0)::int AS "noPrice",
           COUNT(*) FILTER (WHERE p.quantity > 0 AND NOT EXISTS (SELECT 1 FROM product_site_categories x WHERE x.product_id = p.id))::int AS "noCat",
-          (SELECT COUNT(*)::int FROM customers WHERE registered_at > now() - interval '1 day') AS reg
+          (SELECT COUNT(*)::int FROM customers WHERE registered_at > now() - interval '1 day') AS reg,
+          (SELECT COUNT(*)::int FROM product_photo_jobs j JOIN products x ON x.id = j.product_id WHERE j.status = 'review' AND x.quantity > 0 AND x.deleted_at IS NULL) AS "photoRev",
+          (SELECT COUNT(*)::int FROM product_ai_categories a JOIN products x ON x.id = a.product_id WHERE a.status = 'pending' AND x.quantity > 0 AND x.deleted_at IS NULL) AS "catRev"
         FROM products p WHERE p.deleted_at IS NULL AND p.is_visible AND NOT p.discontinued`),
     ]);
     const down = Object.keys(this.st.down || {});
@@ -324,6 +357,7 @@ export class AdminAlertsService implements OnApplicationBootstrap, OnApplication
       `🛒 Заказов: <b>${o.n}</b> на ${fmt(o.sum)}${o.cancelled ? ` (отменено ${o.cancelled})` : ''}`,
       `📥 Сейчас: новых ${c.new}, в работе ${c.work}`,
       `👤 Новых регистраций за сутки: ${n.reg}`,
+      `🤖 Ждут подтверждения: фото AI ${n.photoRev} · категории AI ${n.catRev}`,
       `📦 В наличии без фото: ${n.noPhoto} · без цены: ${n.noPrice} · без категории: ${n.noCat}`,
       down.length ? `🔴 Не работает: ${down.join(', ')}` : '🟢 Все системы работают',
       '', `<a href="${site()}/admin/">Открыть админку</a>`];

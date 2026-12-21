@@ -67,7 +67,7 @@ export class DashboardController {
           COUNT(*) FILTER (WHERE ${SELLABLE} AND ${ON_SALE})::int AS "onSale",
           COUNT(*) FILTER (WHERE p.deleted_at IS NULL AND p.created_at > now() - interval '7 days')::int AS "new7",
           (SELECT COUNT(*)::int FROM product_photo_jobs j WHERE j.status = 'review') AS "photoReview",
-          (SELECT COUNT(*)::int FROM product_ai_categories a WHERE a.status = 'pending') AS "catReview"
+          (SELECT COUNT(*)::int FROM product_ai_categories a JOIN products x ON x.id = a.product_id WHERE a.status = 'pending' AND x.quantity > 0 AND x.deleted_at IS NULL) AS "catReview"
         FROM products p`),
       q(`SELECT COUNT(*)::int AS total,
           COUNT(*) FILTER (WHERE registered_at > now() - interval '7 days')::int AS "new7",

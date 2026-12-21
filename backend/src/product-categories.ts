@@ -465,7 +465,7 @@ export class ProductCategoriesController {
         COUNT(*) FILTER (WHERE f_st AND f_manual)::int AS "manual",
         COUNT(*) FILTER (WHERE f_st AND f_ai)::int AS "aiCount",
         COUNT(*) FILTER (WHERE f_st AND f_rule AND NOT f_manual)::int AS "rule",
-        COUNT(*) FILTER (WHERE f_status = 'pending')::int AS "pending",
+        COUNT(*) FILTER (WHERE f_st AND f_status = 'pending')::int AS "pending",
         (SELECT MAX(checked_at) FROM product_ai_categories) AS "aiLastAt"
       FROM pp`);
     const waitingAi = (await this.svc.candidates()).length;
