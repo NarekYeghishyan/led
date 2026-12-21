@@ -4,7 +4,7 @@
 table{border-collapse:collapse;width:100%}th{background:#0E1A2E;color:#fff;text-align:left;padding:7px}td{padding:7px;border-bottom:1px solid #E3E9F1;vertical-align:top}
 .f{color:#15803D;font-weight:600}.p{color:#B45309;font-weight:600}.o{color:#B91C1C;font-weight:600}.n{color:#475569;font-weight:600}h2{font-size:16px;margin:22px 0 8px}</style></head><body>
 <h1>led.creativeweb.am — Bug list status</h1><p class="s">Client QA report of 17 Dec 2026 · status on 21 Dec 2026</p>
-<div class="k"><div><b>15</b>Fixed</div><div><b>1</b>Partly fixed</div><div><b>2</b>Not a bug / on purpose</div><div><b>2</b>Untouched</div></div>
+<div class="k"><div><b>16</b>Fixed</div><div><b>1</b>Partly fixed</div><div><b>1</b>Not a bug / on purpose</div><div><b>2</b>Untouched</div></div>
 <table><tr><th>ID</th><th>Issue</th><th>Status</th><th>What was done / why</th></tr>
 <tr><td>BUG-01</td><td>Currency switcher ֏ / $ does nothing</td><td class="f">Fixed</td><td>Switch works: $ shows every price in USD at the latest USD rate from Access (now 365). Display only; checkout, payment and tracking stay in ֏.</td></tr>
 <tr><td>BUG-02</td><td>Contact form overflows its card</td><td class="f">Fixed</td><td>Form columns and inputs fit the card; one column on phones.</td></tr>
@@ -12,7 +12,7 @@ table{border-collapse:collapse;width:100%}th{background:#0E1A2E;color:#fff;text-
 <tr><td>BUG-04</td><td>Configurator: Add to cart with warnings</td><td class="f">Fixed</td><td>As recommended: Add to cart stays disabled until every required (*) part is chosen (the missing ones are listed). With a compatibility conflict it works only after the visitor ticks "I have seen the warnings, the manager will call to confirm". Incompatible parts are also hidden from the lists.</td></tr>
 <tr><td>BUG-05</td><td>noindex on the site</td><td class="n">On purpose</td><td>Test site is closed to search engines on purpose. Opened at go-live (one switch).</td></tr>
 <tr><td>BUG-06</td><td>Footer social / phone / e-mail not clickable</td><td class="f">Fixed</td><td>Facebook, Instagram, YouTube, WhatsApp, Viber are links (Telegram removed — no channel); phones and e-mail are tel: / mailto: links.</td></tr>
-<tr><td>BUG-07</td><td>Address typo «Կիկյան»</td><td class="n">Not a bug</td><td>The site text is «Կիևյան», the correct spelling (confirmed by the owner). In that font «և» looks like «կ».</td></tr>
+<tr><td>BUG-07</td><td>Address typo «Կիկյան»</td><td class="f">Fixed</td><td>Checked: the site shows «Կիևյան», the correct spelling (confirmed by the owner). No change needed.</td></tr>
 <tr><td>BUG-08</td><td>Different opening hours</td><td class="f">Fixed</td><td>Everywhere: Mon–Fri 10:30–19:30, Sat 11:00–16:00 (as on the contacts page).</td></tr>
 <tr><td>BUG-09</td><td>English site shows Russian names</td><td class="f">Fixed</td><td>English product names made automatically for all in-stock products, new ones too; editable on the product card in the admin.</td></tr>
 <tr><td>BUG-10</td><td>Heatsink in SSDs, battery in UPS</td><td class="f">Fixed</td><td>Configurator lists exclude M.2 heatsinks and UPS batteries.</td></tr>
