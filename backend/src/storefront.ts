@@ -59,8 +59,18 @@ async function loadHyNames(ds: DataSource) {
     .then((rows: { key: string; n: string }[]) => { hyNames = new Map(rows.map((r) => [Number(r.key), r.n.trim()])); hyAt = Date.now(); })
     .catch(() => {}).finally(() => { hyLoading = null; });
   await hyLoading;
+  await loadEnNames(ds);
 }
 const hyOf = (code: number) => hyNames.get(code) || null;
+/** English names (names-en.ts, AI translation of the Access name), code → name; refreshed with the HY names. Shown on /en pages. */
+let enNames = new Map<number, string>(), enAt = 0;
+async function loadEnNames(ds: DataSource) {
+  if (Date.now() - enAt < 60000) return;
+  enAt = Date.now();
+  await ds.query(`SELECT p.external_id AS code, e.name FROM product_names_en e JOIN products p ON p.id = e.product_id`)
+    .then((rows: { code: number; name: string }[]) => { enNames = new Map(rows.map((r) => [Number(r.code), r.name])); }).catch(() => {});
+}
+const enOf = (code: number) => enNames.get(code) || null;
 
 type Cat = { id: number; parentId: number | null; slug: string; names: [string, string, string]; visible: boolean; sort: number; filterKeys: string[] | null };
 type Tree = { byId: Map<number, Cat>; kids: Map<number | null, Cat[]>; at: number };
@@ -232,7 +242,7 @@ export class StorefrontController {
       const idx = await this.searchIndex();
       await loadHyNames(this.ds);
       // + the Armenian name (Access Марка2) so HY words like «մոնոբլոկ» find products
-      const r = search(rows.map((x) => ({ id: x.id, code: x.code, name: x.name, brand: brandOf(x.name), text: `${idx.text(x.id, x.name)} ${norm(hyOf(x.code) || '')}` })), q);
+      const r = search(rows.map((x) => ({ id: x.id, code: x.code, name: x.name, brand: brandOf(x.name), text: `${idx.text(x.id, x.name)} ${norm(hyOf(x.code) || '')} ${norm(enOf(x.code) || '')}` })), q);
       score = r.hits; fix = r.fix;
       rows = rows.filter((x) => r.hits.has(x.id));
     }
@@ -402,7 +412,7 @@ export class StorefrontController {
     const byId = new Map(rows.map((r) => [r.id, r]));
     await loadHyNames(this.ds);
     return ids.map((id) => byId.get(id)).filter((r): r is NonNullable<typeof r> => !!r).map((r) => ({
-      code: r.code, slug: slugOf(r), name: r.name, nameHy: hyOf(r.code), brand: brandOf(r.name), price: Number(r.price), unit: r.unit,
+      code: r.code, slug: slugOf(r), name: r.name, nameHy: hyOf(r.code), nameEn: enOf(r.code), brand: brandOf(r.name), price: Number(r.price), unit: r.unit,
       stock: stockOf(r.quantity), image: r.images?.[0] ?? null, images: (r.images || []).slice(0, 8), section: sectionOf(r.id), oldPrice: oldOf(r.oldPrice, Number(r.price)), special: !!r.special,
       specs: cardSpecs(r.name, allSpecs),
     }));
@@ -552,7 +562,7 @@ export class StorefrontController {
     const fix = (k: string, v: unknown) => (edit[k] !== undefined ? edit[k] || null : v ? String(v) : null);
     await loadHyNames(this.ds);
     return {
-      code: p.code, slug: slugOf(p), name: p.name, nameHy: hyOf(p.code), brand: brandOf(p.name), price: Number(p.price), currency: 'AMD', unit: p.unit,
+      code: p.code, slug: slugOf(p), name: p.name, nameHy: hyOf(p.code), nameEn: enOf(p.code), brand: brandOf(p.name), price: Number(p.price), currency: 'AMD', unit: p.unit,
       stock: stockOf(p.quantity), images: p.images || [], barcode: fix('_barcode', p.barcode),
       other: fix('_other', otherOf(p.name, specsOf(p.name))),
       description: p.description || null, seoTitle: p.seoTitle || null, seoDescription: p.seoDescription || null,

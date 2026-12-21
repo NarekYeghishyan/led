@@ -332,19 +332,31 @@ export function specValue(lang: Lang, k: string, v: string) {
 }
 
 
-/** HY pages: product `name` ← `nameHy` (the Russian original stays in `nameRu`: name rules in builds/assembly match it) (Access Марка2, sent by the API) everywhere in an API answer. */
-export function swapHy<T>(d: T): T {
-  if (Array.isArray(d)) return d.map(swapHy) as T;
-  if (d && typeof d === 'object') {
-    const o: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(d)) o[k] = swapHy(v);
-    if (typeof o.nameHy === 'string' && o.nameHy && typeof o.name === 'string') { o.nameRu = o.name; o.name = o.nameHy; }
-    return o as T;
-  }
-  return d;
+/** HY / EN pages: product `name` ← `nameHy` (Access Марка2) / `nameEn` (AI translation), sent by the API, everywhere in an API answer.
+ *  The Russian original stays in `nameRu` (name rules in builds/assembly match it). */
+export function swapName<T>(d: T, lang: Lang): T {
+  if (lang === 'ru') return d;
+  const key = lang === 'hy' ? 'nameHy' : 'nameEn';
+  const go = (x: unknown): unknown => {
+    if (Array.isArray(x)) return x.map(go);
+    if (x && typeof x === 'object') {
+      const o: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(x)) o[k] = go(v);
+      if (typeof o[key] === 'string' && o[key] && typeof o.name === 'string') { o.nameRu = o.name; o.name = o[key]; }
+      return o;
+    }
+    return x;
+  };
+  return go(d) as T;
 }
+export const swapHy = <T,>(d: T): T => swapName(d, 'hy');
 /** browser: is this an Armenian page (`<html lang="hy">`)? */
 export const pageHy = () => typeof document !== 'undefined' && document.documentElement.lang === 'hy';
+/** browser: product names of the page's language */
+export const swapPage = <T,>(d: T): T => {
+  const l = typeof document !== 'undefined' ? document.documentElement.lang : 'ru';
+  return l === 'hy' || l === 'en' ? swapName(d, l) : d;
+};
 
 /** 12 → «12 месяцев», 0 → «Без гарантии» */
 export const warrantyText = (lang: Lang, n: number) => {

@@ -5,7 +5,7 @@
 import { CREDIT_DEFAULT, type Credit } from './credit';
 import 'server-only';
 import { headers } from 'next/headers';
-import { swapHy } from './i18n';
+import { swapName } from './i18n';
 
 const API = process.env.API_ORIGIN ?? 'https://led.creativeweb.am';
 
@@ -42,9 +42,10 @@ async function get<T>(path: string, tags: string[], revalidate: number): Promise
   if (!res.ok) throw new Error(`API ${path}: ${res.status}`);
   const d = (await res.json()) as T;
   // HY pages arrive through proxy.ts's internal rewrite, marked with x-led-lang-rewrite: 1 → Armenian product names
-  let hy = false;
-  try { hy = (await headers()).get('x-led-lang-rewrite') === '1'; } catch { /* outside a request */ }
-  return hy ? swapHy(d) : d;
+  // /en pages: proxy.ts marks them with x-led-en: 1 → English names
+  let lang: 'hy' | 'en' | 'ru' = 'ru';
+  try { const h = await headers(); lang = h.get('x-led-lang-rewrite') === '1' ? 'hy' : h.get('x-led-en') === '1' ? 'en' : 'ru'; } catch { /* outside a request */ }
+  return swapName(d, lang);
 }
 
 export class NotFound extends Error {}

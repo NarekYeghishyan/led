@@ -43,7 +43,12 @@ export async function proxy(req: NextRequest) {
     url.pathname = pathname.slice(3) || '/';
     return NextResponse.redirect(url, 301);
   }
-  if (/^\/(ru|en)(\/|$)/.test(pathname)) return NextResponse.next();
+  if (/^\/en(\/|$)/.test(pathname)) {
+    const h = new Headers(req.headers);
+    h.set('x-led-en', '1'); // api.ts: English product names
+    return NextResponse.next({ request: { headers: h } });
+  }
+  if (/^\/ru(\/|$)/.test(pathname)) return NextResponse.next();
   const url = req.nextUrl.clone();
   url.pathname = `/hy${pathname === '/' ? '' : pathname}`;
   const headers = new Headers(req.headers);

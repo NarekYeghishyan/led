@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { href, money, pageHy, pick, swapHy, t, type Lang } from '@/lib/i18n';
+import { href, money, pick, swapPage, t, type Lang } from '@/lib/i18n';
 
 type Suggest = {
   total: number; fix: string | null;
@@ -43,7 +43,7 @@ export function SearchBox({ lang, initial = '' }: { lang: Lang; initial?: string
     const ctl = new AbortController();
     const tm = setTimeout(() => {
       fetch(`/api/shop/suggest?q=${encodeURIComponent(v)}`, { signal: ctl.signal })
-        .then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) { setData(pageHy() ? swapHy(d) : d); setCur(-1); } }).catch(() => {});
+        .then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) { setData(swapPage(d)); setCur(-1); } }).catch(() => {});
     }, 180);
     return () => { clearTimeout(tm); ctl.abort(); };
   }, [q]);
