@@ -585,3 +585,7 @@ footer{padding-bottom:96px}
 .brands a:hover .br-img{filter:none;opacity:1}.brands a:hover .br-img.w{filter:brightness(0);opacity:.85}
 .br-lg.br-im{display:inline-flex;align-items:center;justify-content:center}.br-lg.br-im img{max-width:100%;max-height:100%;object-fit:contain}.br-lg.br-im img.w{filter:brightness(0);opacity:.85}
 .tl-btn{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.asm-need{margin:8px 0;padding:8px 10px;border-radius:10px;background:#FFF6E5;color:#8A5300;font-size:13px;line-height:1.4}
+.asm-ovr{display:flex;gap:8px;align-items:flex-start;margin:8px 0;padding:8px 10px;border-radius:10px;background:#FDECEC;color:#9B1C1C;font-size:13px;line-height:1.4;cursor:pointer}
+.asm-ovr input{margin-top:2px;flex:none}
+.asm-sum .asm-b.p:disabled{opacity:.5;cursor:not-allowed}

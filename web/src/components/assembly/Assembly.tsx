@@ -57,6 +57,8 @@ const T: Record<string, [string, string, string]> = {
   a_ram: ['Հիշողության համատեղելիությունը կճշտի մենեջերը', 'Совместимость памяти уточнит менеджер', 'The manager will confirm the memory'],
   a_cool: ['Հովացուցչի ամրակը այս սոկետի համար կճշտի մենեջերը', 'Крепление кулера под сокет уточнит менеджер', 'The manager will confirm the cooler mount for the socket'],
   a_heat: ['Հովացուցչի հզորությունը նշված չէ, կճշտի մենեջերը․ պրոցեսորի TDP, Վտ', 'Мощность кулера не указана, уточнит менеджер. TDP процессора, Вт', 'Cooler power is not stated, the manager will confirm. CPU TDP, W'],
+  miss: ['Ընտրեք բոլոր պարտադիր (*) բաղադրիչները՝', 'Выберите все обязательные (*) компоненты:', 'Choose all required (*) parts:'],
+  ovr: ['Տեսել եմ դիտողությունները և ուզում եմ պատվիրել այսպես․ մենեջերը կզանգի ճշտելու', 'Я видел замечания и хочу заказать так — менеджер перезвонит для уточнения', 'I have seen the warnings and want to order as is: the manager will call to confirm'],
   a_slots: ['Հիշողության սլոտների քանակը կճշտի մենեջերը', 'Число слотов памяти уточнит менеджер', 'The manager will confirm the number of memory slots'],
   a_m2: ['Սալիկի վրա M.2 սլոտի առկայությունը կճշտի մենեջերը', 'Наличие слота M.2 на плате уточнит менеджер', 'The manager will confirm the M.2 slot on the board'],
   a_gpu: ['Պրոցեսորում գրաֆիկայի առկայությունը կճշտի մենեջերը', 'Есть ли у процессора графика, уточнит менеджер', 'The manager will confirm if the CPU has graphics'],
@@ -101,6 +103,10 @@ export function Assembly({ lang, parts }: { lang: Lang; parts: Record<RowKey, Pa
   const req = ROWS.flatMap((g) => g[1]).filter((r) => must(r[0], r[2]));
   const done = req.filter((r) => sel[r[0]]).length;
   const bad = iss.some((i) => i.kind !== 'ask');
+  const missing = req.filter((r) => !sel[r[0]]);
+  const [ovr, setOvr] = useState(false);
+  useEffect(() => { if (!bad) setOvr(false); }, [bad]);
+  const canCart = chosen.length > 0 && !missing.length && (!bad || ovr);
   const toCart = () => {
     for (const [, x, q] of chosen) {
       add('cart', { id: `p${x.code}`, code: x.code, t: x.name, img: x.image || `/img/placeholder/${x.section || 'default'}.svg`, p: x.price, url: href(lang, `/product/${x.slug}`) }, q);
@@ -161,7 +167,9 @@ export function Assembly({ lang, parts }: { lang: Lang; parts: Record<RowKey, Pa
           {chosen.length > 1 ? <div className={`asm-ok${bad ? ' bad' : iss.length ? ' ask' : ''}`}>{bad ? `⚠ ${tx('compBad')}` : iss.length ? `ℹ ${tx('compAsk')}` : `✓ ${tx('compOk')}`}</div> : null}
           <div className="asm-tot"><span>{tx('total')}</span><b>{money(goods)}</b></div>
           <p className="asm-note">{tx('note')}</p>
-          <button className="asm-b p big" disabled={!chosen.length} onClick={toCart}><Icon name="cart" /> {tx('add')}</button>
+          {missing.length ? <p className="asm-need">{tx('miss')} {missing.map((r) => tx(r[0])).join(', ')}</p> : null}
+          {!missing.length && bad ? <label className="asm-ovr"><input type="checkbox" checked={ovr} onChange={(e) => setOvr(e.target.checked)} /> <span>{tx('ovr')}</span></label> : null}
+          <button className="asm-b p big" disabled={!canCart} onClick={() => { if (canCart) toCart(); }}><Icon name="cart" /> {tx('add')}</button>
           <div className="asm-tools">
             <button className="asm-b" onClick={() => print()}>{tx('print')}</button>
             <button className="asm-b" onClick={() => { save({}); toast(tx('cleared')); }}>{tx('reset')}</button>
