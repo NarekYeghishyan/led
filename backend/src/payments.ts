@@ -73,7 +73,7 @@ export function egwConfig(): EgwConfig | null {
   if (e.EGW_RSA_KEY && e.EGW_RSA_BANK) {
     try {
       rsa = {
-        priv: createPrivateKey({ key: readFileSync(String(e.EGW_RSA_KEY)), passphrase: String(e.EGW_RSA_PASS ?? e.EGW_KEY_TEXT ?? '') }),
+        priv: createPrivateKey({ key: readFileSync(String(e.EGW_RSA_KEY)), passphrase: String(e.EGW_RSA_PASS || e.EGW_KEY_TEXT || '') }),
         bank: createPublicKey(readFileSync(String(e.EGW_RSA_BANK))),
       };
     } catch (err) {
