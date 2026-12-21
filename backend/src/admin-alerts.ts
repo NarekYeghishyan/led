@@ -25,7 +25,7 @@ import { BASE_PRICE } from './price';
 import { PhotoBatchService } from './photo-batch';
 
 type Chat = { id: string; title: string };
-type Settings = { token?: string; botName?: string; enabled?: boolean; chats?: Chat[]; events?: Record<string, boolean> };
+type Settings = { token?: string; botName?: string; enabled?: boolean; chats?: Chat[]; events?: Record<string, boolean>; dailyAt?: string };
 type State = {
   seen?: Record<string, number>;      // not-ready product id → first seen (ms)
   told?: number[];                    // not-ready product ids already reported
@@ -53,7 +53,7 @@ export const EVENTS: { key: string; group: string; on: boolean; ru: string; en: 
   { key: 'payment_review', group: 'orders', on: true, ru: 'Онлайн-оплата требует проверки (банк одобрил, но ответ не совпал)', en: 'Online payment needs a check (approved but mismatched)' },
   { key: 'admin_login_failed', group: 'security', on: true, ru: 'Много неверных паролей в админку (≥ 5 за 15 мин)', en: 'Many wrong admin passwords (≥ 5 in 15 min)' },
   { key: 'admin_login_new_ip', group: 'security', on: true, ru: 'Вход в админку с нового IP-адреса', en: 'Admin login from a new IP address' },
-  { key: 'daily', group: 'report', on: true, ru: 'Сводка каждый день в 09:00: заказы и продажи за вчера, проблемы каталога', en: 'Daily summary at 09:00: yesterday\'s orders and sales, catalog gaps' },
+  { key: 'daily', group: 'report', on: true, ru: 'Сводка каждый день (время ниже): заказы и продажи за вчера, проблемы каталога', en: 'Daily summary (time below): yesterday\'s orders and sales, catalog gaps' },
 ];
 const DEFAULTS = Object.fromEntries(EVENTS.map((e) => [e.key, e.on]));
 const MIN = 60_000;
@@ -62,7 +62,8 @@ const fmt = (n: number) => `${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d)
 const site = () => process.env.SITE_URL || 'https://led.creativeweb.am';
 const dur = (ms: number) => { const m = Math.round(ms / MIN); return m < 60 ? `${m} мин` : `${Math.floor(m / 60)} ч ${m % 60} мин`; };
 const ymd = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Yerevan' });
-const hourNow = () => Number(new Date().toLocaleString('en-GB', { timeZone: 'Asia/Yerevan', hour: '2-digit', hour12: false }));
+const hmNow = () => new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Yerevan', hour: '2-digit', minute: '2-digit', hour12: false });
+const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 async function tg<T = unknown>(token: string, method: string, body: Record<string, unknown> = {}): Promise<T> {
   const r = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
@@ -201,7 +202,7 @@ export class AdminAlertsService implements OnApplicationBootstrap, OnApplication
       await this.logins(s);
       if (this.photos.paused && this.due(`ai_paused:${this.photos.paused.slice(0, 40)}`, 24 * 60 * MIN))
         await this.send('ai_paused', `⏸ AI-подбор фото остановлен:\n${esc(this.photos.paused.slice(0, 300))}\n<a href="${site()}/admin/photo-batch">Фото товаров (AI)</a>`, s);
-      if (hourNow() >= 9 && this.st.daily !== ymd()) { this.st.daily = ymd(); await this.daily(s); }
+      if (hmNow() >= (s.dailyAt && HM.test(s.dailyAt) ? s.dailyAt : '09:00') && this.st.daily !== ymd()) { this.st.daily = ymd(); await this.daily(s); }
       await this.saveState();
     } catch (e) { this.fail(e); }
     finally { this.busy = false; }
@@ -298,6 +299,12 @@ export class AdminAlertsService implements OnApplicationBootstrap, OnApplication
     }
   }
 
+  /** Allow today's summary again (used when the time is moved later). */
+  async resetDaily() {
+    await this.loadState();
+    if (this.st.daily === ymd()) { this.st.daily = undefined; await this.saveState(); }
+  }
+
   async daily(s: Settings) {
     const [[o], [c], [n]] = await Promise.all([
       this.ds.query(`SELECT COUNT(*)::int AS n, COALESCE(SUM(total), 0)::float AS sum,
@@ -360,7 +367,7 @@ export class AdminAlertsController {
     return {
       hasToken: !!s.token, tokenHint: hint(s.token), botName: s.botName || '', enabled: !!s.enabled, chats: s.chats || [],
       sameAsOrders: !!s.token && s.token === orderToken, orderBot: !!orderToken,
-      events: EVENTS.map((e) => ({ ...e, value: s.events?.[e.key] ?? e.on })), lastError: this.svc.lastError,
+      dailyAt: s.dailyAt || '09:00', events: EVENTS.map((e) => ({ ...e, value: s.events?.[e.key] ?? e.on })), lastError: this.svc.lastError,
     };
   }
 
@@ -369,7 +376,7 @@ export class AdminAlertsController {
 
   /** PUT { token? | useOrderBot?, enabled?, chats?, events? } */
   @Put()
-  async put(@Body() b: { token?: string; useOrderBot?: boolean; enabled?: boolean; chats?: Chat[]; events?: Record<string, boolean> }, @Req() req: { user?: AdminClaims }) {
+  async put(@Body() b: { token?: string; useOrderBot?: boolean; enabled?: boolean; chats?: Chat[]; events?: Record<string, boolean>; dailyAt?: string }, @Req() req: { user?: AdminClaims }) {
     requireAdmin(req);
     const s = await this.svc.settings();
     let token = b?.token !== undefined ? String(b.token).trim() : undefined;
@@ -393,6 +400,11 @@ export class AdminAlertsController {
     if (b?.events && typeof b.events === 'object') {
       s.events = { ...(s.events || {}) };
       for (const e of EVENTS) if (typeof b.events[e.key] === 'boolean') s.events[e.key] = b.events[e.key];
+    }
+    if (b?.dailyAt !== undefined) {
+      if (!HM.test(String(b.dailyAt))) throw new BadRequestException('Time must be HH:MM');
+      if (b.dailyAt !== (s.dailyAt || '09:00') && b.dailyAt > hmNow()) await this.svc.resetDaily(); // new time later today → today's summary may still come
+      s.dailyAt = b.dailyAt;
     }
     if (b?.enabled !== undefined) s.enabled = !!b.enabled && !!s.token;
     await this.svc.save(s, req.user?.email ?? 'admin');

@@ -8,7 +8,7 @@ import { useI18n } from './i18n';
 
 type Chat = { id: string; title: string };
 type Ev = { key: string; group: string; ru: string; en: string; value: boolean };
-interface S { hasToken: boolean; tokenHint: string; botName: string; enabled: boolean; chats: Chat[]; sameAsOrders: boolean; orderBot: boolean; events: Ev[]; lastError: { at: string; message: string } | null }
+interface S { hasToken: boolean; tokenHint: string; botName: string; enabled: boolean; chats: Chat[]; sameAsOrders: boolean; orderBot: boolean; events: Ev[]; dailyAt: string; lastError: { at: string; message: string } | null }
 
 const TX = {
   title: ['Уведомления администратору', 'Administrator alerts'],
@@ -20,6 +20,7 @@ const TX = {
   chats: ['Куда отправлять', 'Where to send'], find: ['Найти чаты', 'Find chats'], none: ['Чатов не найдено. Напишите боту /start и нажмите ещё раз.', 'No chats found. Write /start to the bot and press again.'],
   enabled: ['Уведомления включены', 'Alerts on'], events: ['Какие уведомления присылать', 'Which alerts to send'],
   catalog: ['Каталог', 'Catalog'], system: ['Работа системы', 'System'], orders: ['Заказы и оплата', 'Orders and payment'], security: ['Безопасность', 'Security'], report: ['Отчёты', 'Reports'],
+  at: ['в', 'at'], tz: ['(время Еревана)', '(Yerevan time)'],
   all: ['Все', 'All'], noneBtn: ['Ни одного', 'None'],
   save: ['Сохранить', 'Save'], saved: ['Настройки сохранены', 'Settings saved'], test: ['Отправить проверку', 'Send test'], daily: ['Прислать сводку сейчас', 'Send summary now'],
   ok: ['сообщение отправлено', 'message sent'], lastErr: ['Последняя ошибка отправки', 'Last sending error'],
@@ -34,9 +35,10 @@ export function AdminAlerts() {
   const [found, setFound] = useState<Chat[] | null>(null);
   const [sel, setSel] = useState<Chat[]>([]);
   const [on, setOn] = useState(false);
+  const [at, setAt] = useState('09:00');
   const [ev, setEv] = useState<Record<string, boolean>>({});
   const [err, setErr] = useState(''), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
-  const take = (x: S) => { setS(x); setSel(x.chats); setOn(x.enabled); setEv(Object.fromEntries(x.events.map((e) => [e.key, e.value]))); };
+  const take = (x: S) => { setS(x); setSel(x.chats); setOn(x.enabled); setAt(x.dailyAt || '09:00'); setEv(Object.fromEntries(x.events.map((e) => [e.key, e.value]))); };
   useEffect(() => { api<S>('/admin/admin-alerts').then(take).catch((e) => setErr(e.message)); }, []);
   const run = async (fn: () => Promise<void>) => {
     setBusy(true); setErr(''); setMsg('');
@@ -95,13 +97,20 @@ export function AdminAlerts() {
                 <label key={e.key} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '4px 0' }}>
                   <input type="checkbox" checked={!!ev[e.key]} onChange={(x) => setEv({ ...ev, [e.key]: x.target.checked })} style={{ marginTop: 3 }} />
                   <span>{L ? e.en : e.ru}</span>
+                  {e.key === 'daily' ? (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginLeft: 8 }} onClick={(x) => x.preventDefault()}>
+                      <span className="muted small">{tx('at')}</span>
+                      <input type="time" value={at} step={300} onChange={(x) => setAt(x.target.value)} style={{ width: 110, padding: '4px 8px' }} />
+                      <span className="muted small">{tx('tz')}</span>
+                    </span>
+                  ) : null}
                 </label>
               ))}
             </div>
           ))}
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <button className="primary" disabled={busy} onClick={() => put({ chats: sel, enabled: on, events: ev })}>{tx('save')}</button>
+            <button className="primary" disabled={busy} onClick={() => put({ chats: sel, enabled: on, events: ev, dailyAt: at })}>{tx('save')}</button>
             <button disabled={busy || !s.chats.length} onClick={() => run(async () => {
               const r = await api<{ results: { chat: string; ok: boolean; error?: string }[] }>('/admin/admin-alerts/test', { method: 'POST' });
               setMsg(r.results.map((x) => `${x.chat}: ${x.ok ? tx('ok') : x.error}`).join(' · '));
