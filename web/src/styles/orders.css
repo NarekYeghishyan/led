@@ -111,7 +111,7 @@ body.oc-lock{overflow:hidden}
 .tr-pay{margin-top:14px;display:grid;gap:8px}.tr-pay .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .tr-pay .btn svg{width:18px;height:18px}
 /* checkout summary: room for the qty badge above the photo */
-.co-its{padding:8px 8px 12px 2px}
+.co-its.co-its{padding:10px 10px 12px 2px}
 /* terms checkbox: gap before the submit button, link underline on hover */
 .co-chk{margin-bottom:14px}
 .co-chk a,.oc small a{text-decoration:none;text-underline-offset:3px}
