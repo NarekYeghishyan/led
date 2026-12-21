@@ -584,3 +584,4 @@ footer{padding-bottom:96px}
 .brands .br-img{max-width:120px;max-height:34px;object-fit:contain;filter:brightness(0);opacity:.38;transition:filter .15s,opacity .15s}
 .brands a:hover .br-img{filter:none;opacity:1}.brands a:hover .br-img.w{filter:brightness(0);opacity:.85}
 .br-lg.br-im{display:inline-flex;align-items:center;justify-content:center}.br-lg.br-im img{max-width:100%;max-height:100%;object-fit:contain}.br-lg.br-im img.w{filter:brightness(0);opacity:.85}
+.tl-btn{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:4px}

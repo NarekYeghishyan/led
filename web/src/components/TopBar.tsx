@@ -31,9 +31,9 @@ export function TopBar({ lang }: { lang: Lang }) {
         <a className="tl cr" href={pageUrl(lang, 'credit')}>{t(lang, 'credit')}</a>
         <a className="tl" href={pageUrl(lang, 'about')}>{t(lang, 'about')}</a>
         <div className={`hlp${help ? ' open' : ''}`} ref={helpRef}>
-          <a className="tl" tabIndex={0} role="button" aria-haspopup="true" aria-expanded={help} onClick={() => setHelp(!help)}>
+          <button type="button" className="tl tl-btn" aria-haspopup="true" aria-expanded={help} onClick={() => setHelp(!help)}>
             {t(lang, 'help')}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="m6 9 6 6 6-6" /></svg>
-          </a>
+          </button>
           <div className="hlp-m">
             {HELP.map(([k, ic]) => <a key={k} href={pageUrl(lang, k)}><Icon name={ic} /><span>{t(lang, k)}</span></a>)}
           </div>
