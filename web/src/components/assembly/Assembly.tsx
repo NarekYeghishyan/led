@@ -12,6 +12,7 @@ import { href, money, type Lang } from '@/lib/i18n';
 import { add, toast } from '@/lib/store';
 import { baseMax, check, fits, maxQty, needWatts, type Part, type Qty, type RowKey, type Sel } from '@/lib/compat';
 import { Icon } from '../Icon';
+import { PartPicker } from './PartPicker';
 
 const T: Record<string, [string, string, string]> = {
   home: ['Գլխավոր', 'Главная', 'Home'], title: ['Հավաքիր քո համակարգիչը', 'Собери свою конфигурацию', 'Build your own PC'],
@@ -133,17 +134,14 @@ export function Assembly({ lang, parts }: { lang: Lang; parts: Record<RowKey, Pa
                   const x = sel[k], q = qty[k] || 1, w = iss.filter((i) => i.row === k), list = parts[k], max = maxQty(k, sel);
                   // the chosen product stays in the list even when it no longer fits
                   const good = list.filter((p) => p === x || fits(k, p, sel)), rest = list.filter((p) => !good.includes(p));
-                  const opt = (p: Part) => <option key={p.code} value={p.code}>{p.name} — {money(p.price)}</option>;
                   return (
                     <div key={k} className={`asm-row${x ? ' on' : ''}`}>
                       <span className="ic"><Icon name={icon} /></span>
                       <b>{tx(k)}{must(k, r) ? <em>*</em> : null}</b>
-                      <select aria-label={tx(k)} value={x ? String(x.code) : ''} disabled={!list.length}
-                        onChange={(e) => { const v = { ...st }; if (e.target.value) v[k] = { code: Number(e.target.value), q: 1 }; else delete v[k]; save(v); }}>
-                        <option value="">{!list.length ? tx('out') : x ? tx('none') : !good.length ? tx('nofit') : tx('pick')}</option>
-                        {good.map(opt)}
-                        {!rest.length ? null : all ? <optgroup label={`× ${tx('bad')}`}>{rest.map(opt)}</optgroup> : <option value="-" disabled>{`${tx('hid')} ${rest.length}`}</option>}
-                      </select>
+                      <PartPicker lang={lang} label={tx(k)} value={x} good={good} rest={rest} showAll={all} disabled={!list.length}
+                        placeholder={!list.length ? tx('out') : !good.length ? tx('nofit') : tx('pick')}
+                        valueOk={!w.some((i) => i.kind !== 'ask')}
+                        onPick={(p) => { const v = { ...st }; if (p) v[k] = { code: p.code, q: 1 }; else delete v[k]; save(v); }} />
                       <span className="asm-q">{x ? <>
                         <button aria-label="−" disabled={q <= 1} onClick={() => save({ ...st, [k]: { code: x.code, q: Math.max(1, q - 1) } })}>−</button><span>{q}</span>
                         <button aria-label="+" disabled={q >= max} onClick={() => save({ ...st, [k]: { code: x.code, q: Math.min(max, q + 1) } })}>+</button>
