@@ -85,7 +85,7 @@ export default async function ProductPage({ params }: P) {
   const warranty = p.warranty === null || p.warranty === undefined ? null : warrantyText(lang, p.warranty);
   const leaf = p.breadcrumb[p.breadcrumb.length - 1];
 
-  const crumbs = [{ name: t(lang, 'home'), url: '/' }, ...p.breadcrumb.map((c) => ({ name: pick(c.name, lang), url: href(lang, `/${c.path}`) }))];
+  const crumbs = [{ name: t(lang, 'home'), url: href(lang, '/') }, ...p.breadcrumb.map((c) => ({ name: pick(c.name, lang), url: href(lang, `/${c.path}`) }))];
   const jsonLd = [
     { '@context': 'https://schema.org', '@type': 'Product', name: p.name, sku: String(p.code),
       ...(p.barcode ? { gtin: p.barcode } : {}), ...(p.brand ? { brand: { '@type': 'Brand', name: p.brand } } : {}),

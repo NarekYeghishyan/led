@@ -24,7 +24,7 @@ export function Footer({ lang, cats }: { lang: Lang; cats: CatNode[] }) {
         </div> */}
         <div className="fgrid">
           <div>
-            <a className="logo" href="/"><img src="/img/logo.png" alt="LED Computers" width={94} height={48} /></a>
+            <a className="logo" href={href(lang, "/")}><img src="/img/logo.png" alt="LED Computers" width={94} height={48} /></a>
             <p>{t(lang, 'tagline')}</p>
             <div className="soc">
               {/* same profiles as old led.am + the store's WhatsApp / Viber (contacts page) */}

@@ -80,7 +80,7 @@ export function Header({ lang, cats, extras }: { lang: Lang; cats: CatNode[]; ex
     <header className="h">
       <div className="wrap">
         <div className="row">
-          <a className="logo" href="/"><img src="/img/logo.png" alt="LED Computers" width={94} height={48} /></a>
+          <a className="logo" href={href(lang, "/")}><img src="/img/logo.png" alt="LED Computers" width={94} height={48} /></a>
           <a className="catbtn" href={href(lang, '/catalog')} id="catBtn" aria-expanded={open} aria-controls="mega"
             onClick={(e) => { e.preventDefault(); clearTimeout(openT.current); if (hovered.current) { hovered.current = false; return; } show(!open); }}
             onMouseEnter={() => hoverOpen()} onMouseLeave={() => { if (!hovered.current) clearTimeout(openT.current); }}>

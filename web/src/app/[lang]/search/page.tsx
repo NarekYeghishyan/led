@@ -63,7 +63,7 @@ export default async function SearchPage({ params, searchParams }: P) {
   return (
     <main className="wrap catpage">
       <SearchRemember q={q.q} />
-      <nav className="crumbs" aria-label="breadcrumb"><a href="/">{t(lang, 'home')}</a><span>/</span><b>{t(lang, 'searchH')}</b></nav>
+      <nav className="crumbs" aria-label="breadcrumb"><a href={href(lang, '/')}>{t(lang, 'home')}</a><span>/</span><b>{t(lang, 'searchH')}</b></nav>
       <div className="cat-head">
         <div>
           <h1 id="catTitle">{t(lang, 'searchFor', { q: q.q })}</h1>

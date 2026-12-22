@@ -85,7 +85,7 @@ export default async function CategoryPage({ params, searchParams }: P) {
     ...(q.sale ? [{ label: t(lang, 'saleOnly'), change: { sale: undefined } }] : []),
   ];
 
-  const crumbs = [{ name: t(lang, 'home'), url: '/' }, ...cat.path.map((c) => ({ name: pick(c.name, lang), url: href(lang, `/${c.path}`) }))];
+  const crumbs = [{ name: t(lang, 'home'), url: href(lang, '/') }, ...cat.path.map((c) => ({ name: pick(c.name, lang), url: href(lang, `/${c.path}`) }))];
   const jsonLd = [
     { '@context': 'https://schema.org', '@type': 'BreadcrumbList',
       itemListElement: crumbs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, item: SITE + c.url })) },
