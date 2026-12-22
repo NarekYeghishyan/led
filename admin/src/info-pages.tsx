@@ -68,7 +68,7 @@ export function InfoPagesPage() {
     setBusy(true); setMsg(''); setErr('');
     try {
       const r = await api<{ data: All }>('/admin/site-blocks/info', { method: 'PUT', body: JSON.stringify(ed) });
-      setEd(r.data); setSaved(JSON.stringify(r.data)); setMsg(tx('saved'));
+      setEd(r.data); setSaved(JSON.stringify(r.data)); setMsg(tx('saved')); setTimeout(() => setMsg(''), 5000);
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   const doc = useMemo(() => `<!doctype html><html lang="${l}"><meta charset="utf-8"><base target="_blank">${site.css.map((c) => `<link rel="stylesheet" href="${c}">`).join('')}
@@ -131,6 +131,9 @@ export function InfoPagesPage() {
             <button type="button" disabled={busy || !dirty} onClick={save}>{busy ? tx('saving') : tx('save')}</button>
             {dirty ? <span className="muted small">{tx('unsaved')}</span> : null}
           </div>
+          {msg || err ? <div role={err ? 'alert' : 'status'} className={`save-note ${err ? 'bad' : 'ok'}`} onClick={() => { setMsg(''); setErr(''); }}
+            style={{ position: 'fixed', right: 24, bottom: 24, zIndex: 1000, maxWidth: 420, cursor: 'pointer', boxShadow: '0 8px 24px rgba(0,0,0,.15)' }}>
+            {err ? `⚠ ${err}` : `✓ ${msg}`}</div> : null}
         </section>
         <section className="card">
           <h2>{tx('preview')}</h2>

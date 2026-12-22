@@ -20,7 +20,7 @@ export type Part =
   | { t: 'table'; head: string[]; rows: string[][] }
   | { t: 'pills'; items: string[] }
   | { t: 'rows'; items: { l: string; v: string }[] }
-  | { t: 'msgr'; items: { k: 'wa' | 'vb'; phone: string }[] }
+  | { t: 'msgr'; items: { k: 'wa' | 'vb' | 'tg'; phone: string }[] }
   | { t: 'raw'; html: string };
 type Contact = { icon: string; label: string; value: string; note: string; href: string };
 export type Card = { icon: string; title: string; href: string; body: Part[] };
@@ -60,7 +60,9 @@ function parsePart(el: Element): Part {
   const c = el.classList, tag = el.tagName;
   if (el.querySelector('form') || tag === 'FORM' || el.textContent?.includes('[[form]]')) return { t: 'raw', html: el.outerHTML };
   if (c.contains('ip-hours')) { const k = kids(el); const items = []; for (let i = 0; i + 1 < k.length; i += 2) items.push({ l: k[i].innerHTML.trim(), v: plain(k[i + 1].innerHTML).trim() }); return { t: 'rows', items }; }
-  if (tag === 'DIV' && el.children.length && kids(el).every((x) => x.matches('a.ip-pill.ip-wa, a.ip-pill.ip-vb'))) return { t: 'msgr', items: kids(el).map((x) => ({ k: x.classList.contains('ip-wa') ? 'wa' as const : 'vb' as const, phone: '+' + digits(x.getAttribute('href') || '') })) };
+  if (tag === 'DIV' && el.children.length && kids(el).every((x) => x.matches('a.ip-pill.ip-wa, a.ip-pill.ip-vb, a.ip-pill.ip-tg'))) return { t: 'msgr', items: kids(el).map((x) => x.classList.contains('ip-tg')
+    ? { k: 'tg' as const, phone: '@' + (x.getAttribute('href') || '').replace(/^https:\/\/t\.me\//, '') }
+    : { k: x.classList.contains('ip-wa') ? 'wa' as const : 'vb' as const, phone: '+' + digits(x.getAttribute('href') || '') }) };
   if (tag === 'P') return { t: 'text', html: el.innerHTML.trim() };
   if (tag === 'H3') return { t: 'h3', text: textOf(el) };
   if (tag === 'OL' && c.contains('ip-steps')) return { t: 'steps', items: kids(el).map((li) => li.innerHTML.trim()) };
@@ -104,7 +106,7 @@ function partHtml(p: Part): string {
     case 'pay': return `<div class="ip-pay">\n${p.items.map((x) => `    <div><h3>${svg(x.icon || 'card')}${esc(x.title)}</h3><p>${x.text}</p></div>`).join('\n')}\n  </div>`;
     case 'table': return `<table class="ip-table">\n    <thead><tr>${p.head.map((x) => `<th>${x}</th>`).join('')}</tr></thead>\n    <tbody>\n${p.rows.map((r) => `      <tr>${r.map((x) => `<td>${x}</td>`).join('')}</tr>`).join('\n')}\n    </tbody>\n  </table>`;
     case 'rows': return `<div class="ip-hours">\n${p.items.map((x) => `      <span>${x.l}</span><b>${linkify(esc(x.v))}</b>`).join('\n')}\n    </div>`;
-    case 'msgr': return `<div style="margin-top:16px">${p.items.map((x) => { const d = x.phone.replace(/\D/g, ''); return x.k === 'wa' ? `<a class="ip-pill ip-wa" href="https://wa.me/${d}" target="_blank" rel="noopener" style="text-decoration:none"><svg class="i"><use href="#wa"/></svg>WhatsApp</a>` : `<a class="ip-pill ip-vb" href="viber://chat?number=%2B${d}" style="text-decoration:none"><svg class="i"><use href="#vb"/></svg>Viber</a>`; }).join('')}</div>`;
+    case 'msgr': return `<div style="margin-top:16px">${p.items.map((x) => { const d = x.phone.replace(/\D/g, ''); if (x.k === 'tg') { const u = x.phone.trim().replace(/^https?:\/\/t\.me\//i, '').replace(/^@/, '').replace(/[^\w+]/g, ''); return `<a class="ip-pill ip-tg" href="https://t.me/${u}" target="_blank" rel="noopener" style="text-decoration:none"><svg class="i"><use href="#tg"/></svg>Telegram</a>`; } return x.k === 'wa' ? `<a class="ip-pill ip-wa" href="https://wa.me/${d}" target="_blank" rel="noopener" style="text-decoration:none"><svg class="i"><use href="#wa"/></svg>WhatsApp</a>` : `<a class="ip-pill ip-vb" href="viber://chat?number=%2B${d}" style="text-decoration:none"><svg class="i"><use href="#vb"/></svg>Viber</a>`; }).join('')}</div>`;
     case 'pills': return `<div style="margin-top:14px">${p.items.map((x) => `<span class="ip-pill">${x}</span>`).join('')}</div>`;
     default: return p.html;
   }
@@ -135,7 +137,7 @@ const TX = {
   tiles: ['Плитки с иконками', 'Icon tiles'], pay: ['Пункты с иконкой и текстом', 'Items with icon and text'], table: ['Таблица', 'Table'],
   pills: ['Метки (ArCa, VISA…)', 'Labels (ArCa, VISA…)'],
   contacts: ['Контакты (адрес, телефон, почта, часы)', 'Contacts (address, phone, e-mail, hours)'], rows: ['Строки «название — значение» (телефоны, адреса)', 'Rows "name — value" (phones, addresses)'],
-  msgr: ['Кнопки WhatsApp / Viber', 'WhatsApp / Viber buttons'], cLabel: ['Подпись сверху', 'Label above'], cValue: ['Главное (телефон, адрес, почта…)', 'Main value (phone, address, e-mail…)'],
+  msgr: ['Кнопки WhatsApp / Viber / Telegram', 'WhatsApp / Viber / Telegram buttons'], cLabel: ['Подпись сверху', 'Label above'], cValue: ['Главное (телефон, адрес, почта…)', 'Main value (phone, address, e-mail…)'],
   cNote: ['Строка снизу (необязательно)', 'Line below (optional)'], cHref: ['Ссылка (для телефона и почты — сама)', 'Link (automatic for phone and e-mail)'],
   rowL: ['Название', 'Name'], rowV: ['Значение: телефоны через « · » — станут ссылками сами', 'Value: phones separated by " · " become links by themselves'],
   phone: ['Номер с кодом страны, +374…', 'Number with country code, +374…'], formNote: ['Форма обратной связи — меняется только в режиме HTML.', 'Contact form — edit it only in HTML mode.'],
@@ -286,8 +288,8 @@ function PartEd({ p, set, icons }: { p: Part; set: (v: Part) => void; icons: str
       <div className="pb-lines">
         {p.items.map((x, i) => (
           <div key={i} className="pb-line">
-            <select style={{ flex: '0 0 120px' }} value={x.k} onChange={(e) => set({ ...p, items: upd(p.items, i, { ...x, k: e.target.value as 'wa' | 'vb' }) })}><option value="wa">WhatsApp</option><option value="vb">Viber</option></select>
-            <input style={{ flex: 1 }} placeholder={tx('phone')} value={x.phone} onChange={(e) => set({ ...p, items: upd(p.items, i, { ...x, phone: e.target.value }) })} />
+            <select style={{ flex: '0 0 120px' }} value={x.k} onChange={(e) => set({ ...p, items: upd(p.items, i, { ...x, k: e.target.value as 'wa' | 'vb' | 'tg' }) })}><option value="wa">WhatsApp</option><option value="vb">Viber</option><option value="tg">Telegram</option></select>
+            <input style={{ flex: 1 }} placeholder={x.k === 'tg' ? '@username' : tx('phone')} value={x.phone} onChange={(e) => set({ ...p, items: upd(p.items, i, { ...x, phone: e.target.value }) })} />
             <Tools list={p.items} i={i} set={(items) => set({ ...p, items })} />
           </div>
         ))}
