@@ -649,3 +649,5 @@ body.pp-lock{overflow:hidden}
   .pp-it .pp-im{width:42px;height:42px}
 }
 @media print{.pp-ch,.pp-cnt{display:none}.pp-btn{border:0;background:none!important}}
+/* configurator price: the site's card .pr rule (align-items:end, margin-top:auto) pushed it to the bottom */
+.asm-card .asm-row>.pr{display:flex;align-items:center;justify-content:flex-end;align-self:center;margin:0;line-height:1.2}
