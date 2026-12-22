@@ -65,6 +65,7 @@ export function ProductWeb({ p, price, onSaved }: { p: WebFields; price: number 
   const [tab, setTab] = useState<L3>('hy');
   const [specs, setSpecs] = useState<SpecInfo | null>(null);
   const [extra, setExtra] = useState('');
+  const [addOpen, setAddOpen] = useState(false);
   const [nameEn, setNameEn] = useState<string | null>(null); // null = not touched
   const [specsAll, setSpecsAll] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -186,10 +187,21 @@ export function ProductWeb({ p, price, onSaved }: { p: WebFields; price: number 
         </table>
       )}
       {specs && (
-        <select value={extra} onChange={(e) => { const k = e.target.value; setExtra(''); if (k) setF({ ...f, specEdit: { ...f.specEdit, [k]: f.specEdit[k] || ' ' } }); }}>
-          <option value="">{tx('add')}</option>
-          {specs.keys.filter((k) => !shown.includes(k)).map((k) => <option key={k.k} value={k.k}>{name(k)}</option>)}
-        </select>
+        <div className="spec-add" style={{ position: 'relative' }}>
+          <input value={extra} placeholder={tx('add') + ' — ' + (navigator.language.startsWith('en') ? 'search…' : 'поиск…')}
+            onFocus={() => setAddOpen(true)} onBlur={() => setTimeout(() => setAddOpen(false), 150)}
+            onChange={(e) => { setExtra(e.target.value); setAddOpen(true); }}
+            onKeyDown={(e) => { if (e.key === 'Escape') { setExtra(''); setAddOpen(false); } }} />
+          {addOpen && (() => {
+            const q = extra.trim().toLowerCase();
+            const list = specs.keys.filter((k) => !shown.includes(k)).filter((k) => !q || name(k).toLowerCase().includes(q) || k.k.toLowerCase().includes(q));
+            return <div style={{ position: 'absolute', left: 0, right: 0, bottom: '100%', maxHeight: 280, overflowY: 'auto', background: 'var(--card, #fff)', border: '1px solid var(--line)', borderRadius: 8, boxShadow: '0 8px 24px rgba(0,0,0,.15)', zIndex: 20 }}>
+              {list.length ? list.map((k) => <div key={k.k} style={{ padding: '7px 12px', cursor: 'pointer' }}
+                onMouseDown={(e) => { e.preventDefault(); setExtra(''); setAddOpen(false); setF({ ...f, specEdit: { ...f.specEdit, [k.k]: f.specEdit[k.k] || ' ' } }); }}
+                onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(20,104,220,.08)')} onMouseLeave={(e) => (e.currentTarget.style.background = '')}>
+                {name(k)}</div>) : <div style={{ padding: '7px 12px', opacity: .6 }}>—</div>}
+            </div>; })()}
+        </div>
       )}
       <button disabled={busy}>{busy ? tx('saving') : tx('save')}</button>
     </form>
