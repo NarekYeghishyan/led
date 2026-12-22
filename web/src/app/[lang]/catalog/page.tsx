@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { getByCodes, getCategories, getHomeBlocks, getProducts, type ProductCard as Card, type CatNode, type ProductList } from '@/lib/api';
+import { contacts, CONTACTS_DEFAULT } from '@/lib/contacts';
+import { getContacts, getByCodes, getCategories, getHomeBlocks, getProducts, type ProductCard as Card, type CatNode, type ProductList } from '@/lib/api';
 import { ProductCard } from '@/components/ProductCard';
 import { brandSlug } from '@/lib/brands';
 import { pageUrl } from '@/lib/pages';
@@ -45,12 +46,12 @@ const TX: Record<string, L3> = {
   t3: ['Ապառիկ', 'Рассрочка', 'Instalments'],
   t4: ['Ցուցասրահ Կիևյան 11-34', 'Шоурум Киевян 11-34', 'Showroom, Kievyan 11-34'],
 };
-const tx = (k: string, l: Lang) => TX[k][l === 'ru' ? 1 : l === 'en' ? 2 : 0];
+const tx = (k: string, l: Lang) => (k === 't4' && contacts() !== CONTACTS_DEFAULT ? t(l, 'tShow') : TX[k][l === 'ru' ? 1 : l === 'en' ? 2 : 0]);
 const fmt = (n: number) => n.toLocaleString('ru-RU').replace(/\s/g, ' ');
 
 export default async function CatalogPage({ params }: P) {
   const lang = (await params).lang as Lang;
-  const cats = await getCategories();
+  const [cats] = await Promise.all([getCategories(), getContacts()]);
   const [all, ...per] = await Promise.all([
     safe(getProducts({ limit: 1 }), EMPTY),
     ...cats.map((c) => safe(getProducts({ cat: c.s, limit: 24 }), EMPTY)),

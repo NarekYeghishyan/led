@@ -7,6 +7,7 @@
  *  - forgot    → 3 steps: send code (resend timer) → code + new password (strength bar) → done (logged in)
  * Errors from the API are shown in the form's .au-err box. Logged-in visitors on login / registration go to the account.
  */
+import { contacts } from '@/lib/contacts';
 import { useEffect } from 'react';
 import { href, type Lang } from '@/lib/i18n';
 import { api, ApiError, cache, errHtml, loggedIn, type Me } from '@/lib/auth';
@@ -76,7 +77,7 @@ export function InfoForms({ lang }: { lang: Lang }) {
     root.querySelectorAll<HTMLFormElement>('form.ip-form:not([data-api]):not(.fp-1):not(.fp-2)').forEach((f) => off.push(bind(f, lang, async (d) => {
       const sel = f.querySelector<HTMLSelectElement>('select[name=dept]');
       const dept = sel?.selectedOptions[0]?.text || '';
-      const to = sel && sel.selectedIndex === sel.options.length - 1 ? 'service@led.am' : 'led@led.am'; // last option = service centre
+      const to = sel && sel.selectedIndex === sel.options.length - 1 ? contacts().service || contacts().email : contacts().email; // last option = service centre
       const body = `${d.msg}\n\n${d.name}${d.phone ? `\n${d.phone}` : ''}\n${d.email}`;
       location.href = `mailto:${to}?subject=${encodeURIComponent(`led.am — ${dept}`)}&body=${encodeURIComponent(body)}`;
     })));

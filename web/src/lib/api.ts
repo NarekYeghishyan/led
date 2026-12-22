@@ -6,6 +6,7 @@ import { CREDIT_DEFAULT, type Credit } from './credit';
 import 'server-only';
 import { headers } from 'next/headers';
 import { swapName } from './i18n';
+import { CONTACTS_DEFAULT, setContacts, type Contacts } from './contacts';
 
 const API = process.env.API_ORIGIN ?? 'https://led.creativeweb.am';
 
@@ -123,4 +124,7 @@ export const getCredit = (): Promise<Credit> => get<Credit>('/shop/blocks/credit
 export const getByCodes = (codes: number[], full = false) =>
   get<{ items: ProductCard[] }>(`/shop/products/by-ids?codes=${codes.join(',')}${full ? '&full=1' : ''}`, ['products'], 60);
 /** Info page texts edited in the admin "Страницы сайта": { page: { hy|ru|en: { title?, h1?, lead?, html? } } } */
+/** store contacts (admin "Контакты"); also sets them for server-side texts */
+export const getContacts = (): Promise<Contacts> => get<Contacts>('/shop/blocks/contacts', ['blocks'], 60)
+  .catch(() => CONTACTS_DEFAULT).then((c) => { setContacts(c); return c; });
 export const getInfoBlocks = () => get<Record<string, Partial<Record<'hy' | 'ru' | 'en', { title?: string; h1?: string; lead?: string; html?: string }>>>>('/shop/blocks/info', ['blocks'], 60);

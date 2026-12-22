@@ -1,4 +1,5 @@
 import type { CatNode } from '@/lib/api';
+import { contacts, mainPhones, show, tel, tgUrl, vbUrl, waUrl } from '@/lib/contacts';
 import { href, pick, t, type Lang } from '@/lib/i18n';
 import { Icon } from './Icon';
 import { pageUrl } from '@/lib/pages';
@@ -8,6 +9,7 @@ import creativeWeb from '@/assets/creativeweb.png';
 export function Footer({ lang, cats }: { lang: Lang; cats: CatNode[] }) {
   const help = [['order', pageUrl(lang, 'order')], ['deliveryPay', pageUrl(lang, 'delivery')], ['credit', pageUrl(lang, 'credit')], ['warrantyRet', pageUrl(lang, 'warranty')],
     ['contacts', pageUrl(lang, 'contacts')]] as const;
+  const c = contacts();
   return (
     <footer>
       <FooterFx />
@@ -26,11 +28,12 @@ export function Footer({ lang, cats }: { lang: Lang; cats: CatNode[] }) {
             <p>{t(lang, 'tagline')}</p>
             <div className="soc">
               {/* same profiles as old led.am + the store's WhatsApp / Viber (contacts page) */}
-              <a href="https://www.facebook.com/ledcomputersarm" target="_blank" rel="noopener" aria-label="Facebook"><span>f</span></a>
-              <a href="https://www.instagram.com/led_computers/" target="_blank" rel="noopener" aria-label="Instagram"><span>ig</span></a>
-              <a href="https://www.youtube.com/channel/UCQOZDs72m_aFVqAXcYahdag" target="_blank" rel="noopener" aria-label="YouTube"><span>yt</span></a>
-              <a href="https://wa.me/37499502802" target="_blank" rel="noopener" aria-label="WhatsApp"><span>wa</span></a>
-              <a href="viber://chat?number=%2B37499502802" aria-label="Viber"><span>vb</span></a>
+              {c.fb && <a href={c.fb} target="_blank" rel="noopener" aria-label="Facebook"><span>f</span></a>}
+              {c.ig && <a href={c.ig} target="_blank" rel="noopener" aria-label="Instagram"><span>ig</span></a>}
+              {c.yt && <a href={c.yt} target="_blank" rel="noopener" aria-label="YouTube"><span>yt</span></a>}
+              {c.wa && <a href={waUrl(c.wa)} target="_blank" rel="noopener" aria-label="WhatsApp"><span>wa</span></a>}
+              {c.vb && <a href={vbUrl(c.vb)} aria-label="Viber"><span>vb</span></a>}
+              {c.tg && <a href={tgUrl(c.tg)} target="_blank" rel="noopener" aria-label="Telegram"><span>tg</span></a>}
             </div>
           </div>
           <div><h5>{t(lang, 'catalog')}</h5><ul>
@@ -41,8 +44,8 @@ export function Footer({ lang, cats }: { lang: Lang; cats: CatNode[] }) {
           </ul></div>
           <div><h5>{t(lang, 'contactsH')}</h5><ul>
             <li className="ci"><Icon name="pin" /><span>{t(lang, 'address')}</span></li>
-            <li className="ci" style={{ color: '#fff', fontWeight: 600 }}><Icon name="call" /><span><a href="tel:+37410502802" className="ft-l">010 502‑802</a> · <a href="tel:+37499502802" className="ft-l">099 502‑802</a></span></li>
-            <li className="ci"><Icon name="mail" /><span><a href="mailto:led@led.am" className="ft-l">led@led.am</a></span></li>
+            <li className="ci" style={{ color: '#fff', fontWeight: 600 }}><Icon name="call" /><span>{mainPhones().map((p, i) => <span key={p.num}>{i > 0 && ' · '}<a href={tel(p.num)} className="ft-l">{show(p.num)}</a></span>)}</span></li>
+            <li className="ci"><Icon name="mail" /><span><a href={`mailto:${c.email}`} className="ft-l">{c.email}</a></span></li>
             <li className="ci"><Icon name="clock" /><span>{t(lang, 'hours')}</span></li>
           </ul></div>
         </div>

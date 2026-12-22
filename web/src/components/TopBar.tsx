@@ -1,5 +1,6 @@
 'use client';
 /** Top bar: tagline, Instalments · About · Help ▾ · Contacts , phone list, language, currency. */
+import { contacts, show, tel, tgUrl, vbUrl, waUrl } from '@/lib/contacts';
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Currency } from './Currency';
@@ -7,7 +8,6 @@ import { LANGS, t, type Lang } from '@/lib/i18n';
 import { Icon } from './Icon';
 import { pageUrl } from '@/lib/pages';
 
-const PHONES = [['010 502‑802', '+37410502802'], ['011 502‑802', '+37411502802'], ['099 502‑802', '+37499502802'], ['095 502‑802', '+37495502802']];
 const HELP = [['buy', 'cart'], ['order', 'ix-box'], ['track', 'truck'], ['pay', 'ix-wallet'], ['delivery', 'truck'], ['warranty', 'shield'], ['exchange', 'ix-ref']] as const;
 
 export function TopBar({ lang }: { lang: Lang }) {
@@ -43,13 +43,15 @@ export function TopBar({ lang }: { lang: Lang }) {
       <div className={`ph${ph ? ' open' : ''}`} ref={phRef} tabIndex={0} aria-haspopup="true" aria-expanded={ph}
         onClick={(e) => { if (!(e.target as Element).closest('a')) setPh(!ph); }}>
         <Icon name="call" style={{ width: 15, height: 15 }} />
+        {(() => { const PHONES = contacts().phones.map((p) => [show(p.num), tel(p.num)]); const c = contacts(); return <>
         <span className="tick"><span className="track">{[...PHONES, PHONES[0]].map(([n], i) => <span key={i}>{n}</span>)}</span></span>
         <svg className="i chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg>
         <div className="ph-menu" role="menu">
-          {PHONES.map(([n, tel]) => <a key={tel} href={`tel:${tel}`}><Icon name="call" /><b>{n}</b></a>)}
-          <a href="https://wa.me/37499502802" target="_blank" rel="noopener" className="wa"><Icon name="wa" /><b>WhatsApp</b></a>
-          <a href="viber://chat?number=%2B37499502802" className="vb"><Icon name="vb" /><b>Viber</b></a>
-        </div>
+          {PHONES.map(([n, tel]) => <a key={tel} href={tel}><Icon name="call" /><b>{n}</b></a>)}
+          {c.wa && <a href={waUrl(c.wa)} target="_blank" rel="noopener" className="wa"><Icon name="wa" /><b>WhatsApp</b></a>}
+          {c.vb && <a href={vbUrl(c.vb)} className="vb"><Icon name="vb" /><b>Viber</b></a>}
+          {c.tg && <a href={tgUrl(c.tg)} target="_blank" rel="noopener" className="tg"><Icon name="tg" /><b>Telegram</b></a>}
+        </div></>; })()}
       </div>
       <LangSwitch lang={lang} />
       <Currency />{/* ֏ / $ by the Access Курсы rate (Currency.tsx) */}

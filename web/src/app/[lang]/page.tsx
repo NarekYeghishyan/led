@@ -6,8 +6,9 @@
  * - Brands: the brands with most products in stock, template logos where they exist (components/home/art.ts).
  * Old /?lang=ru links → 301 /ru (web/src/proxy.ts).
  */
+import { intl, mainPhone } from '@/lib/contacts';
 import type { Metadata } from 'next';
-import { getByCodes, getCategories, getCredit, getHomeBlocks, getProducts, type HomeBlocks, type CatNode, type ProductCard as Card, type ProductList } from '@/lib/api';
+import { getContacts, getByCodes, getCategories, getCredit, getHomeBlocks, getProducts, type HomeBlocks, type CatNode, type ProductCard as Card, type ProductList } from '@/lib/api';
 import { href, pick, t, type Lang, productsWord } from '@/lib/i18n';
 import { ProductCard, splitName } from '@/components/ProductCard';
 import { Icon } from '@/components/Icon';
@@ -55,7 +56,7 @@ const countLeaves = (n: CatNode[]): number => n.reduce((s, c) => s + (c.c?.lengt
 
 export default async function Home({ params }: P) {
   const lang = (await params).lang as Lang;
-  const [{ cats, all, fresh, bySection, blocks, manual }, credit] = await Promise.all([load(), getCredit()]);
+  const [{ cats, all, fresh, bySection, blocks, manual }, credit] = await Promise.all([load(), getCredit(), getContacts()]);
   const builds = await getBuilds(blocks?.builds).catch(() => []);
   const url = (p: Card) => href(lang, `/product/${p.slug}`);
   const img = (p: Card) => p.image || `/img/placeholder/${p.section || 'default'}.svg`;
@@ -92,7 +93,7 @@ export default async function Home({ params }: P) {
   const lists = tabKeys.map((k) => (k === 'new' ? fresh : bySection[cats.findIndex((c) => c.s === k)]));
   const allLinks = tabKeys.map((k) => (k === 'new' ? { href: href(lang, '/catalog'), label: `${t(lang, 'catalog')} →` } : { href: href(lang, `/${k}`), label: t(lang, 'allIn') }));
   const orgLd = { '@context': 'https://schema.org', '@type': 'ComputerStore', name: 'LED Computers', url: SITE + href(lang, '/'),
-    logo: `${SITE}/img/logo.png`, telephone: '+37410502802', priceRange: '֏֏',
+    logo: `${SITE}/img/logo.png`, telephone: '+' + intl(mainPhone()), priceRange: '֏֏',
     address: { '@type': 'PostalAddress', streetAddress: 'Kievyan 11-34', addressLocality: 'Yerevan', addressCountry: 'AM' } };
 
   return (

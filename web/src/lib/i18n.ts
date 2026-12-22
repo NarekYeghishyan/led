@@ -286,8 +286,13 @@ const T = {
 
 export type TKey = keyof typeof T;
 const IDX: Record<Lang, number> = { hy: 0, ru: 1, en: 2 };
-export const t = (lang: Lang, key: TKey, vars?: Record<string, string | number>) =>
-  vars ? T[key][IDX[lang]].replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? '')) : T[key][IDX[lang]];
+/** contacts.ts patches texts that name the phone / address / hours (admin "Контакты") */
+let over: ((lang: Lang, key: string, s: string) => string) | null = null;
+export const setTextOverride = (f: typeof over) => { over = f; };
+export const t = (lang: Lang, key: TKey, vars?: Record<string, string | number>) => {
+  const s = over ? over(lang, key, T[key][IDX[lang]]) : T[key][IDX[lang]];
+  return vars ? s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? '')) : s;
+};
 
 /** Spec value as shown: the API sends yes/no/integrated tokens and language-neutral values (backend/src/specs.ts). */
 /** Colour values come from the name in English (specs.ts COLORS): [ru, hy]. */

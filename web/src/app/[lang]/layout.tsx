@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter, Noto_Sans_Armenian } from 'next/font/google';
 import { Suspense } from 'react';
-import { getCategories, getMegaExtras, type CatNode } from '@/lib/api';
+import { getContacts, getCategories, getMegaExtras, type CatNode } from '@/lib/api';
 import { isLang, type Lang } from '@/lib/i18n';
 import { Sprite } from '@/components/Sprite';
+import { ContactsProvider } from '@/components/ContactsProvider';
 import { TopBar } from '@/components/TopBar';
 import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
@@ -37,10 +38,11 @@ export default async function LangLayout({ children, params }: { children: React
   const lang: Lang = isLang(p) ? (p as Lang) : 'hy';
   let cats: CatNode[] = [];
   try { cats = await getCategories(); } catch { /* API down: the page still renders, menus empty */ }
-  const extras = await getMegaExtras(cats);
+  const [extras, contacts] = await Promise.all([getMegaExtras(cats), getContacts()]);
   return (
     <html lang={lang} className={`${inter.variable} ${armenian.variable}`}>
       <body>
+        <ContactsProvider c={contacts}>
         <Sprite cats={cats} />
         <BgFx />
         <Fab lang={lang as Lang} />
@@ -53,6 +55,7 @@ export default async function LangLayout({ children, params }: { children: React
         <Footer lang={lang as Lang} cats={cats} />
         <HoverFx />
         <HeaderHeight />
+        </ContactsProvider>
       </body>
     </html>
   );

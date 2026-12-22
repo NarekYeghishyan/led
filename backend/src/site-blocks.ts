@@ -9,6 +9,8 @@
  * 'info': { [page]: { [hy|ru|en]: { title, h1, lead, html } } } — edited texts of the info pages (empty field = template
  *   text). html goes through html-clean.ts (formatting only).
  * 'credit': { on, rate, months, min, round, sum, tip } — instalment settings (admin "Рассрочка", formula in web/src/lib/credit.ts).
+ * 'contacts': { phones[{num, main}], wa, vb, tg, email, service, address, hours, fb, ig, yt } — store contacts used all over the site
+ *   (admin "Контакты", web/src/lib/contacts.ts; empty record = the defaults below, same as CONTACTS_DEFAULT there).
  * 'loyalty': customer status tiers (admin "Статусы клиентов", loyalty.ts).
  * Data is cleaned against a whitelist — nothing but these fields is stored.
  */
@@ -23,7 +25,7 @@ import { cleanLoyalty } from './loyalty';
 type Req = { user?: { email?: string } };
 type L3 = Record<'hy' | 'ru' | 'en', string>;
 export const HOME_BLOCKS = ['cfgPromo', 'gaming', 'quick', 'stats', 'trust', 'best', 'build', 'credit', 'b2b', 'brands'] as const;
-const KEYS = ['home', 'info', 'credit', 'loyalty'] as const;
+const KEYS = ['home', 'info', 'credit', 'loyalty', 'contacts'] as const;
 /** info pages whose texts the admin can edit (the storefront InfoPage keys; login/account pages are forms, not texts) */
 export const INFO_PAGES = ['credit', 'about', 'buy', 'order', 'pay', 'delivery', 'warranty', 'exchange', 'contacts'] as const;
 
@@ -104,8 +106,39 @@ function cleanCredit(b: Record<string, unknown>) {
     tip: txt(b.tip, 300),
   };
 }
+const CONTACTS_DEFAULT = {
+  phones: [{ num: '010 502-802', main: true }, { num: '011 502-802', main: false }, { num: '099 502-802', main: true }, { num: '095 502-802', main: false }],
+  wa: '099 502-802', vb: '099 502-802', tg: '', email: 'led@led.am', service: 'service@led.am',
+  address: { hy: 'Երևան, Կիևյան փ. 11‑34', ru: 'Ереван, ул. Киевяна 11‑34', en: '11‑34 Kievyan St, Yerevan' },
+  hours: { hy: 'Երկ–Ուրբ 10:30–19:30, Շբթ 11:00–16:00', ru: 'Пн–Пт 10:30–19:30, Сб 11:00–16:00', en: 'Mon–Fri 10:30–19:30, Sat 11:00–16:00' },
+  fb: 'https://www.facebook.com/ledcomputersarm', ig: 'https://www.instagram.com/led_computers/', yt: 'https://www.youtube.com/channel/UCQOZDs72m_aFVqAXcYahdag',
+};
+/** 'contacts': phone = digits, spaces, + - ( ) only, 6–15 digits; strict (admin save) → 400 on a bad value instead of dropping it */
+function cleanContacts(b: Record<string, unknown>, strict = false) {
+  if (!b || !Object.keys(b).length) return CONTACTS_DEFAULT;
+  const bad = (m: string) => { if (strict) throw new BadRequestException(m); return ''; };
+  const phone = (v: unknown, what: string) => {
+    const x = String(v ?? '').trim().slice(0, 30); if (!x) return '';
+    const d = x.replace(/\D/g, '').length;
+    return /^[+\d][\d\s()\-‑]*$/.test(x) && d >= 6 && d <= 15 ? x : bad(`${what}: неверный номер «${x}»`);
+  };
+  const mail = (v: unknown, what: string) => { const x = String(v ?? '').trim().slice(0, 80); return !x || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x) ? x : bad(`${what}: неверный e-mail`); };
+  const url = (v: unknown, what: string) => { const x = String(v ?? '').trim().slice(0, 200); return !x || /^https:\/\/[^\s"'<>]+$/.test(x) ? x : bad(`${what}: ссылка должна начинаться с https://`); };
+  const tgRaw = String(b.tg ?? '').trim().replace(/^(https?:\/\/)?(t\.me|telegram\.me)\//i, '').replace(/^@/, '').replace(/\/$/, '');
+  const tg = !tgRaw || /^[A-Za-z0-9_]{4,40}$/.test(tgRaw) ? tgRaw : bad('Telegram: имя из латинских букв, цифр и _');
+  const phones = (Array.isArray(b.phones) ? b.phones : []).slice(0, 8)
+    .map((p: { num?: unknown; main?: unknown }) => ({ num: phone(p?.num, 'Телефон'), main: !!p?.main })).filter((p) => p.num);
+  if (!phones.length) bad('Нужен хотя бы один телефон');
+  return {
+    phones: phones.length ? phones : CONTACTS_DEFAULT.phones,
+    wa: phone(b.wa, 'WhatsApp'), vb: phone(b.vb, 'Viber'), tg,
+    email: mail(b.email, 'E-mail') || (strict ? bad('Нужен e-mail') : CONTACTS_DEFAULT.email), service: mail(b.service, 'E-mail сервиса'),
+    address: txt(b.address, 160), hours: txt(b.hours, 160),
+    fb: url(b.fb, 'Facebook'), ig: url(b.ig, 'Instagram'), yt: url(b.yt, 'YouTube'),
+  };
+}
 const clean = (key: string, b: Record<string, unknown>, strict = false) => (key === 'info' ? cleanInfo(b) : key === 'credit' ? cleanCredit(b)
-  : key === 'loyalty' ? cleanLoyalty(b, strict) : cleanHome(b));
+  : key === 'loyalty' ? cleanLoyalty(b, strict) : key === 'contacts' ? cleanContacts(b, strict) : cleanHome(b));
 
 @Controller('admin/site-blocks')
 @UseGuards(JwtGuard)

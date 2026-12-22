@@ -5,6 +5,7 @@
  * Effect spans are appended at the END of buttons/cards (never first child — page code reads querySelector('span')),
  * and only for a real mouse (on phones the first tap would otherwise be taken as hover).
  */
+import { contacts, mainPhone, show, tel, tgUrl, vbUrl, waUrl } from '@/lib/contacts';
 import { useEffect, useRef, useState } from 'react';
 import { t, type Lang } from '@/lib/i18n';
 import { Icon } from './Icon';
@@ -208,13 +209,14 @@ export function Fab({ lang }: { lang: Lang }) {
     document.addEventListener('click', c);
     return () => document.removeEventListener('click', c);
   }, []);
+  const c = contacts();
   return (
     <div className={`fab${open ? ' open' : ''}`} id="fab" ref={ref}>
       <div className="fab-menu" id="fabMenu" role="menu">
-        <a href="tel:+37410502802" className="fm call" role="menuitem"><span className="fi"><Icon name="call" /></span><span><b>{t(lang, 'call')}</b><small>010 502‑802</small></span></a>
-        <a href="https://wa.me/37499502802" target="_blank" rel="noopener" className="fm wa" role="menuitem"><span className="fi"><Icon name="wa" /></span><span><b>WhatsApp</b><small>099 502‑802</small></span></a>
-        <a href="https://t.me/" target="_blank" rel="noopener" className="fm tg" role="menuitem"><span className="fi"><Icon name="tg" /></span><span><b>Telegram</b><small>@ledam</small></span></a>
-        <a href="viber://chat?number=%2B37499502802" className="fm vb" role="menuitem"><span className="fi"><Icon name="vb" /></span><span><b>Viber</b><small>099 502‑802</small></span></a>
+        <a href={tel(mainPhone())} className="fm call" role="menuitem"><span className="fi"><Icon name="call" /></span><span><b>{t(lang, 'call')}</b><small>{show(mainPhone())}</small></span></a>
+        {c.wa && <a href={waUrl(c.wa)} target="_blank" rel="noopener" className="fm wa" role="menuitem"><span className="fi"><Icon name="wa" /></span><span><b>WhatsApp</b><small>{show(c.wa)}</small></span></a>}
+        {c.tg && <a href={tgUrl(c.tg)} target="_blank" rel="noopener" className="fm tg" role="menuitem"><span className="fi"><Icon name="tg" /></span><span><b>Telegram</b><small>@{c.tg}</small></span></a>}
+        {c.vb && <a href={vbUrl(c.vb)} className="fm vb" role="menuitem"><span className="fi"><Icon name="vb" /></span><span><b>Viber</b><small>{show(c.vb)}</small></span></a>}
       </div>
       <button className="fab-btn" id="fabBtn" aria-expanded={open} aria-controls="fabMenu" aria-label={t(lang, 'contact')} onClick={() => setOpen(!open)}>
         <Icon name="call" className="i ic-call" /><span className="ic-x">×</span>

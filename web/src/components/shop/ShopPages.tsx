@@ -6,13 +6,13 @@
  * parts: no invented delivery fees, promo codes, instalment maths or "best LED score". 1-click and checkout come with
  * real orders (step 10): checkout = /checkout, 1-click = components/orders/Orders.tsx.
  */
+import { mainPhone, show, tel } from '@/lib/contacts';
 import { useEffect, useRef, useState } from 'react';
 import { href, money, pick, specValue, swapPage, t, type Lang, type TKey } from '@/lib/i18n';
 import { add, codeOf, get, set, toast, toggle, type StoreItem, type StoreKey } from '@/lib/store';
 import { Icon } from '../Icon';
 import { openOneClick } from '../orders/Orders';
 
-const PHONE = '+37410502802';
 
 /** Live copy of one store list (re-renders on changes from this tab and other tabs). */
 function useStore(k: StoreKey) {
@@ -127,7 +127,7 @@ export function CartPage({ lang }: { lang: Lang }) {
           <div className="sp-tot"><span>{t(lang, 'total')}</span><b>{money(goods)}</b></div>
           <button className="sp-b p big" onClick={go}>{t(lang, 'checkout')}</button>
           <button className="sp-b big" onClick={() => openOneClick(v, true)}>{t(lang, 'oneClick')}</button>
-          <a className="sp-tel" href={`tel:${PHONE}`}><Icon name="call" />010 502-802</a>
+          <a className="sp-tel" href={tel(mainPhone())}><Icon name="call" />{show(mainPhone())}</a>
           <div className="sp-safe"><Icon name="sp-shield" />{t(lang, 'safe')}</div>
           <div className="sp-pay"><span>ArCa</span><span>VISA</span><span>Mastercard</span></div>
         </aside>

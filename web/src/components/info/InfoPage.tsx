@@ -8,7 +8,8 @@ import content from '@/content/info.json';
 import { href, type Lang } from '@/lib/i18n';
 import { fixLinks, NEXT, pageUrl, type InfoKey } from '@/lib/pages';
 import { Icon } from '../Icon';
-import { getInfoBlocks } from '@/lib/api';
+import { getContacts, getInfoBlocks } from '@/lib/api';
+import { cText, hours, mainPhones, show, tel } from '@/lib/contacts';
 
 type Block = { title: string; icon: string; h1: string; lead: string; html: string };
 /** the template text of a page (content/info.json, made by import_design.py) */
@@ -20,7 +21,9 @@ const FORM = /<form\b[\s\S]*?<\/form>/;
  * (the contact form), which is not editable.
  */
 export async function block(k: InfoKey, lang: Lang): Promise<Block> {
-  const base = templateBlock(k, lang);
+  await getContacts();
+  const t0 = templateBlock(k, lang);
+  const base = { ...t0, html: cText(t0.html), lead: cText(t0.lead) };
   const ed = (await getInfoBlocks().catch(() => null))?.[k]?.[lang];
   if (!ed) return base;
   const form = FORM.exec(base.html)?.[0] ?? '';
@@ -81,9 +84,8 @@ export async function InfoPage({ k, lang, nav, children }: { k: InfoKey; lang: L
               </div>
               <div className="ip-call">
                 <b>{label('q', lang)}</b>
-                <a href="tel:+37410502802"><Icon name="call" />010 502‑802</a>
-                <a href="tel:+37499502802"><Icon name="call" />099 502‑802</a>
-                <small>{label('qd', lang)}</small>
+                {mainPhones().map((p) => <a key={p.num} href={tel(p.num)}><Icon name="call" />{show(p.num)}</a>)}
+                <small>{hours(lang)}</small>
               </div>
             </>
           )}

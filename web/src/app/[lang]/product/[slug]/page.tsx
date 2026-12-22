@@ -4,11 +4,12 @@
  * - SEO: canonical, hreflang, Product + BreadcrumbList JSON-LD. Layout and classes = Design/site/product.html (styles/product.css).
  * - No fake data: no reviews, ratings, options or bundles until the store has them (docs/PROJECT_PLAN.md section 11).
  */
+import { intl, mainPhone, show, tel } from '@/lib/contacts';
 import type { Metadata } from 'next';
 import { brandSlug } from '@/lib/brands';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { cache } from 'react';
-import { getCredit, getProduct, NotFound, resolvePath, webText } from '@/lib/api';
+import { getContacts, getCredit, getProduct, NotFound, resolvePath, webText } from '@/lib/api';
 import { href, money, pick, specValue, t, warrantyText, type Lang, type TKey } from '@/lib/i18n';
 import { ProductCard, splitName } from '@/components/ProductCard';
 import { Gallery } from '@/components/product/Gallery';
@@ -21,7 +22,6 @@ import '@/styles/product.css';
 type P = { params: Promise<{ lang: string; slug: string }> };
 const SITE = process.env.SITE_URL ?? 'https://led.creativeweb.am';
 const INDEXABLE = process.env.SITE_INDEX === '1';
-const PHONE = '+37410502802';
 /** Spec groups of the table (order, title, icon) — group names come from backend/src/specs.ts. */
 const GROUPS: [string, TKey, string][] = [['main', 'gMain', 'doc'], ['cpu', 'gCpu', 'cpu'], ['display', 'gDisplay', 'monitor'],
   ['memory', 'gMemory', 'spark'], ['graphics', 'gGraphics', 'monitor'], ['ports', 'gPorts', 'wifi'], ['power', 'gPower', 'ups'], ['body', 'gBody', 'tool']];
@@ -73,7 +73,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
 export default async function ProductPage({ params }: P) {
   const { lang: l, slug } = await params;
   const lang = l as Lang;
-  const [p, credit] = await Promise.all([load(lang, slug), getCredit()]);
+  const [p, credit] = await Promise.all([load(lang, slug), getCredit(), getContacts()]);
   const { title, spec } = splitName(p.name);
   const url = href(lang, `/product/${p.slug}`);
   const desc = webText(p, 'desc', lang, p.description);
@@ -133,7 +133,7 @@ export default async function ProductPage({ params }: P) {
             ) : null}
             <div className="avail"><i></i><b>{t(lang, 'inStockLong')}</b>
               <span>{p.stock.state === 'low' ? ` · ${t(lang, 'lastN', { n: p.stock.qty })}` : ` ${t(lang, 'inStockN', { n: p.stock.qty })}`}</span></div>
-            <BuyActions lang={lang} item={item} max={p.stock.qty} phone={PHONE} />
+            <BuyActions lang={lang} item={item} max={p.stock.qty} phone={'+' + intl(mainPhone())} />
           </div>
           <ul className="perks">
             <li><i className="dvi dv-tr"><Icon name="truck" /><em /></i><span><b>{t(lang, 'pkDelivery')}</b><span>{t(lang, 'pkDeliveryT')}</span></span></li>
@@ -184,7 +184,7 @@ export default async function ProductPage({ params }: P) {
           <div className="card"><h3>{t(lang, 'deliveryPay')}</h3>
             <div className="ln dv"><i className="dvi dv-tr"><Icon name="truck" /><em /></i><p><span>{t(lang, 'pkDelivery')}</span><b>{t(lang, 'pkDeliveryT')}</b></p></div>
             <div className="ln dv"><i className="dvi dv-st"><Icon name="pin" /><em /></i><p><span>{t(lang, 'pkPickup')}</span><b>{t(lang, 'pkPickupT')}</b></p></div>
-            <a className="ln dv cl" href={`tel:${PHONE}`}><i className="dvi dv-ph"><Icon name="call" /><em /></i><p><span>{t(lang, 'contactsH')}</span><b>010 502‑802</b></p></a>
+            <a className="ln dv cl" href={tel(mainPhone())}><i className="dvi dv-ph"><Icon name="call" /><em /></i><p><span>{t(lang, 'contactsH')}</span><b>{show(mainPhone())}</b></p></a>
           </div>
         </div>
       </div>
