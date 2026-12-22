@@ -55,7 +55,8 @@ const countLeaves = (n: CatNode[]): number => n.reduce((s, c) => s + (c.c?.lengt
 
 export default async function Home({ params }: P) {
   const lang = (await params).lang as Lang;
-  const [{ cats, all, fresh, bySection, blocks, manual }, builds, credit] = await Promise.all([load(), getBuilds().catch(() => []), getCredit()]);
+  const [{ cats, all, fresh, bySection, blocks, manual }, credit] = await Promise.all([load(), getCredit()]);
+  const builds = await getBuilds(blocks?.builds).catch(() => []);
   const url = (p: Card) => href(lang, `/product/${p.slug}`);
   const img = (p: Card) => p.image || `/img/placeholder/${p.section || 'default'}.svg`;
 

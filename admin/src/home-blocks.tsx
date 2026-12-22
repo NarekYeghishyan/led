@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
 import { useI18n } from './i18n';
+import { BuildsCard, type Builds } from './home-builds';
 
 type L3 = { hy: string; ru: string; en: string };
 const E3: L3 = { hy: '', ru: '', en: '' };
@@ -14,6 +15,7 @@ interface Home {
   quick: { mode: 'auto' | 'manual'; items: { style: 'sale' | 'srv' | 'new'; title: L3; sub: L3; url: string }[] };
   tabs: string[]; hide: string[];
   catTops?: Record<string, number[]>;
+  builds?: Builds;
 }
 interface Card { code: number; name: string; price: number; image: string | null }
 interface Cat { s: string; n: [string, string, string] }
@@ -181,6 +183,8 @@ export function HomeBlocksPage() {
             ))}
           </div>
         </section>
+
+        <BuildsCard v={h.builds ?? { mode: 'auto', items: [] }} set={(b) => setH({ ...h, builds: b })} lang={lang} />
 
         <section className="card cu-form">
           <h2>{tx('blocks')}</h2>

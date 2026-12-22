@@ -113,7 +113,10 @@ export interface HomeBlocks {
   quick: { mode: 'auto' | 'manual'; items: { style: 'sale' | 'srv' | 'new'; title: L3; sub: L3; url: string }[] };
   tabs: string[]; hide: string[];
   catTops?: Record<string, number[]>;
+  /** "Top ready builds": automatic (lib/builds.ts rules) or the admin's own builds (Access codes per part role) */
+  builds?: { mode: 'auto' | 'manual'; items: BuildCfg[] };
 }
+export interface BuildCfg { k: 'office' | 'gamer' | 'pro'; title: L3; gone: 'hide' | 'auto'; parts: Partial<Record<string, number>> }
 export const getHomeBlocks = () => get<HomeBlocks>('/shop/blocks/home', ['blocks'], 60);
 /** Instalment settings (admin "Рассрочка"); the API being unreachable must not break a page → defaults. */
 export const getCredit = (): Promise<Credit> => get<Credit>('/shop/blocks/credit', ['blocks'], 60).catch(() => CREDIT_DEFAULT);

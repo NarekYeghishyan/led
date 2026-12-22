@@ -216,18 +216,18 @@ export function TopBuilds({ lang, builds, cfgUrl }: { lang: Lang; builds: Build[
       <div className="tb-h">
         <b className="tb-ttl">{tx('ttl')}</b>
         <div className="tb-tabs" role="tablist">
-          {builds.map((x, i) => <button key={x.k + (i === cur ? cur : '')} role="tab" className={i === cur ? 'on' : ''} onClick={() => { setCur(i); setOpen(false); }}>{tx(x.k)}<i /></button>)}
+          {builds.map((x, i) => <button key={i + (i === cur ? '-on' : '')} role="tab" className={i === cur ? 'on' : ''} onClick={() => { setCur(i); setOpen(false); }}>{x.t?.[lang] || x.t?.ru || tx(x.k)}<i /></button>)}
         </div>
       </div>
-      <div className="tb-card in" key={b.k}>
+      <div className="tb-card in" key={cur}>
         <div className="tb-pc">
           <span className="tb-badge">{tx('badge')}</span>
           <div className="tb-case"><span className="tb-fan" /><span className="tb-fan" /><span className="tb-fan" />{b.parts.some((p) => p.role === 'gpu') ? <span className="tb-gpu" /> : null}<span className="tb-strip" /></div>
         </div>
         <div className="tb-info">
           <small className="k">{tx(kick)}</small>
-          <h4>LED {tx(b.k)}</h4>
-          <ul className="tb-spec">{b.spec.map((s, i) => <li key={i}><Icon name={TBI[i]} /><span>{s}</span></li>)}</ul>
+          <h4>{b.t?.[lang] || b.t?.ru || `LED ${tx(b.k)}`}</h4>
+          <ul className="tb-spec">{b.spec.map((s, i) => !s ? null : <li key={i}><Icon name={TBI[i]} /><span>{s}</span></li>)}</ul>
           <details className="tb-parts" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
             <summary>{tx('parts')} ({b.parts.length})</summary>
             <ul>{b.parts.map((p) => <li key={p.code}><a href={href(lang, `/product/${p.slug}`)} title={p.name}><i>{TB['r_' + p.role]?.[L] || ''}</i>{partModel(p.name)}</a><b>{money(p.price)}</b></li>)}</ul>

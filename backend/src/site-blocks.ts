@@ -4,6 +4,7 @@
  *   quick:  { mode: 'auto' | 'manual', items: [{ style: 'sale'|'srv'|'new', title, sub: {hy,ru,en}, url }] } (max 3)
  *   tabs:   string[]   "Best offers" tabs in order: 'new' and/or section slugs; empty = automatic (New + every section)
  *   hide:   string[]   home blocks not shown (ids in HOME_BLOCKS)
+ *   builds: { mode, items: [{ k: office|gamer|pro, title: {hy,ru,en}, gone: hide|auto, parts: { cpu: code, … } }] } (max 4; AI draft: site-builds.ts)
  * Admin: GET/PUT /api/admin/site-blocks/:key (logged in change_log, entity 'site_block'); site: GET /api/shop/blocks/:key.
  * 'info': { [page]: { [hy|ru|en]: { title, h1, lead, html } } } — edited texts of the info pages (empty field = template
  *   text). html goes through html-clean.ts (formatting only).
@@ -57,6 +58,24 @@ function cleanHome(b: Record<string, unknown>) {
       .filter(([k, v]) => /^[a-z0-9-]{1,60}$/.test(k) && Array.isArray(v))
       .map(([k, v]) => [k, [...new Set((v as unknown[]).map((x) => Math.trunc(Number(x))).filter((x) => x > 0))].slice(0, 8)])
       .filter(([, v]) => (v as number[]).length)),
+    /** home "Top ready builds": automatic (web lib/builds.ts) or own builds = Access code per part role (max 4) */
+    builds: cleanBuilds(b.builds),
+  };
+}
+const BUILD_ROLES = ['cpu', 'mb', 'ram', 'ssd', 'case', 'psu', 'gpu', 'cool'];
+function cleanBuilds(v: unknown) {
+  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  return {
+    mode: o.mode === 'manual' ? 'manual' : 'auto',
+    items: (Array.isArray(o.items) ? o.items : []).slice(0, 4).map((x: Record<string, unknown>) => {
+      const parts = (x?.parts && typeof x.parts === 'object' ? x.parts : {}) as Record<string, unknown>;
+      return {
+        k: ['office', 'gamer', 'pro'].includes(String(x?.k)) ? String(x.k) : 'gamer',
+        title: txt(x?.title, 40),
+        gone: x?.gone === 'auto' ? 'auto' : 'hide',
+        parts: Object.fromEntries(BUILD_ROLES.map((r) => [r, Math.trunc(Number(parts[r]))]).filter(([, n]) => (n as number) > 0)),
+      };
+    }),
   };
 }
 
