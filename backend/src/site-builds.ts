@@ -73,14 +73,15 @@ ${note ? `Пожелание администратора: ${note}` : ''}
 если у CPU нет встроенной графики (Intel …F, Ryzen без G, кроме 7000/9000) — нужна видеокарта; блок питания с запасом (видеокарта + CPU) × 1.3; форм-фактор платы помещается в корпус;
 корпус бери без встроенного блока питания (w/o PSU), блок питания — отдельной деталью.
 Роли: cpu, mb, ram, ssd, case, psu — обязательны; gpu и cool — по необходимости (для офиса gpu не ставь, если у CPU есть графика).
-Используй ТОЛЬКО коды из списков, каждый код — из списка своей роли.${extra}
+Сбалансируй сборку: процессор не должен ограничивать видеокарту; не трать бюджет на лишнее (2 ТБ SSD, 1000 Вт БП), если важнее видеокарта/процессор. Перед ответом сложи цены и проверь бюджет.
+Используй ТОЛЬКО коды из списков, каждый код — из списка своей роли. Текст why должен описывать именно выбранные детали (те же модели).${extra}
 Ответь JSON: {"parts":{"cpu":код,"mb":код,"ram":код,"ssd":код,"case":код,"psu":код,"gpu":код или null,"cool":код или null},
 "title":{"hy":"короткое имя сборки на армянском (до 24 знаков)","ru":"… на русском","en":"… in English"},
 "why":{"ru":"2–3 предложения, почему так","en":"the same in English"}}
 
 ${list}`;
     const run = async (extra?: string) => {
-      const r = await openai({ input: ask(extra), text: { format: { type: 'json_object' } } }, 110000);
+      const r = await openai({ input: ask(extra), reasoning: { effort: 'medium' }, text: { format: { type: 'json_object' } } }, 170000);
       let j: { parts?: Record<string, unknown>; title?: Record<string, string>; why?: Record<string, string> };
       try { j = JSON.parse(r.text); } catch { throw new HttpException('AI ответил не JSON, попробуйте ещё раз', 502); }
       const parts: Record<string, number> = {};
@@ -93,7 +94,8 @@ ${list}`;
     };
     let d = await run();
     let check = await webCheck(d.parts);
-    const bad = (c: Check | null) => (c ? [...c.issues.filter((i) => i.kind !== 'ask').map((i) => `${i.ru}${i.arg ? ` (${i.arg})` : ''}`), ...c.missing.map((m) => `не выбрано: ${m}`)] : []);
+    const bad = (c: Check | null) => (c ? [...c.issues.filter((i) => i.kind !== 'ask').map((i) => `${i.ru}${i.arg ? ` (${i.arg})` : ''}`), ...c.missing.map((m) => `не выбрано: ${m}`),
+      ...(budget && (c.price > budget * 1.1 || c.price < budget * 0.75) ? [`сумма ${c.price} AMD не попадает в бюджет ${budget} AMD (±10 %) — поменяй детали, сохранив баланс CPU / видеокарта`] : [])] : []);
     if (bad(check).length) {
       log.log(`retry: ${bad(check).join('; ')}`);
       d = await run(`\nПРЕДЫДУЩИЙ ВАРИАНТ ${JSON.stringify(d.parts)} НЕ ПРОШЁЛ ПРОВЕРКУ: ${bad(check).join('; ')}. Исправь.`);
