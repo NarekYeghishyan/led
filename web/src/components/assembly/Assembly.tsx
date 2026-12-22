@@ -13,6 +13,7 @@ import { add, toast } from '@/lib/store';
 import { baseMax, check, fits, maxQty, needWatts, type Part, type Qty, type RowKey, type Sel } from '@/lib/compat';
 import { Icon } from '../Icon';
 import { PartPicker } from './PartPicker';
+import { AsmPrint } from './AsmPrint';
 
 const T: Record<string, [string, string, string]> = {
   home: ['Գլխավոր', 'Главная', 'Home'], title: ['Հավաքիր քո համակարգիչը', 'Собери свою конфигурацию', 'Build your own PC'],
@@ -169,11 +170,18 @@ export function Assembly({ lang, parts }: { lang: Lang; parts: Record<RowKey, Pa
           {!missing.length && bad ? <label className="asm-ovr"><input type="checkbox" checked={ovr} onChange={(e) => setOvr(e.target.checked)} /> <span>{tx('ovr')}</span></label> : null}
           <button className="asm-b p big" disabled={!canCart} onClick={() => { if (canCart) toCart(); }}><Icon name="cart" /> {tx('add')}</button>
           <div className="asm-tools">
-            <button className="asm-b" onClick={() => print()}>{tx('print')}</button>
+            <button className="asm-b" disabled={!chosen.length} onClick={() => {
+              const t = document.title, d = new Date(), z = (n: number) => String(n).padStart(2, '0');
+              document.title = `LED-Computers_${tx('title').replace(/\s+/g, '-')}_${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
+              print(); setTimeout(() => { document.title = t; }, 500);
+            }}>{tx('print')}</button>
             <button className="asm-b" onClick={() => { save({}); toast(tx('cleared')); }}>{tx('reset')}</button>
           </div>
         </aside>
       </div>
+      <AsmPrint lang={lang} rows={chosen} total={goods} need={need} label={(k) => tx(k)}
+        status={bad ? 'bad' : iss.length ? 'ask' : 'ok'}
+        issues={iss.map((i) => ({ kind: i.kind, text: `${tx(i.key)}${i.arg ? ` (${i.arg})` : ''}` }))} />
     </main>
   );
 }

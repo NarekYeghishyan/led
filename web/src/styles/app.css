@@ -648,6 +648,47 @@ body.pp-lock{overflow:hidden}
   @keyframes ppUp{from{transform:translateY(30px);opacity:.5}to{transform:none;opacity:1}}
   .pp-it .pp-im{width:42px;height:42px}
 }
-@media print{.pp-ch,.pp-cnt{display:none}.pp-btn{border:0;background:none!important}}
+
 /* configurator price: the site's card .pr rule (align-items:end, margin-top:auto) pushed it to the bottom */
 .asm-card .asm-row>.pr{display:flex;align-items:center;justify-content:flex-end;align-self:center;margin:0;line-height:1.2}
+
+/* configurator print sheet (components/assembly/AsmPrint.tsx): only it is printed */
+.ap-doc{display:none}
+@media print{
+  @page{size:A4;margin:14mm 12mm 14mm}
+  html,body{background:#fff!important;overflow:visible!important}
+  body>*:not(.ap-doc){display:none!important}
+  .ap-doc{display:block;font-family:inherit;color:#0E1A2E;font-size:10.5pt;line-height:1.4;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .ap-hd{display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;border-bottom:3px solid #1468DC}
+  .ap-logo{height:46px;width:auto}
+  .ap-co{display:flex;flex-direction:column;align-items:flex-end;font-size:8.5pt;color:#475569;gap:1px}.ap-co b{font-size:11pt;color:#0E1A2E}
+  .ap-title{display:flex;justify-content:space-between;align-items:flex-end;margin:18px 0 12px}
+  .ap-title h1{margin:0;font-size:19pt;font-weight:800;letter-spacing:-.01em}
+  .ap-title dl{display:flex;gap:18px;margin:0}.ap-title dl div{text-align:right}
+  .ap-title dt{font-size:7.5pt;text-transform:uppercase;letter-spacing:.06em;color:#64748B}.ap-title dd{margin:0;font-weight:700;font-size:10pt}
+  .ap-t{width:100%;border-collapse:collapse}
+  .ap-t thead th{background:#0E1A2E;color:#fff;font-size:7.5pt;text-transform:uppercase;letter-spacing:.05em;font-weight:600;padding:7px 6px;text-align:left}
+  .ap-t thead th:first-child{border-radius:6px 0 0 6px}.ap-t thead th:last-child{border-radius:0 6px 6px 0}
+  .ap-t td{padding:6px;border-bottom:1px solid #E3E9F1;vertical-align:middle}
+  .ap-t tbody tr:nth-child(even) td{background:#F7FAFD}
+  .ap-t tr{break-inside:avoid}
+  .ap-t .r{text-align:right;white-space:nowrap}
+  .ap-n{width:18px;color:#64748B}.ap-k{width:92px;font-size:8.5pt;color:#475569;font-weight:600}
+  .ap-im{width:34px}.ap-im img{width:30px;height:30px;object-fit:contain;display:block;border:1px solid #E3E9F1;border-radius:5px;background:#fff}
+  .ap-nm{font-size:9pt}.ap-cd{font-size:8pt;color:#64748B;white-space:nowrap}
+  .ap-mo{font-variant-numeric:tabular-nums}.ap-t .b{font-weight:700}
+  .ap-bot{display:flex;gap:20px;justify-content:space-between;align-items:flex-start;margin-top:14px;break-inside:avoid}
+  .ap-info{flex:1;font-size:9pt}
+  .ap-st{display:inline-block;padding:6px 10px;border-radius:6px;font-size:9pt}
+  .ap-st.ok{background:#F0FDF4;color:#15803D}.ap-st.ask{background:#EFF6FF;color:#1D4ED8}.ap-st.bad{background:#FEF2F2;color:#B91C1C}
+  .ap-psu{margin:8px 0 0;color:#475569}
+  .ap-iss{margin:8px 0 0;padding:0;list-style:none;font-size:8.5pt;color:#475569}.ap-iss li{margin:2px 0}.ap-iss li.bad,.ap-iss li.warn{color:#B91C1C}
+  .ap-sum{width:250px;border-collapse:collapse;font-size:9.5pt}
+  .ap-sum td{padding:5px 0;border-bottom:1px solid #E3E9F1}.ap-sum .r{text-align:right}
+  .ap-sum .ap-tot td{border:0;padding-top:10px;font-size:13pt;font-weight:800;color:#1468DC}
+  .ap-terms{margin-top:22px;break-inside:avoid}.ap-terms h4{margin:0 0 4px;font-size:9pt;text-transform:uppercase;letter-spacing:.05em;color:#64748B}
+  .ap-terms ol{margin:0;padding-left:16px;font-size:8.5pt;color:#475569}
+  .ap-sign{display:flex;gap:40px;margin-top:34px;break-inside:avoid}.ap-sign div{flex:1;font-size:8pt;color:#64748B}
+  .ap-sign span{display:block;border-bottom:1px solid #94A3B8;height:26px;margin-bottom:4px}
+  .ap-ft{display:flex;justify-content:space-between;margin-top:24px;padding-top:8px;border-top:1px solid #E3E9F1;font-size:7.5pt;color:#94A3B8}
+}

@@ -14,7 +14,7 @@ const ROWS: Record<RowKey, { cat: string; ok?: (n: string) => boolean }> = {
   gpu: { cat: 'components/graphics-cards' }, odd: { cat: 'components/optical-drives/for-pc' },
   case: { cat: 'components/cases', ok: (n) => /^Корпус/i.test(n) }, psu: { cat: 'components/power-supplies/atx' },
   mon: { cat: 'peripherals/monitors', ok: (n) => /^Монитор/i.test(n) }, kb: { cat: 'accessories/keyboards' },
-  mouse: { cat: 'accessories/mice', ok: (n) => /Мыш|mouse/i.test(n) }, head: { cat: 'accessories/headphones-and-mics/headphones' },
+  mouse: { cat: 'accessories/mice', ok: (n) => /^(Мыш|Mouse)/i.test(n) && !/Коврик|pad\b/i.test(n) }, head: { cat: 'accessories/headphones-and-mics/headphones' },
   cam: { cat: 'accessories/webcams' }, ups: { cat: 'peripherals/ups-and-power', ok: (n) => /ИБП|UPS/i.test(n) && !/^Аккумулятор/i.test(n) },
 };
 
