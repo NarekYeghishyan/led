@@ -127,7 +127,7 @@ export function HomeBlocksPage() {
           </>}
         </section>
 
-        <section className="card cu-form">
+        <section className="card cu-form" style={{ gridRow: 'span 2' }}>
           <h2>{tx('quick')}</h2>
           {modeSel(h.quick.mode, (m) => setH({ ...h, quick: { ...h.quick, mode: m } }))}
           {h.quick.mode === 'auto' ? <p className="muted small">{tx('quickAuto')}</p> : <>
