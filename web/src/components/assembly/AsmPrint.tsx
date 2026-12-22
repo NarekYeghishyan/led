@@ -54,7 +54,7 @@ export function AsmPrint({ lang, rows, total, need, status, issues, label }: {
 
   return createPortal(
     <div className="ap-doc" aria-hidden="true">
-      <header className="ap-hd">
+      <div className="ap-hd">
         <img className="ap-logo" src="/img/logo.png" alt="LED Computers" />
         <div className="ap-co">
           <b>LED Computers</b>
@@ -62,7 +62,7 @@ export function AsmPrint({ lang, rows, total, need, status, issues, label }: {
           <span>010 502-802 · 099 502-802 · led@led.am</span>
           <span>led.am · {tx('hours')}</span>
         </div>
-      </header>
+      </div>
       <div className="ap-title">
         <h1>{tx('doc')}</h1>
         <dl>
@@ -111,9 +111,9 @@ export function AsmPrint({ lang, rows, total, need, status, issues, label }: {
 
       <div className="ap-sign"><div><span />{tx('sig')}</div><div><span />{tx('cust')}</div></div>
 
-      <footer className="ap-ft">
+      <div className="ap-ft">
         <span>LED Computers · led.am</span><span>{tx('online')}: led.am/assembly</span><span>{num}</span>
-      </footer>
+      </div>
     </div>,
     document.body,
   );
