@@ -247,7 +247,7 @@ export class OrdersAdminController {
     const sources = req?.user && req.user.role !== 'admin' ? `('site')` : `('site', 'legacy')`; // store workers: site orders only
     const [o] = await this.ds.query(`
       SELECT o.id, COALESCE(o.number, 'led.am #' || o.legacy_id) AS number, o.source, o.shipping, o.status, o.kind, o.lang, o.shop_address AS shop, o.paid, o.ordered_at AS "orderedAt", o.updated_at AS "updatedAt", o.customer_id AS "customerId",
-             COALESCE(NULLIF(c.name, ''), NULLIF(c.company, '')) AS "customerName", c.phone AS "accountPhone", o.linked_by AS "linkedBy", o.linked_at AS "linkedAt", o.contact_person AS name, o.contact_phone AS phone, o.contact_email AS email, o.customer_type AS "customerType",
+             COALESCE(NULLIF(c.name, ''), NULLIF(c.company, ''), NULLIF(c.law_name, '')) AS "customerName", c.phone AS "accountPhone", o.linked_by AS "linkedBy", o.linked_at AS "linkedAt", o.contact_person AS name, o.contact_phone AS phone, o.contact_email AS email, o.customer_type AS "customerType",
              o.company, o.tax_code AS tax, o.delivery, o.region, o.city, o.address, o.delivery_day AS "day", o.delivery_slot AS slot,
              o.payment_type AS pay, o.pay_status AS "payStatus", o.comment, o.call_me AS "callMe", o.staff_note AS "staffNote", o.total::float AS total,
              o.loyalty_tier AS "loyaltyTier", o.loyalty_pct::float AS "loyaltyPct", o.loyalty_saved::float AS "loyaltySaved",

@@ -207,6 +207,8 @@ profile, block or unblock a customer, and set a new password; every edit goes to
 - **Order lines** keep a snapshot (article code, name, price, qty) and link to the current product by code
   (`product_external_id` = Access `КодТовара`). Nothing is written to Access.
 - Only registered users' orders are imported. Guest orders are skipped.
+- **One phone = one customer** (unique index `customers_phone_unique`). The old site has phones on several profiles: the import keeps them
+  all, one profile owns the phone and the others are marked `phone_dup`; they can still log in.
 
 **Run / re-run the import** (do it once more when the new site goes live — it is safe to repeat; it adds new users and
 orders, refreshes old ones, and keeps admin edits, the blocked flag and upgraded passwords):

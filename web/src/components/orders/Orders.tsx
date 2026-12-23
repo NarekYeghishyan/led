@@ -242,7 +242,7 @@ export function CheckoutPage({ lang }: { lang: Lang }) {
     setU(me);
     try { setAdrs(JSON.parse(localStorage.getItem('led-adr') || '[]') || []); } catch { /* */ }
     const pre: Partial<Co> = me ? { name: me.fname || '', phone: me.phone || '', email: me.email || '',
-      ...(me.type === 'dealer' || me.type === 'corporate' ? { who: 'company' as const, company: me.company || '', tax: me.taxcode || '' } : {}),
+      ...(me.type === 'dealer' || me.type === 'corporate' ? { who: 'company' as const, company: me.company || me.lawName || '', tax: me.taxcode || '' } : {}),
       address: me.address || '' } : {};
     const ship = ['pick', 'cour', 'reg'].includes(String(saved.ship)) ? saved.ship as Co['ship'] : 'pick';
     setCo({ ...CO0, ...pre, ...Object.fromEntries(Object.entries(saved).filter(([, v]) => v !== '' && v !== undefined)), ship, agree: false });

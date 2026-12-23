@@ -3,7 +3,7 @@
  * Behaviour of the forms inside the template HTML of the info / account pages (port of site-src/info_shared.html
  * LEDInfoForm + site-src/auth.html): validation (required, min length, e-mail, "repeat password"), then
  *  - login     → POST /api/shop/login → ?next= or the account
- *  - register  → POST /api/shop/register → account profile
+ *  - register  → POST /api/shop/register → account profile; the type switch (private / dealer / company) shows that type's own fields
  *  - forgot    → 3 steps: send code (resend timer) → code + new password (strength bar) → done (logged in)
  * Errors from the API are shown in the form's .au-err box. Logged-in visitors on login / registration go to the account.
  */
@@ -11,12 +11,14 @@ import { contacts } from '@/lib/contacts';
 import { useEffect } from 'react';
 import { href, type Lang } from '@/lib/i18n';
 import { api, ApiError, cache, errHtml, loggedIn, type Me } from '@/lib/auth';
+import { phoneValid, telFull } from '@/lib/phone';
 
 type Data = Record<string, string>;
 
 /** Validates like the templates; returns the form data or null (fields marked .bad, "doesn't match" line shown). */
 function validate(f: HTMLFormElement): Data | null {
   let ok = true, mm = false;
+  const own = f.hasAttribute('data-own-check'); // the phone mask leaves the phone to us, so every wrong field is marked at once
   f.querySelectorAll<HTMLInputElement>('[data-same]').forEach((x) => {
     const o = f.querySelector<HTMLInputElement>(`[name="${x.dataset.same}"]`);
     if (o && x.value && x.value !== o.value) { x.classList.add('bad'); ok = false; mm = true; }
@@ -26,12 +28,29 @@ function validate(f: HTMLFormElement): Data | null {
   f.querySelectorAll<HTMLInputElement>('[required]:not(:disabled)').forEach((x) => {
     if (x.closest('[hidden]')) return;
     const v = x.value.trim();
-    const bad = !v || (x.minLength > 0 && v.length < x.minLength) || (x.type === 'email' && !/^\S+@\S+\.\S+$/.test(x.value));
+    const bad = !v || (x.minLength > 0 && v.length < x.minLength) || (x.type === 'email' && !/^\S+@\S+\.\S+$/.test(x.value))
+      || (!!x.pattern && !new RegExp(`^(?:${x.pattern})$`).test(v))
+      || (own && x.type === 'tel' && !phoneValid(telFull(x)));
     const sameOk = !x.dataset.same || x.value === f.querySelector<HTMLInputElement>(`[name="${x.dataset.same}"]`)?.value;
     if (bad || sameOk) x.classList.toggle('bad', bad);
     if (bad) ok = false;
   });
+  if (own && !ok) f.querySelector<HTMLInputElement>('input.bad:not(:disabled)')?.focus();
   return ok ? Object.fromEntries(new FormData(f) as unknown as Iterable<[string, string]>) : null;
+}
+
+/** Registration: the chosen customer type shows its own fields; the other types' fields are off, so they are neither checked nor sent. */
+function typeSwitch(f: HTMLFormElement) {
+  const radios = [...f.querySelectorAll<HTMLInputElement>('.rg-tp input')];
+  const show = () => {
+    const type = radios.find((r) => r.checked)?.value || 'consumer';
+    f.querySelectorAll<HTMLElement>('.rg-g').forEach((g) => { g.hidden = g.dataset.t !== type; g.querySelectorAll('input').forEach((i) => { i.disabled = g.hidden; if (g.hidden) i.classList.remove('bad'); }); });
+  };
+  const tax = f.querySelector<HTMLInputElement>('[name=taxcode]');
+  const digits = () => { if (tax) tax.value = tax.value.replace(/\D/g, '').slice(0, 8); };
+  show();
+  radios.forEach((r) => r.addEventListener('change', show)); tax?.addEventListener('input', digits);
+  return () => { radios.forEach((r) => r.removeEventListener('change', show)); tax?.removeEventListener('input', digits); };
 }
 
 /** Runs `fn` after validation; shows API errors in the form; disables the button meanwhile. */
@@ -42,7 +61,7 @@ function bind(f: HTMLFormElement | null, lang: Lang, fn: (d: Data) => Promise<un
   const show = (e: unknown) => { if (!err) return; err.hidden = !e; err.innerHTML = e ? errHtml(e instanceof ApiError ? e.code : 'server', lang) : ''; };
   const on = async (e: SubmitEvent) => {
     e.preventDefault();
-    if (e.defaultPrevented && f.querySelector('.tel-bad')) return; // phone mask refused it
+    if (!f.hasAttribute('data-own-check') && f.querySelector('.tel-bad')) return; // phone mask refused it
     const d = validate(f);
     if (!d) return;
     const b = f.querySelector<HTMLButtonElement>('button[type=submit]');
@@ -69,8 +88,8 @@ export function InfoForms({ lang }: { lang: Lang }) {
     root.querySelectorAll<HTMLFormElement>('form[data-api=login]').forEach((f) => off.push(bind(f, lang, (d) =>
       api<Me>('/login', { method: 'POST', body: { login: d.login, password: d.password, remember: !!d.remember } })
         .then((u) => { cache(u); location.href = next(); }))));
-    root.querySelectorAll<HTMLFormElement>('form[data-api=register]').forEach((f) => off.push(bind(f, lang, (d) =>
-      api<Me>('/register', { method: 'POST', body: { phone: d.phone, password: d.password } })
+    root.querySelectorAll<HTMLFormElement>('form[data-api=register]').forEach((f) => off.push(typeSwitch(f), bind(f, lang, ({ re_password: _, ...d }) =>
+      api<Me>('/register', { method: 'POST', body: d })
         .then((u) => { cache(u); location.href = `${account}#profile`; }))));
 
     // contacts "write to us": no message inbox on the server yet → opens the visitor's mail app with the message filled in

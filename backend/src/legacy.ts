@@ -8,6 +8,7 @@ import { readFileSync } from 'fs';
 import { createHash } from 'crypto';
 import * as bcrypt from 'bcryptjs';
 import { DataSource } from 'typeorm';
+import { markSharedPhones } from './phone';
 
 type Val = string | number | null;
 type Row = Record<string, Val>;
@@ -198,10 +199,11 @@ export async function importLegacy(ds: DataSource, file: string, log: (s: string
   }
   const PROFILE = ['name', 'email', 'login', 'phone', 'address', 'postal_code', 'city', 'country', 'type', 'company',
     'law_name', 'law_address', 'factual_address', 'taxcode', 'bankinfo', 'confirmed'];
+  // led.am has phones on several profiles: imported rows come in as phone_dup (outside the unique index), the owners are picked right after
   await batched(custRows, 500, async (chunk) => {
     await ds.query(`
-      INSERT INTO customers (legacy_id, ${PROFILE.join(', ')}, password_hash, password_scheme, registered_at, last_visit_at, raw)
-      SELECT legacy_id, ${PROFILE.join(', ')}, password_hash, password_scheme, registered_at, last_visit_at, raw
+      INSERT INTO customers (legacy_id, ${PROFILE.join(', ')}, password_hash, password_scheme, registered_at, last_visit_at, raw, phone_dup)
+      SELECT legacy_id, ${PROFILE.join(', ')}, password_hash, password_scheme, registered_at, last_visit_at, raw, true
       FROM jsonb_to_recordset($1::jsonb) AS x(legacy_id int, name text, email text, login text, phone text, address text,
         postal_code text, city text, country text, type text, company text, law_name text, law_address text,
         factual_address text, taxcode text, bankinfo text, confirmed boolean, password_hash text, password_scheme text,
@@ -211,8 +213,8 @@ export async function importLegacy(ds: DataSource, file: string, log: (s: string
         password_hash = EXCLUDED.password_hash, password_scheme = EXCLUDED.password_scheme,
         registered_at = EXCLUDED.registered_at,
         last_visit_at = GREATEST(customers.last_visit_at, EXCLUDED.last_visit_at),
-        raw = EXCLUDED.raw, updated_at = now()`, [JSON.stringify(chunk)]);
-  });
+        raw = EXCLUDED.raw, phone_dup = true, updated_at = now()`, [JSON.stringify(chunk)]);
+  }).finally(() => ds.transaction((tx) => markSharedPhones(tx)));
   const custId = new Map<number, number>();
   for (const r of await ds.query(`SELECT id, legacy_id FROM customers WHERE legacy_id IS NOT NULL`)) custId.set(r.legacy_id, r.id);
   log(`Customers: ${stats.customers.inserted} new, ${stats.customers.updated} updated`);
@@ -250,6 +252,7 @@ export async function importLegacy(ds: DataSource, file: string, log: (s: string
         paid = EXCLUDED.paid, paid_at = EXCLUDED.paid_at, raw = EXCLUDED.raw`, [JSON.stringify(chunk)]);
   });
   stats.orders.imported = orderRows.length;
+  await ds.transaction((tx) => markSharedPhones(tx)); // again: now it is known who has orders
   const orderId = new Map<number, number>();
   for (const r of await ds.query(`SELECT id, legacy_id FROM customer_orders WHERE legacy_id IS NOT NULL`)) orderId.set(r.legacy_id, r.id);
 

@@ -10,7 +10,7 @@ import { DataSource } from 'typeorm';
 import { JwtGuard } from './auth';
 import { hashCustomerPassword } from './legacy';
 import { loadLoyalty } from './loyalty';
-import { parsePhone, phoneKeySql } from './phone';
+import { isPhoneTaken, parsePhone, phoneKeySql } from './phone';
 
 const SORTS: Record<string, string> = {
   name: 'c.name', registered: 'c.registered_at', lastOrder: '"lastOrderAt"', orders: '"orderCount"', spent: '"totalSpent"', id: 'c.id',
@@ -62,7 +62,7 @@ export class CustomersController {
     const sort = SORTS[q.sort] || 'c.registered_at';
     const dir = q.dir === 'asc' ? 'ASC' : 'DESC';
     const items = await this.ds.query(`
-      SELECT c.id, c.legacy_id AS "legacyId", c.name, c.email, c.login, c.phone, c.city, c.type, c.company,
+      SELECT c.id, c.legacy_id AS "legacyId", c.name, c.email, c.login, c.phone, c.city, c.type, COALESCE(NULLIF(c.company, ''), c.law_name) AS company,
              c.confirmed, c.blocked, c.registered_at AS "registeredAt",
              COALESCE(o.n, 0)::int AS "orderCount", COALESCE(o.spent, 0)::float AS "totalSpent", o.last AS "lastOrderAt"
       FROM customers c
@@ -85,6 +85,21 @@ export class CustomersController {
     return { ...row, imports };
   }
 
+  /** Phone, e-mail and login are what a customer logs in with, so each belongs to one customer only: 409 with the number of the one who has it. */
+  private async phoneFree(key: string, id = 0) {
+    const [d] = await this.ds.query(`SELECT id FROM customers c WHERE ${phoneKeySql('c.phone')} = $1 AND c.id <> $2 ORDER BY c.phone_dup, c.id LIMIT 1`, [key, id]);
+    if (d) throw new ConflictException(`This phone is already used by customer #${d.id}`);
+  }
+  private async nameFree(what: 'e-mail' | 'login', v: string, id = 0) {
+    const [d] = await this.ds.query(`SELECT id FROM customers WHERE (lower(email) = $1 OR lower(login) = $1) AND id <> $2 LIMIT 1`, [v.toLowerCase(), id]);
+    if (d) throw new ConflictException(`This ${what} is already used by customer #${d.id}`);
+  }
+  /** Somebody took the phone between the check and the save: the database refused it, answer with the same 409. */
+  private async lostRace(e: unknown, key?: string, id = 0): Promise<never> {
+    if (isPhoneTaken(e) && key) await this.phoneFree(key, id);
+    throw e;
+  }
+
   /**
    * Admin adds a customer by hand. Phone or e-mail is required (it is the login on the site) and must be free.
    * Without a password the account is 'reset': the customer can't log in until one is set (card → Password, or "forgot password").
@@ -102,14 +117,8 @@ export class CustomersController {
     if (pw && (pw.length < 6 || pw.length > 200)) throw new BadRequestException('Password must be at least 6 characters');
     const tier = s('loyalty_tier', 40) || null; // hand status, same as PUT /admin/loyalty/customer/:id
     if (tier && !(await loadLoyalty(this.ds)).tiers.some((t) => t.id === tier)) throw new BadRequestException('Unknown customer status');
-    if (ph) {
-      const [d] = await this.ds.query(`SELECT id FROM customers c WHERE ${phoneKeySql('c.phone')} = $1 LIMIT 1`, [ph.key]);
-      if (d) throw new ConflictException(`This phone is already used by customer #${d.id}`);
-    }
-    if (email) {
-      const [d] = await this.ds.query(`SELECT id FROM customers WHERE lower(email) = $1 OR lower(login) = $1 LIMIT 1`, [email]);
-      if (d) throw new ConflictException(`This e-mail is already used by customer #${d.id}`);
-    }
+    if (ph) await this.phoneFree(ph.key);
+    if (email) await this.nameFree('e-mail', email);
     const row: Record<string, unknown> = {
       name: s('name'), phone: ph?.e164 ?? null, email: email || null, type, city: s('city') || null, country: 'Armenia',
       address: s('address') || null, company: s('company') || null, taxcode: s('taxcode', 40) || null, admin_note: s('admin_note', 2000) || null,
@@ -118,7 +127,7 @@ export class CustomersController {
     };
     const cols = Object.keys(row);
     const [c] = await this.ds.query(`INSERT INTO customers (${cols.join(', ')}, registered_at)
-      VALUES (${cols.map((_, i) => `$${i + 1}`).join(', ')}, now()) RETURNING id`, Object.values(row));
+      VALUES (${cols.map((_, i) => `$${i + 1}`).join(', ')}, now()) RETURNING id`, Object.values(row)).catch((e: unknown) => this.lostRace(e, ph?.key));
     const log: Record<string, unknown> = { by: [null, req.user?.email ?? 'admin'] };
     for (const k of ['name', 'phone', 'email', 'type', 'company']) if (row[k]) log[k] = [null, row[k]];
     if (tier) log.loyalty = [null, tier];
@@ -159,6 +168,7 @@ export class CustomersController {
     const sets: string[] = [];
     const args: unknown[] = [id];
     const changes: Record<string, [unknown, unknown]> = {};
+    let newKey = '';
     for (const k of EDITABLE) {
       if (!(k in (body || {}))) continue;
       let v = body[k];
@@ -167,13 +177,28 @@ export class CustomersController {
       if (k === 'name' && !v) v = '';
       if (k === 'type' && !['consumer', 'dealer', 'corporate'].includes(String(v))) throw new BadRequestException('Bad type');
       if (v === cur[k]) continue;
+      // only a changed value is checked: other fields of an old led.am profile with a repeated or broken phone can still be saved
+      if (k === 'phone' && v) {
+        const ph = parsePhone(v);
+        if (!ph) throw new BadRequestException('Bad phone number');
+        v = ph.e164;
+        if (v === cur.phone) continue;
+        if (parsePhone(cur.phone)?.key !== ph.key) { await this.phoneFree(ph.key, id); newKey = ph.key; sets.push('phone_dup = false'); }
+      }
+      if (k === 'email' && v) {
+        v = String(v).toLowerCase();
+        if (!/^\S+@\S+\.\S+$/.test(String(v))) throw new BadRequestException('Bad e-mail');
+        if (v === cur.email) continue;
+        if (v !== String(cur.email ?? '').toLowerCase()) await this.nameFree('e-mail', String(v), id);
+      }
+      if (k === 'login' && v && String(v).toLowerCase() !== String(cur.login ?? '').toLowerCase()) await this.nameFree('login', String(v), id);
       changes[k] = [cur[k], v];
       args.push(v);
       sets.push(`${k} = $${args.length}`);
     }
     if (!sets.length) return this.one(id);
     if ('blocked' in changes && !changes.blocked[1]) sets.push('blocked_reason = NULL');
-    await this.ds.query(`UPDATE customers SET ${sets.join(', ')}, edited_at = now(), updated_at = now() WHERE id = $1`, args);
+    await this.ds.query(`UPDATE customers SET ${sets.join(', ')}, edited_at = now(), updated_at = now() WHERE id = $1`, args).catch((e: unknown) => this.lostRace(e, newKey, id));
     await this.ds.query(`INSERT INTO change_log (entity, action, external_id, name, changes) VALUES ('customer', $1, $2, $3, $4)`,
       ['updated', id, cur.name, JSON.stringify({ ...changes, by: [null, req.user?.email ?? 'admin'] })]);
     return this.one(id);

@@ -4,7 +4,7 @@
  * Uses the `customers` tables only (old led.am users are already there). The session is an httpOnly cookie
  * holding a JWT with kind = 'customer' — JwtGuard refuses such tokens, so they never open /api/admin.
  */
-import { parsePhone, phoneKeySql } from './phone';
+import { isPhoneTaken, parsePhone, phoneKeySql } from './phone';
 import {
   CanActivate, Controller, ExecutionContext, Get, HttpException, HttpStatus, Injectable, Patch, Post, Req, Res, UseGuards, Body,
 } from '@nestjs/common';
@@ -106,6 +106,12 @@ const SELF_EDIT: Record<string, string> = {
   bankinfo: 'bankinfo',
 };
 
+/** Registration: customer type → the fields it must fill in (as on old led.am), body key → column. The type itself gives no price and no status. */
+const REG_FIELDS: Record<string, Record<string, string>> = {
+  consumer: {}, dealer: { company: 'company' },
+  corporate: { lawName: 'law_name', taxcode: 'taxcode', bankinfo: 'bankinfo', lawAddress: 'law_address', factualAddress: 'factual_address' },
+};
+
 /** the site's location list (web/src/lib/auth.ts REGIONS): any other text from a form is dropped */
 const REGION_KEYS = ['Yerevan', 'Aragatsotn', 'Ararat', 'Armavir', 'Gegharkunik', 'Kotayk', 'Lori', 'Shirak', 'Syunik', 'Tavush', 'Vayots Dzor', 'Outside Armenia'];
 const region = (v: unknown) => { const s = String(v ?? '').trim(); return REGION_KEYS.includes(s) ? s : ''; };
@@ -146,7 +152,7 @@ export class ShopController {
   // ---------------------------------------------------------------- registration / login
 
   @Post('register')
-  async register(@Body() b: { phone?: string; password?: string; city?: string; remember?: boolean }, @Req() req: Request,
+  async register(@Body() b: { phone?: string; password?: string; city?: string; remember?: boolean; type?: string } & Record<string, unknown>, @Req() req: Request,
     @Res({ passthrough: true }) res: Response) {
     limit(`reg:${ip(req)}`, 5, 3600_000);
     const ph = parsePhone(b?.phone); const p8 = ph?.key || '';
@@ -154,14 +160,22 @@ export class ShopController {
     const password = String(b?.password || '');
     checkPassword(password);
     const city = region(b?.city);
+    const type = b?.type === undefined ? 'consumer' : String(b.type);
+    const need = Object.prototype.hasOwnProperty.call(REG_FIELDS, type) ? REG_FIELDS[type] : null;
+    if (!need) throw fail(HttpStatus.BAD_REQUEST, 'bad_type', 'Unknown customer type');
+    const org = Object.entries(need).map(([key, col]) => [col, String(b[key] ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 300)] as const);
+    if (org.some(([col, v]) => col !== 'taxcode' && v.length < 3)) throw fail(HttpStatus.BAD_REQUEST, 'company_required', 'Fill in the company details');
+    if (org.some(([col, v]) => col === 'taxcode' && !/^\d{8}$/.test(v))) throw fail(HttpStatus.BAD_REQUEST, 'bad_taxcode', 'Tax code: 8 digits');
     const [taken] = await this.ds.query(`SELECT id FROM customers c WHERE ${PHONE_KEY} = $1 LIMIT 1`, [p8]);
-    if (taken) throw fail(HttpStatus.CONFLICT, 'phone_taken', 'This phone number is already registered');
+    const phoneTaken = () => fail(HttpStatus.CONFLICT, 'phone_taken', 'This phone number is already registered');
+    if (taken) throw phoneTaken();
     const [c] = await this.ds.query(`
-      INSERT INTO customers (name, phone, city, country, type, password_hash, password_scheme, confirmed, source, registered_at)
-      VALUES ('', $1, $2, 'Armenia', 'consumer', $3, 'bcrypt', true, 'site', now()) RETURNING id`,
-      [ph!.e164, city, await hashCustomerPassword(password)]);
+      INSERT INTO customers (name, phone, city, country, type, password_hash, password_scheme, confirmed, source, registered_at${org.map(([col]) => `, ${col}`).join('')})
+      VALUES ('', $1, $2, 'Armenia', $4, $3, 'bcrypt', true, 'site', now()${org.map((_, i) => `, $${i + 5}`).join('')}) RETURNING id`,
+      [ph!.e164, city, await hashCustomerPassword(password), type, ...org.map(([, v]) => v)]).catch((e: unknown) => { throw isPhoneTaken(e) ? phoneTaken() : e; });
     await this.ds.query(`INSERT INTO change_log (entity, action, external_id, name, changes) VALUES ('customer', 'created', $1, $2, $3)`,
-      [c.id, ph!.e164, JSON.stringify({ phone: [null, ph!.e164], city: [null, city], by: [null, 'customer (site)'] })]);
+      [c.id, ph!.e164, JSON.stringify({ phone: [null, ph!.e164], city: [null, city], type: [null, type],
+        ...Object.fromEntries(org.map(([col, v]) => [col, [null, v]])), by: [null, 'customer (site)'] })]);
     return this.startSession(req, res, c.id, b?.remember !== false, 'register');
   }
 
@@ -304,6 +318,7 @@ export class ShopController {
         }
       }
       if (v === cur[col]) continue;
+      if (col === 'phone') sets.push('phone_dup = false'); // checked above: a new number, this account owns it
       changes[col] = [cur[col], v];
       args.push(v);
       sets.push(`${col} = $${args.length}`);
@@ -319,7 +334,8 @@ export class ShopController {
     }
     if (sets.length) {
       // edited_at makes a later re-import of the old site keep what the customer typed here
-      await this.ds.query(`UPDATE customers SET ${sets.join(', ')}, edited_at = now(), updated_at = now() WHERE id = $1`, args);
+      await this.ds.query(`UPDATE customers SET ${sets.join(', ')}, edited_at = now(), updated_at = now() WHERE id = $1`, args)
+        .catch((e: unknown) => { throw isPhoneTaken(e) ? fail(HttpStatus.CONFLICT, 'phone_taken', 'This phone number is already registered') : e; });
       if (Object.keys(changes).length) await this.changeLog(id, cur.name, changes);
     }
     return this.profile(id);

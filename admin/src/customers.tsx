@@ -76,7 +76,16 @@ const NTX = {
   badEmail: ['Неверный e-mail', 'Wrong e-mail'],
   phoneTaken: ['Этот телефон уже есть у покупателя', 'This phone already belongs to customer'],
   emailTaken: ['Этот e-mail уже есть у покупателя', 'This e-mail already belongs to customer'],
+  loginTaken: ['Этот логин уже есть у покупателя', 'This login already belongs to customer'],
 } as const;
+/** Refused phone / e-mail / login (customers.ts) in the admin's language; id = the customer who already has it. */
+type SaveErr = { text: string; id?: string };
+function saveErr(e: unknown, lang: string): SaveErr {
+  const m = (e as Error).message, tx = (k: keyof typeof NTX) => NTX[k][lang === 'ru' ? 0 : 1];
+  if ((e as ApiError).status === 409) return { text: tx(/phone/.test(m) ? 'phoneTaken' : /login/.test(m) ? 'loginTaken' : 'emailTaken'), id: /#(\d+)/.exec(m)?.[1] };
+  return { text: m === 'Bad phone number' ? tx('badPhone') : m === 'Bad e-mail' ? tx('badEmail') : m };
+}
+const ErrLine = ({ err }: { err: SaveErr }) => <div className="error">{err.text}{err.id && <> — <Link to={`/customers/${err.id}`}>#{err.id}</Link></>}</div>;
 const NEW = { name: '', phone: '', email: '', type: 'consumer', company: '', taxcode: '', city: '', address: '', password: '', admin_note: '' };
 
 /** "+ Add customer" form above the list; after saving it opens the new customer's card. */
@@ -95,7 +104,7 @@ function NewCustomer({ close }: { close: () => void }) {
   }, []);
   const corp = f.type === 'corporate';
   const tier = picked ?? (tiers?.find((x) => x.id === 'silver') || tiers?.find((x) => x.look === 'silver'))?.id ?? '';
-  const [err, setErr] = useState<{ text: string; id?: string } | null>(null);
+  const [err, setErr] = useState<SaveErr | null>(null);
   const [busy, setBusy] = useState(false);
   const inp = (k: keyof typeof NEW, label: string, p: Record<string, unknown> = {}) => (
     <label>{label}<input value={f[k]} autoComplete="off" onChange={(e) => setF({ ...f, [k]: e.target.value })} {...p} /></label>
@@ -110,9 +119,7 @@ function NewCustomer({ close }: { close: () => void }) {
       const r = await api<{ id: number }>('/admin/customers', { method: 'POST', body: JSON.stringify(body) });
       nav(`/customers/${r.id}`);
     } catch (e2) {
-      const m = (e2 as Error).message, id = /#(\d+)/.exec(m)?.[1];
-      setErr((e2 as ApiError).status === 409 ? { text: tx(/phone/.test(m) ? 'phoneTaken' : 'emailTaken'), id }
-        : { text: m === 'Bad phone number' ? tx('badPhone') : m === 'Bad e-mail' ? tx('badEmail') : m });
+      setErr(saveErr(e2, lang));
       setBusy(false);
     }
   }
@@ -150,7 +157,7 @@ function NewCustomer({ close }: { close: () => void }) {
         {inp('admin_note', t('cu.f.note'))}
       </div>
       <p className="muted small" style={{ margin: 0 }}>{tx('passHint')}</p>
-      {err && <div className="error">{err.text}{err.id && <> — <Link to={`/customers/${err.id}`}>#{err.id}</Link></>}</div>}
+      {err && <ErrLine err={err} />}
       <div style={{ display: 'flex', gap: 8 }}>
         <button disabled={busy || (corp && !tiers)}>{busy ? t('cu.saving') : tx('add')}</button>
         <button type="button" className="secondary" onClick={close}>{tx('cancel')}</button>
@@ -339,10 +346,12 @@ function OrderCard({ o }: { o: Order }) {
 
 export function CustomerPage() {
   const { t, fmt } = useT();
+  const { lang } = useI18n();
   const { id } = useParams();
   const [c, setC] = useState<Customer | null>(null);
   const [form, setForm] = useState<Record<string, string | boolean>>({});
   const [error, setError] = useState('');
+  const [formErr, setFormErr] = useState<SaveErr | null>(null);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [pw, setPw] = useState('');
@@ -353,14 +362,14 @@ export function CustomerPage() {
     for (const x of [...FIELDS, ...COMPANY]) f[x.k] = (d[x.api] as string | null) ?? '';
     setForm(f);
   };
-  useEffect(() => { api<Customer>(`/admin/customers/${id}`).then(fill).catch((e) => setError(e.message)); }, [id]);
+  useEffect(() => { setFormErr(null); setMsg(''); api<Customer>(`/admin/customers/${id}`).then(fill).catch((e) => setError(e.message)); }, [id]);
 
   async function save(patch: Record<string, unknown>, done: string) {
-    setBusy(true); setError(''); setMsg('');
+    setBusy(true); setError(''); setFormErr(null); setMsg('');
     try {
       fill(await api<Customer>(`/admin/customers/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }));
       setMsg(done);
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setFormErr(saveErr(e, lang)); } finally { setBusy(false); }
   }
   async function setPassword(e: FormEvent) {
     e.preventDefault();
@@ -417,6 +426,7 @@ export function CustomerPage() {
             <><h2>{t('cu.company')}</h2><div className="cu-grid">{COMPANY.map(input)}</div></>
           )}
           <label>{t('cu.f.note')}<textarea rows={3} value={String(form.admin_note ?? '')} onChange={(e) => setForm({ ...form, admin_note: e.target.value })} /></label>
+          {formErr && <ErrLine err={formErr} />}
           <button disabled={busy}>{busy ? t('cu.saving') : t('cu.save')}</button>
         </form>
 

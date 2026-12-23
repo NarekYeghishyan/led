@@ -761,3 +761,14 @@ body.cur-usd .oc-tot+.usd-note{padding:0 24px}
  :not(.list)>.prod.dlx .badge.dlx-b{top:12px;left:12px;max-width:calc(100% - 66px);padding:2px 7px;font-size:10.5px}
 }
 @media (prefers-reduced-motion:reduce){.dlx.dlx{animation:none}}
+
+/* registration: customer type switch (same look as private / company at checkout, whose CSS is not loaded here) */
+.info .ip-form.rg .rg-tp{grid-column:1/-1;display:flex;justify-self:start;max-width:100%;box-sizing:border-box;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:3px}
+.ip-form .rg-tp label{position:relative;display:block;cursor:pointer}
+.ip-form .rg-tp input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}
+.rg-tp span{display:flex;align-items:center;justify-content:center;height:100%;min-height:38px;box-sizing:border-box;padding:6px 18px;border-radius:9px;font-size:14px;line-height:1.2;text-align:center;color:var(--muted);transition:color .2s,background .2s,box-shadow .2s}
+.rg-tp input:not(:checked):hover+span{color:#0E4FB0;background:#EEF5FF}
+.rg-tp input:checked+span{background:#fff;color:var(--blue-700);box-shadow:0 2px 8px rgba(14,26,46,.08)}
+.rg-tp input:focus-visible+span{box-shadow:0 0 0 2px var(--blue-600)}
+@media (max-width:600px){.info .ip-form.rg .rg-tp{width:100%}.rg-tp label{flex:1 1 auto}.rg-tp span{min-height:44px;padding:6px 8px;font-size:13.5px}}
+@media (max-width:360px){.rg-tp span{padding:6px;font-size:12.5px}}
