@@ -32,6 +32,8 @@ const LEGACY_STATUSES = ['received', 'process', 'resolved'] as const;
 type Status = (typeof ORDER_STATUSES)[number];
 const SHIP = ['pick', 'cour', 'reg'] as const;
 const PAY = ['cash', 'card', 'online', 'idram', 'inst', 'bank'] as const;
+/** An order with a product dearer than this can't be paid in cash (owner's rule; same constant in web/src/lib/pay.ts). */
+const CASH_MAX = 300_000;
 const SLOTS = ['10:00–13:00', '13:00–16:00', '16:00–19:00'];
 
 const str = (v: unknown, max: number) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
@@ -122,6 +124,10 @@ export class OrdersPublicController {
       pay = oneOf(b?.pay, PAY, 'cash');
       if (pay === 'bank' && who !== 'company') pay = 'cash';
       if (pay === 'online' && !egwConfig()) throw fail(HttpStatus.BAD_REQUEST, 'pay_off', 'Online payment is not available');
+    }
+    if (pay === 'cash' && lines.some((x) => x.price > CASH_MAX)) {
+      if (kind === 'checkout') throw fail(HttpStatus.BAD_REQUEST, 'no_cash', 'Products over 300 000 AMD cannot be paid in cash');
+      pay = 'card'; // 1-click has no payment choice
     }
     const comment = str(b?.comment, 1000);
     const callMe = b?.call !== false;

@@ -17,6 +17,7 @@ import { href, money, t, type Lang } from '@/lib/i18n';
 import { get, set, codeOf, type StoreItem } from '@/lib/store';
 import { api, ApiError, REGIONS } from '@/lib/auth';
 import { pageUrl } from '@/lib/pages';
+import { cashOk } from '@/lib/pay';
 import { Icon } from '../Icon';
 import { useQuote } from '@/lib/loyalty';
 import { StatusLine } from '../info/Loyalty';
@@ -248,6 +249,8 @@ export function CheckoutPage({ lang }: { lang: Lang }) {
   const days = useMemo(() => [1, 2, 3, 4, 5].map((i) => { const d = new Date(); d.setDate(d.getDate() + i); return d; }), []);
   const quote = useQuote(cart ? cart.map((x) => ({ code: codeOf(x.id), q: x.q || 1 })) : null);
   const qp = (x: StoreItem) => quote?.lines.find((l) => l.code === codeOf(x.id))?.price ?? x.p;
+  const cash = !cart || cashOk(cart.map(qp)); // a product over CASH_MAX → no cash
+  useEffect(() => { if (!cash) setCo((c) => (c.pay === 'cash' ? { ...c, pay: 'card' } : c)); }, [cash, co.pay]);
   const dayVal = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
   if (done) {
@@ -395,7 +398,7 @@ export function CheckoutPage({ lang }: { lang: Lang }) {
 
           <div className="sp-card co-s"><h3><i>3</i>{L('c3')}</h3>
             <div className="co-pay">
-              {PAYS.filter((k) => (k !== 'bank' || co.who === 'company') && (k !== 'online' || online === true)).map((k) =>
+              {PAYS.filter((k) => (k !== 'bank' || co.who === 'company') && (k !== 'online' || online === true) && (k !== 'cash' || cash)).map((k) =>
                 opt('pay', k, co.pay === k, { online: 'sp-shield', cash: 'ix-wallet', card: 'card', inst: 'doc', bank: 'store' }[k], L(k), L(`${k}S` as keyof typeof T), () => upd({ pay: k })))}
             </div>
           </div>

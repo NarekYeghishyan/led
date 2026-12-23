@@ -54,7 +54,7 @@ export function HeroSlider({ lang, slides }: { lang: Lang; slides: Slide[] }) {
         <div className="sl-texts">
           {slides.map((x, i) => (
             <div key={x.url} className={`sl-t${i === cur ? ' on' : ''}`}>
-              <span className="sl-tag n">{x.tag}</span><h2>{x.title}</h2>{x.spec ? <p className="sl-spec">{x.spec}</p> : null}
+              <span className="sl-tag n">{x.tag}</span><h2><a href={x.url} tabIndex={i === cur ? undefined : -1}>{x.title}</a></h2>{x.spec ? <p className="sl-spec"><a href={x.url} tabIndex={-1}>{x.spec}</a></p> : null}
               <div className="sl-price"><b>{money(x.price)}</b></div>
             </div>
           ))}

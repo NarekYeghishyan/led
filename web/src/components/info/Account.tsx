@@ -9,7 +9,7 @@ import { AccountLoyalty } from './Loyalty';
 import { phoneValid } from '@/lib/phone';
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { href, type Lang } from '@/lib/i18n';
+import { href, warrantyText, type Lang } from '@/lib/i18n';
 import { api, ApiError, cache, errHtml, logout, regionName, REGIONS, type Address, type Me } from '@/lib/auth';
 import { get, type StoreKey } from '@/lib/store';
 import { Icon } from '../Icon';
@@ -41,6 +41,9 @@ const T = {
   login: ['Войти', 'Մուտք', 'Log in'], reg: ['Регистрация', 'Գրանցում', 'Register'], load: ['Загрузка…', 'Բեռնվում է…', 'Loading…'],
   imp: ['Вы вошли как этот покупатель (администратор)', 'Դուք մուտք եք գործել որպես այս հաճախորդը (ադմինիստրատոր)', 'You are viewing as this customer (admin)'], impX: ['Выйти', 'Դուրս գալ', 'Exit'],
   since: ['Клиент с', 'Հաճախորդ է՝', 'Customer since'], pick: ['Самовывоз', 'Ինքնատարում', 'Pick-up'], cour: ['Доставка', 'Առաքում', 'Courier'], ship: ['доставка', 'առաքում', 'delivery'],
+  warOk: ['Гарантия до', 'Երաշխիք մինչև', 'Warranty until'], warEnd: ['Гарантия закончилась', 'Երաշխիքն ավարտվել է՝', 'Warranty ended'],
+  war: ['Гарантия', 'Երաշխիք՝', 'Warranty'], warRcv: ['с даты получения', 'ստանալու օրվանից', 'from the day of receipt'],
+  noSale: ['Сейчас нет в продаже', 'Այժմ վաճառքում չէ', 'Not on sale now'],
   paid: ['Оплачен', 'Վճարված է', 'Paid'],
   fill: ['Заполните профиль: имя и e-mail помогут при заказе и восстановлении пароля.', 'Լրացրեք պրոֆիլը․ անունը և էլ. հասցեն կօգնեն պատվերի և գաղտնաբառի վերականգնման ժամանակ։', 'Complete your profile: a name and email help with orders and password recovery.'],
 } satisfies Record<string, [string, string, string]>;
@@ -56,7 +59,8 @@ const SECS: [Sec, string][] = [['ov', 'grid'], ['orders', 'ix-box'], ['profile',
 
 type ApiOrder = { id: number; legacyId: number | null; orderedAt: string | null; total: number | null; shipping: boolean | null; shippingCost: number | null;
   currency: string | null; paymentType: string | null; shopAddress: string | null; city: string | null; address: string | null; status: string; paid: boolean | null; number?: string | null; kind?: string | null; delivery?: string | null;
-  items: { article: string | null; name: string | null; price: number | null; qty: number | null; total: number | null }[] };
+  items: { article: string | null; name: string | null; price: number | null; qty: number | null; total: number | null;
+    code?: number | null; onSale?: boolean; warranty?: { months: number; until?: string; active?: boolean } | null }[] };
 
 export function Account({ lang }: { lang: Lang }) {
   const tt = (a: readonly [string, string, string]) => a[LI[lang]];
@@ -154,9 +158,17 @@ export function Account({ lang }: { lang: Lang }) {
     </div>
   );
 
+  const warranty = (w: ApiOrder['items'][number]['warranty']) => {
+    if (!w) return null;
+    const day = w.until ? w.until.split('-').reverse().join('.') : '';
+    const [cls, text] = !w.months ? ['', warrantyText(lang, 0)] : !day ? ['', `${t('war')} ${warrantyText(lang, w.months)} ${t('warRcv')}`]
+      : w.active ? [' ok', `${t('warOk')} ${day}`] : [' end', `${t('warEnd')} ${day}`];
+    return <><br /><span className={`ac-war${cls}`}>{text}</span></>;
+  };
   const orderView = (o: ApiOrder) => {
     const s = statusOf(o);
-    const items = o.items.map((x) => ({ nm: x.name || x.article || '—', art: x.article, q: x.qty || 1, p: x.price || 0, tot: x.total ?? (x.price || 0) * (x.qty || 1) }));
+    const items = o.items.map((x) => ({ nm: x.name || x.article || '—', art: x.article, q: x.qty || 1, p: x.price || 0, tot: x.total ?? (x.price || 0) * (x.qty || 1),
+      code: x.code, onSale: x.onSale, w: x.warranty }));
     const tot = o.total ?? items.reduce((a, x) => a + x.tot, 0);
     const dl = o.shipping ? [t('cour'), o.city, o.address].filter(Boolean).join(', ') : [t('pick'), o.shopAddress].filter(Boolean).join(', ');
     const isOpen = open.has(o.id);
@@ -171,7 +183,9 @@ export function Account({ lang }: { lang: Lang }) {
         <div className="ac-ob">
           {items.map((x, i) => (
             <div className="ac-it" key={i}><span className="ac-noimg"><Icon name="ix-box" /></span>
-              <div>{x.nm}<br /><small>{x.art ? `${x.art} · ` : ''}{x.q} × {fmt(x.p, o.currency)}</small></div><b>{fmt(x.tot, o.currency)}</b></div>
+              <div>{/* the site turns /product/p-<code> into the product's own address; not on sale → its category */}
+                {x.code ? <a className="ac-pl" href={href(lang, `/product/p-${x.code}`)}>{x.nm}</a> : x.nm}<br />
+                <small>{x.art ? `${x.art} · ` : ''}{x.q} × {fmt(x.p, o.currency)}{x.code && !x.onSale ? ` · ${t('noSale')}` : ''}</small>{warranty(x.w)}</div><b>{fmt(x.tot, o.currency)}</b></div>
           ))}
           {o.shipping && o.shippingCost ? <div className="ac-it"><span className="ac-noimg"><Icon name="pin" /></span><div>{t('ship')}</div><b>{fmt(o.shippingCost, o.currency)}</b></div> : null}
           {o.number ? <a className="ac-trk" href={`${href(lang, '/track-order')}?n=${o.number}`}>→ {tt(TRK)}</a> : null}

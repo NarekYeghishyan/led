@@ -10,6 +10,7 @@ import { brandSlug } from '@/lib/brands';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { cache } from 'react';
 import { getContacts, getCredit, getProduct, NotFound, resolvePath, webText } from '@/lib/api';
+import { cashOk } from '@/lib/pay';
 import { href, money, pick, specValue, t, warrantyText, type Lang, type TKey } from '@/lib/i18n';
 import { ProductCard, splitName } from '@/components/ProductCard';
 import { Gallery } from '@/components/product/Gallery';
@@ -139,7 +140,7 @@ export default async function ProductPage({ params }: P) {
             <li><i className="dvi dv-tr"><Icon name="truck" /><em /></i><span><b>{t(lang, 'pkDelivery')}</b><span>{t(lang, 'pkDeliveryT')}</span></span></li>
             <li><i className="dvi dv-st"><Icon name="pin" /><em /></i><span><b>{t(lang, 'pkPickup')}</b><span>{t(lang, 'pkPickupT')}</span></span></li>
             <li><i className="dvi dv-sh"><Icon name="shield" /><em /></i><span><b>{t(lang, warranty ? 'warranty' : 'pkWarranty')}</b><span>{warranty || t(lang, 'pkWarrantyT')}</span></span></li>
-            <li><i className="dvi dv-cd"><Icon name="card" /><em /></i><span><b>{t(lang, 'pkPay')}</b><span>{t(lang, 'pkPayT')}</span></span></li>
+            <li><i className="dvi dv-cd"><Icon name="card" /><em /></i><span><b>{t(lang, 'pkPay')}</b><span>{t(lang, cashOk([p.price]) ? 'pkPayT' : 'pkPayNoCash')}</span></span></li>
           </ul>
         </aside>
       </div>

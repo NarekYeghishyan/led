@@ -114,7 +114,8 @@ export class AuthService implements OnApplicationBootstrap {
     const ds = this.users.manager.connection;
     if (!user || !user.active || !(await bcrypt.compare(String(password || ''), user.passwordHash))) {
       hit(acKey);
-      if (user) await recordLogin(ds, 'admin', user.id, req, false, 'password', remember);
+      // unknown e-mail: subject 0, so the "many wrong passwords" alert counts these tries too
+      await recordLogin(ds, 'admin', user?.id ?? 0, req, false, user ? 'password' : 'unknown', remember);
       throw new UnauthorizedException('Wrong email or password');
     }
     await this.users.update(user.id, { lastLoginAt: new Date() });

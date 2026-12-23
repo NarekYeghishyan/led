@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { money, type Lang } from '@/lib/i18n';
 import type { Part, RowKey } from '@/lib/compat';
+import { addr, hours, mainPhones, show } from '@/lib/contacts';
 
 const T: Record<string, [string, string, string]> = {
   doc: ['Համակարգչի կոնֆիգուրացիա', 'Конфигурация компьютера', 'PC configuration'],
@@ -24,8 +25,7 @@ const T: Record<string, [string, string, string]> = {
   t3: ['Վերջնական համատեղելիությունը կհաստատի մենեջերը պատվերի ժամանակ։', 'Окончательную совместимость подтвердит менеджер при оформлении заказа.', 'The manager confirms final compatibility when the order is placed.'],
   t4: ['Այս փաստաթուղթը առաջարկ է և հաշիվ-ապրանքագիր չէ։', 'Документ является коммерческим предложением и не является счётом.', 'This document is a quotation, not an invoice.'],
   online: ['Կոնֆիգուրատոր', 'Конфигуратор онлайн', 'Online configurator'],
-  addr: ['Երևան, Կիևյան փ. 11‑34', 'Ереван, ул. Киевяна 11‑34', '11‑34 Kievyan St, Yerevan'],
-  hours: ['Երկ–Ուրբ 10:30–19:30, Շբթ 11:00–16:00', 'Пн–Пт 10:30–19:30, Сб 11:00–16:00', 'Mon–Fri 10:30–19:30, Sat 11:00–16:00'],
+  firm: ['«Քոմփսթայլ» ՍՊԸ', 'ООО «Компстайл»', 'Compstyle LLC'], // legal name of the store
   sig: ['Մենեջեր', 'Менеджер', 'Manager'], cust: ['Հաճախորդ', 'Клиент', 'Customer'],
 };
 
@@ -58,9 +58,9 @@ export function AsmPrint({ lang, rows, total, need, status, issues, label }: {
         <img className="ap-logo" src="/img/logo.png" alt="LED Computers" />
         <div className="ap-co">
           <b>LED Computers</b>
-          <span>{tx('addr')}</span>
-          <span>010 502-802 · 099 502-802 · led@led.am</span>
-          <span>led.am · {tx('hours')}</span>
+          <span>{addr(lang)}</span>
+          <span>{mainPhones().map((p) => show(p.num)).join(' · ')} · {tx('firm')}</span>
+          <span>led.am · {hours(lang)}</span>
         </div>
       </div>
       <div className="ap-title">

@@ -135,6 +135,7 @@ const T = {
   pkWarrantyT: ['Արտադրողի երաշխիք', 'Гарантия производителя', 'Manufacturer warranty'],
   noWarranty: ['Առանց երաշխիքի', 'Без гарантии', 'Without warranty'],
   pkPay: ['Վճարում', 'Оплата', 'Payment'],
+  pkPayNoCash: ['Քարտ, անկանխիկ, ապառիկ', 'Карта, безнал, рассрочка', 'Card, bank transfer, instalments'],
   pkPayT: ['Կանխիկ, քարտ, անկանխիկ, ապառիկ', 'Наличные, карта, безнал, рассрочка', 'Cash, card, bank transfer, instalments'],
   specsH: ['Բնութագրեր', 'Характеристики', 'Specifications'],
   descH: ['Նկարագրություն', 'Описание', 'Description'],

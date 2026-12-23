@@ -69,9 +69,12 @@ const hmNow = () => new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Yer
 const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 async function tg<T = unknown>(token: string, method: string, body: Record<string, unknown> = {}): Promise<T> {
-  const r = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+  const call = () => fetch(`https://api.telegram.org/bot${token}/${method}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(10_000),
   });
+  // a short network failure ("fetch failed") must not lose the alert: 2 more tries
+  const again = async (e: unknown) => { if (!(e instanceof TypeError)) throw e; await new Promise((r) => setTimeout(r, 3000)); return call(); };
+  const r = await call().catch(again).catch(again);
   const j = (await r.json().catch(() => null)) as { ok?: boolean; result?: T; description?: string } | null;
   if (!j?.ok) throw new Error(j?.description || `Telegram HTTP ${r.status}`);
   return j.result as T;
@@ -322,11 +325,12 @@ export class AdminAlertsService implements OnApplicationBootstrap, OnApplication
     for (const r of rows.filter((x) => x.ok && !x.known && x.ip))
       await this.send('admin_login_new_ip', `🔐 Вход в админку с нового IP: <b>${esc(r.name || r.email)}</b> (${esc(r.email)})\nIP ${esc(r.ip)}${r.country ? ` · ${esc(r.country)}` : ''}\nЕсли это не вы — смените пароль в «Сотрудники».`, s);
     const [{ n }] = await this.ds.query(`SELECT COUNT(*)::int AS n FROM login_log WHERE kind = 'admin' AND NOT ok AND at > now() - interval '15 minutes'`);
-    if (n >= 5 && this.due('admin_login_failed', 60 * MIN)) {
+    if (n >= 5 && this.on(s, 'admin_login_failed') && this.due('admin_login_failed', 60 * MIN)) {
       const who: { email: string; c: number; ips: string }[] = await this.ds.query(`
-        SELECT u.email, COUNT(*)::int AS c, string_agg(DISTINCT COALESCE(l.ip, '?'), ', ') AS ips FROM login_log l JOIN admin_users u ON u.id = l.subject_id
+        SELECT COALESCE(u.email, 'неизвестный e-mail') AS email, COUNT(*)::int AS c, string_agg(DISTINCT COALESCE(l.ip, '?'), ', ') AS ips FROM login_log l LEFT JOIN admin_users u ON u.id = l.subject_id
         WHERE l.kind = 'admin' AND NOT l.ok AND l.at > now() - interval '15 minutes' GROUP BY u.email ORDER BY c DESC LIMIT 5`);
-      await this.send('admin_login_failed', `🚨 <b>${n} неверных паролей в админку за 15 мин</b>\n` + who.map((w) => `• ${esc(w.email)}: ${w.c} (IP ${esc(w.ips)})`).join('\n'), s);
+      const sent = await this.send('admin_login_failed', `🚨 <b>${n} неверных паролей в админку за 15 мин</b>\n` + who.map((w) => `• ${esc(w.email)}: ${w.c} (IP ${esc(w.ips)})`).join('\n'), s);
+      if (!sent) delete this.st.last!.admin_login_failed; // not delivered → try again next minute
     }
   }
 
