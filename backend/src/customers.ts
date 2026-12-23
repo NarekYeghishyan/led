@@ -9,6 +9,7 @@ import { COOKIE, COOKIE_PATH } from './shop';
 import { DataSource } from 'typeorm';
 import { JwtGuard } from './auth';
 import { hashCustomerPassword } from './legacy';
+import { loadLoyalty } from './loyalty';
 import { parsePhone, phoneKeySql } from './phone';
 
 const SORTS: Record<string, string> = {
@@ -96,6 +97,8 @@ export class CustomersController {
     if (rawPhone && !ph) throw new BadRequestException('Bad phone number');
     if (email && !/^\S+@\S+\.\S+$/.test(email)) throw new BadRequestException('Bad e-mail');
     if (pw && (pw.length < 6 || pw.length > 200)) throw new BadRequestException('Password must be at least 6 characters');
+    const tier = s('loyalty_tier', 40) || null; // hand status, same as PUT /admin/loyalty/customer/:id
+    if (tier && !(await loadLoyalty(this.ds)).tiers.some((t) => t.id === tier)) throw new BadRequestException('Unknown customer status');
     if (ph) {
       const [d] = await this.ds.query(`SELECT id FROM customers c WHERE ${phoneKeySql('c.phone')} = $1 LIMIT 1`, [ph.key]);
       if (d) throw new ConflictException(`This phone is already used by customer #${d.id}`);
@@ -108,12 +111,14 @@ export class CustomersController {
       name: s('name'), phone: ph?.e164 ?? null, email: email || null, type, city: s('city') || null, country: 'Armenia',
       address: s('address') || null, company: s('company') || null, taxcode: s('taxcode', 40) || null, admin_note: s('admin_note', 2000) || null,
       password_hash: pw ? await hashCustomerPassword(pw) : null, password_scheme: pw ? 'bcrypt' : 'reset', confirmed: true, source: 'admin',
+      loyalty_tier: tier,
     };
     const cols = Object.keys(row);
     const [c] = await this.ds.query(`INSERT INTO customers (${cols.join(', ')}, registered_at)
       VALUES (${cols.map((_, i) => `$${i + 1}`).join(', ')}, now()) RETURNING id`, Object.values(row));
     const log: Record<string, unknown> = { by: [null, req.user?.email ?? 'admin'] };
     for (const k of ['name', 'phone', 'email', 'type', 'company']) if (row[k]) log[k] = [null, row[k]];
+    if (tier) log.loyalty = [null, tier];
     if (pw) log.password = [null, '•••'];
     await this.ds.query(`INSERT INTO change_log (entity, action, external_id, name, changes) VALUES ('customer', 'created', $1, $2, $3)`,
       [c.id, row.name || row.phone || row.email, JSON.stringify(log)]);

@@ -69,6 +69,8 @@ const NTX = {
   company: ['Компания', 'Company'], pass: ['Пароль (мин. 6 символов)', 'Password (min. 6 characters)'], gen: ['Придумать', 'Generate'],
   passHint: ['Передайте пароль покупателю. Можно оставить пустым: войти на сайт получится только после того, как пароль зададут в карточке.',
     'Give the password to the customer. It may stay empty: they can log in only after a password is set on the card.'],
+  tier: ['Статус клиента', 'Customer status'], noTier: ['Без ручного статуса (по покупкам)', 'Not set by hand (by purchases)'],
+  tierErr: ['Не удалось загрузить статусы клиентов — обновите страницу', 'Could not load the customer statuses — refresh the page'],
   add: ['Добавить', 'Add'], cancel: ['Отмена', 'Cancel'],
   noContact: ['Укажите телефон или e-mail', 'Enter a phone or an e-mail'], badPhone: ['Неверный номер телефона', 'Wrong phone number'],
   badEmail: ['Неверный e-mail', 'Wrong e-mail'],
@@ -84,6 +86,15 @@ function NewCustomer({ close }: { close: () => void }) {
   const tx = (k: keyof typeof NTX) => NTX[k][lang === 'ru' ? 0 : 1];
   const nav = useNavigate();
   const [f, setF] = useState(NEW);
+  // companies get a hand status (loyalty.ts setHand) at once: Silver unless another one is picked
+  const [tiers, setTiers] = useState<{ id: string; name: Record<string, string>; pct: number; look: string }[] | null>(null);
+  const [tierErr, setTierErr] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  useEffect(() => {
+    api<{ data: { tiers: NonNullable<typeof tiers> } }>('/admin/site-blocks/loyalty').then((r) => setTiers(r.data.tiers || [])).catch(() => setTierErr(true));
+  }, []);
+  const corp = f.type === 'corporate';
+  const tier = picked ?? (tiers?.find((x) => x.id === 'silver') || tiers?.find((x) => x.look === 'silver'))?.id ?? '';
   const [err, setErr] = useState<{ text: string; id?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const inp = (k: keyof typeof NEW, label: string, p: Record<string, unknown> = {}) => (
@@ -95,7 +106,7 @@ function NewCustomer({ close }: { close: () => void }) {
     if (!f.phone.trim() && !f.email.trim()) { setErr({ text: tx('noContact') }); return; }
     setBusy(true); setErr(null);
     try {
-      const body = f.type === 'consumer' ? { ...f, company: '', taxcode: '' } : f;
+      const body = f.type === 'consumer' ? { ...f, company: '', taxcode: '' } : corp ? { ...f, loyalty_tier: tier } : f;
       const r = await api<{ id: number }>('/admin/customers', { method: 'POST', body: JSON.stringify(body) });
       nav(`/customers/${r.id}`);
     } catch (e2) {
@@ -116,6 +127,15 @@ function NewCustomer({ close }: { close: () => void }) {
             {TYPES.map((ty) => <option key={ty} value={ty}>{t(typeKey(ty))}</option>)}
           </select>
         </label>
+        {corp && (
+          <label>{tx('tier')}
+            <select value={tier} disabled={!tiers} onChange={(e) => setPicked(e.target.value)}>
+              <option value="">{tiers ? tx('noTier') : '…'}</option>
+              {tiers?.map((x) => <option key={x.id} value={x.id}>{x.name[lang] || x.name.ru || x.name.en || x.name.hy} — {x.pct}%</option>)}
+            </select>
+            {tierErr && <span className="error">{tx('tierErr')}</span>}
+          </label>
+        )}
         {inp('phone', t('cu.f.phone'), { type: 'tel', placeholder: '+374 91 123456' })}
         {inp('email', t('cu.f.email'), { type: 'email' })}
         {f.type !== 'consumer' && <>{inp('company', tx('company'))}{inp('taxcode', t('cu.f.taxcode'))}</>}
@@ -132,7 +152,7 @@ function NewCustomer({ close }: { close: () => void }) {
       <p className="muted small" style={{ margin: 0 }}>{tx('passHint')}</p>
       {err && <div className="error">{err.text}{err.id && <> — <Link to={`/customers/${err.id}`}>#{err.id}</Link></>}</div>}
       <div style={{ display: 'flex', gap: 8 }}>
-        <button disabled={busy}>{busy ? t('cu.saving') : tx('add')}</button>
+        <button disabled={busy || (corp && !tiers)}>{busy ? t('cu.saving') : tx('add')}</button>
         <button type="button" className="secondary" onClick={close}>{tx('cancel')}</button>
       </div>
     </form>
