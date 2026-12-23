@@ -9,7 +9,7 @@ import { href, type Lang } from '@/lib/i18n';
 import { fixLinks, NEXT, pageUrl, type InfoKey } from '@/lib/pages';
 import { Icon } from '../Icon';
 import { getContacts, getInfoBlocks } from '@/lib/api';
-import { cText, hours, mainPhones, show, tel } from '@/lib/contacts';
+import { cText, hours, hoursText, mainPhones, show, tel } from '@/lib/contacts';
 
 type Block = { title: string; icon: string; h1: string; lead: string; html: string };
 /** the template text of a page (content/info.json, made by import_design.py) */
@@ -27,9 +27,11 @@ export async function block(k: InfoKey, lang: Lang): Promise<Block> {
   const ed = (await getInfoBlocks().catch(() => null))?.[k]?.[lang];
   if (!ed) return base;
   const form = FORM.exec(base.html)?.[0] ?? '';
-  return { ...base, title: ed.title || base.title, h1: ed.h1 || base.h1, lead: ed.lead || base.lead,
-    html: ed.html ? ed.html.replace('[[form]]', form) : base.html };
+  return { ...base, title: ed.title || base.title, h1: ed.h1 || base.h1, lead: ed.lead ? hoursText(ed.lead) : base.lead,
+    html: ed.html ? hoursText(ed.html).replace('[[form]]', () => form) : base.html };
 }
+/** hours in a numbers row (.ip-hrs): "days time" stays on one line, the break goes after the comma */
+const hrsLines = (html: string) => html.replace(/(class="ip-hrs">)([^<]+)/g, (_, a: string, h: string) => a + h.split(/,\s*/).map((x) => `<i>${x}</i>`).join(', '));
 
 /** [hy, ru, en] */
 const T: Record<string, [string, string, string]> = {
@@ -92,7 +94,7 @@ export async function InfoPage({ k, lang, nav, children }: { k: InfoKey; lang: L
         </aside>
         <div className="ip-main">
           <div className="ip-hero"><span className="ic"><Icon name={b.icon} /></span><div><h1>{b.h1}</h1><p>{b.lead}</p></div></div>
-          {children ?? <div dangerouslySetInnerHTML={{ __html: fixLinks(b.html, lang) }} style={{ display: 'contents' }} />}
+          {children ?? <div dangerouslySetInnerHTML={{ __html: fixLinks(hrsLines(b.html), lang) }} style={{ display: 'contents' }} />}
         </div>
       </div>
     </main>

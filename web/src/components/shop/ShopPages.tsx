@@ -13,7 +13,7 @@ import { useQuote } from '@/lib/loyalty';
 import { mainPhone, show, tel } from '@/lib/contacts';
 import { useEffect, useRef, useState } from 'react';
 import { href, money, pick, specValue, swapPage, t, type Lang, type TKey } from '@/lib/i18n';
-import { add, codeOf, get, set, toast, toggle, type StoreItem, type StoreKey } from '@/lib/store';
+import { add, addToCart, codeOf, get, maxOf, set, toast, toggle, type StoreItem, type StoreKey } from '@/lib/store';
 import { Icon } from '../Icon';
 import { openOneClick } from '../orders/Orders';
 
@@ -74,7 +74,7 @@ export function CartPage({ lang }: { lang: Lang }) {
     const all = get('cart');
     const x = all.find((y) => y.id === id);
     if (!x) return;
-    x.q = Math.max(1, Math.min(99, (x.q || 1) + d));
+    x.q = Math.max(1, Math.min(maxOf(x), (x.q || 1) + d));
     set('cart', all);
   };
   const go = () => {
@@ -92,7 +92,7 @@ export function CartPage({ lang }: { lang: Lang }) {
               <div className="sp-row" key={x.id}>
                 <a className="im" href={url(lang, x)}><img src={img(x)} alt={x.t} /></a>
                 <div>
-                  <span className="sp-ok">● {t(lang, 'inStockLong')}</span>
+                  <span className={`sp-ok${(x.q || 1) >= maxOf(x) ? ' low' : ''}`}>● {(x.q || 1) >= maxOf(x) ? t(lang, 'lastN', { n: maxOf(x) }) : t(lang, 'inStockLong')}</span>
                   <h4><a href={url(lang, x)}>{x.t}</a></h4>
                   {x.spec ? <div className="sp">{x.spec}</div> : null}
                   <div className="mt">
@@ -105,7 +105,7 @@ export function CartPage({ lang }: { lang: Lang }) {
                 <div className="sp-ctl">
                   <button className="rm sp-del" title={t(lang, 'del')} aria-label={t(lang, 'del')} onClick={() => removeWithUndo(lang, 'cart', x.id)}><Icon name="sp-trash" /></button>
                   <div className="sp-qty">
-                    <button aria-label="−" onClick={() => qty(x.id, -1)}>−</button><span>{x.q || 1}</span><button aria-label="+" onClick={() => qty(x.id, 1)}>+</button>
+                    <button aria-label="−" disabled={(x.q || 1) <= 1} onClick={() => qty(x.id, -1)}>−</button><span>{x.q || 1}</span><button aria-label="+" disabled={(x.q || 1) >= maxOf(x)} onClick={() => qty(x.id, 1)}>+</button>
                   </div>
                 </div>
                 <div className="sp-sum"><b>{money(x.p * (x.q || 1))}</b>{(x.q || 1) > 1 ? <small>{money(x.p)} {t(lang, 'each')}</small> : null}<MyPrice lang={lang} rows={[{ p: x.p, sale: x.sale !== false, q: x.q }]} /></div>
@@ -178,7 +178,7 @@ export function FavPage({ lang }: { lang: Lang }) {
             <div className="pr">
               <div><b>{money(x.p)}</b><MyPrice lang={lang} p={x.p} sale={x.sale !== false} /><UsdNote lang={lang} /></div>
               <button className={`add${cart.has(x.id) ? ' in' : ''}`} aria-label={t(lang, 'cartH')} title={t(lang, cart.has(x.id) ? 'inCart' : 'cartH')}
-                onClick={() => { if (cart.has(x.id)) location.href = href(lang, '/cart'); else { add('cart', x); toast(t(lang, 'addedCart'), t(lang, 'go'), href(lang, '/cart')); } }}>
+                onClick={() => { if (cart.has(x.id)) location.href = href(lang, '/cart'); else addToCart(lang, x); }}>
                 <Icon name={cart.has(x.id) ? 'sp-check' : 'cart'} />
               </button>
             </div>
@@ -245,7 +245,7 @@ export function ComparePage({ lang }: { lang: Lang }) {
                     <div className="row">
                       <div><b>{money(x.p)}</b><MyPrice lang={lang} p={x.p} sale={x.sale !== false} /><UsdNote lang={lang} /></div>
                       <button className={`add${cart.has(x.id) ? ' in' : ''}`} aria-label={t(lang, 'cartH')}
-                        onClick={() => { if (cart.has(x.id)) location.href = href(lang, '/cart'); else { add('cart', x); toast(t(lang, 'addedCart'), t(lang, 'go'), href(lang, '/cart')); } }}>
+                        onClick={() => { if (cart.has(x.id)) location.href = href(lang, '/cart'); else addToCart(lang, x); }}>
                         <Icon name={cart.has(x.id) ? 'sp-check' : 'cart'} />
                       </button>
                     </div>

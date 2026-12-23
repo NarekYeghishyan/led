@@ -14,6 +14,7 @@
 export type RowKey = 'mb' | 'cpu' | 'cool' | 'ram' | 'ssd' | 'ssd2' | 'hdd' | 'gpu' | 'odd' | 'case' | 'psu' | 'mon' | 'kb' | 'mouse' | 'head' | 'cam' | 'ups';
 export interface Part {
   code: number; name: string; slug: string; price: number; image: string | null; section: string | null;
+  /** pieces in stock */ st?: number;
   /** socket of a CPU / board without "LGA": 1700, AM5 */ s?: string;
   /** memory type of a board / module: DDR5 */ m?: string;
   /** PSU watts; for a case: its built-in PSU (0 = built in, watts unknown) */ p?: number;
@@ -112,7 +113,7 @@ const num = (v?: string) => { const m = /\d+/.exec(v || ''); return m ? Number(m
 /** every socket named in a text; numbers need "LGA" / "S" before them (a cooler name may also have 1200rpm) */
 const sockets = (s: string) => [...s.matchAll(/(?:LGA|S-?)(\d{3,4})|(AM[2345]|FM[12])/gi)].map((m) => (m[1] || m[2]).toUpperCase());
 
-type Base = Pick<Part, 'code' | 'name' | 'slug' | 'price' | 'image' | 'section'>;
+type Base = Pick<Part, 'code' | 'name' | 'slug' | 'price' | 'image' | 'section' | 'st'>;
 /** name = the Russian Access name; spec(key) = value of a spec (admin correction > name parser > led.am > AI); sure = the cooler's socket list is complete */
 export function toPart(k: RowKey, base: Base, name: string, spec: (k: string) => string | undefined, sure = false): Part {
   const x: Part = { ...base };

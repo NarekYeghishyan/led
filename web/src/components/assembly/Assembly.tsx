@@ -11,7 +11,7 @@ import { UsdNote } from '@/components/UsdNote';
 import { StatusLine } from '../info/Loyalty';
 import { useQuote } from '@/lib/loyalty';
 import { useEffect, useMemo, useState } from 'react';
-import { href, money, type Lang } from '@/lib/i18n';
+import { href, money, t, type Lang } from '@/lib/i18n';
 import { add, toast } from '@/lib/store';
 import { baseMax, check, fits, listKey, maxQty, type ListKey, needWatts, type Part, type Qty, type RowKey, type Sel } from '@/lib/compat';
 import { Icon } from '../Icon';
@@ -61,11 +61,13 @@ export function Assembly({ lang, parts }: { lang: Lang; parts: Record<ListKey, P
   const save = (v: State) => { setSt(v); try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* full */ } };
 
   const { sel, qty, chosen, goods, need, iss } = useMemo(() => {
-    const sl: Sel = {}, qt: Qty = {}, ch: [RowKey, Part, number][] = [];
+    const sl: Sel = {}, qt: Qty = {}, ch: [RowKey, Part, number][] = [], used: Record<number, number> = {};
     let g = 0;
     for (const [, rows] of ROWS) for (const [k] of rows) {
       const x = st[k] && parts[listKey(k)].find((p) => p.code === st[k]!.code); if (!x) continue;
-      const q = Math.min(baseMax(k), Math.max(1, st[k]!.q || 1));
+      const left = (x.st === undefined ? 99 : Math.max(1, x.st)) - (used[x.code] || 0); if (left < 1) continue; // the last piece is already in the other SSD row
+      const q = Math.min(baseMax(k), left, Math.max(1, st[k]!.q || 1));
+      used[x.code] = (used[x.code] || 0) + q;
       sl[k] = x; qt[k] = q; g += x.price * q; ch.push([k, x, q]);
     }
     return { sel: sl, qty: qt, chosen: ch, goods: g, need: needWatts(sl, qt), iss: check(sl, qt) };
@@ -83,11 +85,17 @@ export function Assembly({ lang, parts }: { lang: Lang; parts: Record<ListKey, P
   const [ovr, setOvr] = useState(false);
   useEffect(() => { if (!bad) setOvr(false); }, [bad]);
   const canCart = chosen.length > 0 && !missing.length && (!bad || ovr);
+  /** pieces left for row k: the stock minus what the other SSD row took of the same product */
+  const stockFor = (k: RowKey, p: Part) => {
+    const o = k === 'ssd' ? 'ssd2' : k === 'ssd2' ? 'ssd' : null;
+    return (p.st === undefined ? 99 : Math.max(1, p.st)) - (o && sel[o]?.code === p.code ? qty[o] || 1 : 0);
+  };
   const toCart = () => {
+    let short = 0;
     for (const [, x, q] of chosen) {
-      add('cart', { id: `p${x.code}`, code: x.code, t: x.name, img: x.image || `/img/placeholder/${x.section || 'default'}.svg`, p: x.price, url: href(lang, `/product/${x.slug}`) }, q);
+      short += add('cart', { id: `p${x.code}`, code: x.code, t: x.name, img: x.image || `/img/placeholder/${x.section || 'default'}.svg`, p: x.price, max: x.st, url: href(lang, `/product/${x.slug}`) }, q);
     }
-    toast(tx('added'), tx('go'), href(lang, '/cart'));
+    toast(short ? t(lang, 'partsLess') : tx('added'), tx('go'), href(lang, '/cart'));
   };
 
   return (
@@ -106,7 +114,8 @@ export function Assembly({ lang, parts }: { lang: Lang; parts: Record<ListKey, P
               <div className="asm-grp">{tx(g)}</div>
               <div className="asm-card">
                 {rows.map(([k, icon, r]) => {
-                  const x = sel[k], q = qty[k] || 1, w = iss.filter((i) => i.row === k), list = parts[listKey(k)], max = maxQty(k, sel, qty);
+                  const x = sel[k], q = qty[k] || 1, w = iss.filter((i) => i.row === k), list = parts[listKey(k)].filter((p) => p === x || stockFor(k, p) > 0);
+                  const slots = maxQty(k, sel, qty), left = x ? stockFor(k, x) : 99, max = Math.min(slots, left);
                   // the chosen product stays in the list even when it no longer fits
                   const good = list.filter((p) => p === x || fits(k, p, sel)), rest = list.filter((p) => !good.includes(p));
                   return (
@@ -124,6 +133,7 @@ export function Assembly({ lang, parts }: { lang: Lang; parts: Record<ListKey, P
                       <span className="pr">{x ? <a href={href(lang, `/product/${x.slug}`)} style={{ color: 'inherit', textDecoration: 'none' }}>{money(x.price * q)}</a> : money(0)}</span>
                       {x ? <button className="x" aria-label="×" onClick={() => { const v = { ...st }; delete v[k]; save(v); }}>×</button> : <span />}
                       {k === 'psu' && inCase && !x ? <div className="asm-warn ask">ℹ {tx('incase')}{sel.case?.p ? ` (${sel.case.p} ${tx('w')})` : ''}</div> : null}
+                      {x && q >= left && left < slots ? <div className="asm-warn ask">ℹ {t(lang, 'lastN', { n: x.st! })}</div> : null}
                       {w.map((i) => <div key={i.key} className={`asm-warn ${i.kind}`}>{i.kind === 'ask' ? 'ℹ' : '⚠'} {tx(i.key)}{i.arg ? ` (${i.arg})` : ''}</div>)}
                     </div>
                   );

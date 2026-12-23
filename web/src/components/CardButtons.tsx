@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { href, t, type Lang } from '@/lib/i18n';
-import { add, has, toast, toggle, type StoreItem } from '@/lib/store';
+import { addToCart, has, toast, toggle, type StoreItem } from '@/lib/store';
 import { Icon } from './Icon';
 
 /** Cart / ♡ / compare buttons of a product card (shared localStorage store, toasts like the templates). */
@@ -17,7 +17,7 @@ export function CardButtons({ lang, item, part }: { lang: Lang; item: StoreItem;
   if (part === 'cart') {
     return (
       <a className="cart" href={href(lang, '/cart')} aria-label={t(lang, 'cart')}
-        onClick={(e) => { e.preventDefault(); e.stopPropagation(); add('cart', item); toast(t(lang, 'addedCart'), t(lang, 'go'), href(lang, '/cart')); }}>
+        onClick={(e) => { e.preventDefault(); e.stopPropagation(); addToCart(lang, item); }}>
         <Icon name="cart" />
       </a>
     );

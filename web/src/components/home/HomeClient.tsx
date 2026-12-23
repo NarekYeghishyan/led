@@ -9,7 +9,7 @@ import { UsdNote } from '@/components/UsdNote';
 import { MyPrice } from '@/components/MyPrice';
 import { useEffect, useRef, useState } from 'react';
 import { href, money, t, type Lang } from '@/lib/i18n';
-import { add, toast, type StoreItem } from '@/lib/store';
+import { add, addToCart, toast, type StoreItem } from '@/lib/store';
 import { Icon } from '../Icon';
 import type { Build } from '@/lib/builds';
 import { GM_ART, GM_ICON, GM_TOP } from './art';
@@ -63,7 +63,7 @@ export function HeroSlider({ lang, slides }: { lang: Lang; slides: Slide[] }) {
         </div>
         <div className="btns">
           <a className="btn p sl-add" href={href(lang, '/cart')}
-            onClick={(e) => { e.preventDefault(); add('cart', s.item); toast(t(lang, 'addedCart'), t(lang, 'go'), href(lang, '/cart')); }}>
+            onClick={(e) => { e.preventDefault(); addToCart(lang, s.item); }}>
             <Icon name="cart" />{t(lang, 'addCart')}
           </a>
           <a className="btn g" href={s.url}>{t(lang, 'details')} <Icon name="arrow" /></a>
@@ -206,11 +206,12 @@ export function TopBuilds({ lang, builds, cfgUrl }: { lang: Lang; builds: Build[
   const kick = { office: 'kOffice', gamer: 'kGamer', pro: 'kPro' }[b.k];
   const toCart = (e: React.MouseEvent) => {
     e.preventDefault();
+    let short = 0;
     for (const p of b.parts) {
       const u = href(lang, `/product/${p.slug}`), img = p.image || `/img/placeholder/${p.section || 'default'}.svg`;
-      add('cart', { id: `p${p.code}`, code: p.code, t: p.name, img, p: p.price, sale: p.sale, url: u });
+      short += add('cart', { id: `p${p.code}`, code: p.code, t: p.name, img, p: p.price, max: p.max, sale: p.sale, url: u });
     }
-    toast(tx('add'), tx('go'), href(lang, '/cart'));
+    toast(short ? t(lang, 'partsLess') : tx('add'), tx('go'), href(lang, '/cart'));
   };
   return (
     <div className={`tb${hold ? ' hold' : ''}`} style={{ '--c1': TBC[b.k][0], '--c2': TBC[b.k][1], '--dur': `${DUR}ms` } as React.CSSProperties}

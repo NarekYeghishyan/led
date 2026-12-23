@@ -47,7 +47,7 @@ export function ProductCard({ p, lang }: { p: P; lang: Lang }) {
       {spec ? <div className="spec">{spec}</div> : p.brand ? <div className="spec">{p.brand}</div> : null}
       <div className="pr">
         <div><b>{money(p.price)}</b>{p.oldPrice ? <s>{money(p.oldPrice)}</s> : null}<MyPrice lang={lang} p={p.price} sale={!!p.oldPrice} /><UsdNote lang={lang} /></div>
-        <CardButtons lang={lang} item={{ id: `p${p.code}`, code: p.code, t: p.name, img, spec, p: p.price, sale: !!p.oldPrice, url }} part="cart" />
+        <CardButtons lang={lang} item={{ id: `p${p.code}`, code: p.code, t: p.name, img, spec, p: p.price, max: p.stock.qty, sale: !!p.oldPrice, url }} part="cart" />
       </div>
       <div className="more-info">
         <dl>
@@ -58,11 +58,11 @@ export function ProductCard({ p, lang }: { p: P; lang: Lang }) {
           <div><dt>{t(lang, 'spCode')}</dt><dd>{p.code}</dd></div>
         </dl>
         <div className="mi-act">
-          <CardButtons lang={lang} item={{ id: `p${p.code}`, code: p.code, t: p.name, img, spec, p: p.price, sale: !!p.oldPrice, url }} part="cmp" />
+          <CardButtons lang={lang} item={{ id: `p${p.code}`, code: p.code, t: p.name, img, spec, p: p.price, max: p.stock.qty, sale: !!p.oldPrice, url }} part="cmp" />
           <a href={url} className="det"><span>{t(lang, 'details')}</span><Icon name="arrow" /></a>
         </div>
       </div>
-      <CardButtons lang={lang} item={{ id: `p${p.code}`, code: p.code, t: p.name, img, spec, p: p.price, sale: !!p.oldPrice, url }} part="fav" />
+      <CardButtons lang={lang} item={{ id: `p${p.code}`, code: p.code, t: p.name, img, spec, p: p.price, max: p.stock.qty, sale: !!p.oldPrice, url }} part="fav" />
     </div>
   );
 }

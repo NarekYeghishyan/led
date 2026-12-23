@@ -54,12 +54,17 @@ export const hours = (lang: Lang) => C.hours[lang] || C.hours.ru || '';
 
 const D = CONTACTS_DEFAULT;
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[-‑]/g, '[-‑]');
+/** The built-in opening hours inside a text → the current ones; also for the page texts edited in the admin. */
+export function hoursText(s: string): string {
+  if (C === D || !s) return s;
+  for (const l of ['hy', 'ru', 'en'] as Lang[]) if (D.hours[l] && C.hours[l] && C.hours[l] !== D.hours[l]) s = s.split(D.hours[l]!).join(C.hours[l]!);
+  return s;
+}
 /** Replace the old built-in main phone / hours / address / e-mail inside a fixed text by the current ones. */
 export function cText(s: string): string {
   if (C === D || !s) return s;
-  let r = s.replace(new RegExp(esc(D.phones[0].num), 'g'), mainPhone());
+  let r = hoursText(s).replace(new RegExp(esc(D.phones[0].num), 'g'), mainPhone());
   for (const l of ['hy', 'ru', 'en'] as Lang[]) {
-    if (D.hours[l] && C.hours[l] && C.hours[l] !== D.hours[l]) r = r.split(D.hours[l]!).join(C.hours[l]!);
     if (D.address[l] && C.address[l] && C.address[l] !== D.address[l]) r = r.split(D.address[l]!).join(C.address[l]!);
   }
   if (C.email && C.email !== D.email) r = r.split(D.email).join(C.email);

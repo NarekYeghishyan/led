@@ -18,8 +18,8 @@ import { TelInput } from '@/components/PhoneMask';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { href, money, t, type Lang } from '@/lib/i18n';
-import { get, set, codeOf, type StoreItem } from '@/lib/store';
-import { api, ApiError, REGIONS } from '@/lib/auth';
+import { applyStock, codeOf, get, maxOf, set, type StockAnswer, type StoreItem } from '@/lib/store';
+import { api, ApiError, regionName, REGIONS } from '@/lib/auth';
 import { pageUrl } from '@/lib/pages';
 import { cashOk } from '@/lib/pay';
 import { Icon } from '../Icon';
@@ -94,6 +94,7 @@ const T = {
   agreeReq: ['Հաստատեք պայմանների համաձայնությունը', 'Подтвердите согласие с условиями', 'Please accept the terms'],
   gone: ['Որոշ ապրանքներ այլևս վաճառքում չեն և հանվել են զամբյուղից։ Ստուգեք պատվերը։', 'Некоторых товаров больше нет в продаже, они убраны из корзины. Проверьте заказ.', 'Some items are no longer on sale and were removed from the cart. Please check the order.'],
   err: ['Չհաջողվեց ուղարկել։ Փորձեք կրկին կամ զանգահարեք 010 502-802։', 'Не удалось отправить. Попробуйте ещё раз или позвоните 010 502-802.', 'Could not send. Try again or call 010 502-802.'],
+  less: ['Որոշ ապրանքներից ավելի քիչ է մնացել, քան պատվիրել եք․ քանակը նվազեցվել է։ Ստուգեք պատվերը և ուղարկեք նորից։', 'Некоторых товаров осталось меньше, чем в заказе: количество уменьшено. Проверьте заказ и отправьте ещё раз.', 'Fewer pieces are left of some products than you ordered: the quantity was reduced. Check the order and send it again.'],
   many: ['Չափազանց շատ փորձեր։ Զանգահարեք 010 502-802։', 'Слишком много попыток. Позвоните 010 502-802.', 'Too many attempts. Please call 010 502-802.'],
   ok: ['Շնորհակալություն։ Պատվերն ընդունված է', 'Спасибо! Заказ принят', 'Thank you! Your order is placed'], num: ['Պատվերի համար', 'Номер заказа', 'Order number'],
   next: ['Ինչ է լինելու հետո', 'Что дальше', 'What happens next'],
@@ -163,14 +164,13 @@ const errText = (lang: Lang, e: unknown) => {
     if (e.code === 'too_many') return L('many');
     if (e.code === 'bad_phone') return L('badPhone');
     if (e.code === 'required') return L('req');
+    if (e.code === 'gone') return L('gone');
+    if (e.code === 'stock') return L('less');
   }
   return L('err');
 };
-/** Remove sold-out lines named by the API ('gone') from the cart. */
-async function dropGone(codes?: number[]) {
-  if (!codes?.length) return;
-  set('cart', get('cart').filter((x) => !codes.includes(codeOf(x.id) ?? -1)));
-}
+/** the API refused the order because of the stock: what is sold out / what is left */
+const stockAnswer = (e: unknown): StockAnswer | null => (e instanceof ApiError && (e.code === 'gone' || e.code === 'stock') ? (e.data as StockAnswer) || {} : null);
 type PayForm = { url: string; fields: Record<string, string> };
 /** Browser data the bank's 3-D Secure check may use (payments.ts M_INFO). */
 const browserInfo = () => ({ lang: navigator.language, sw: screen.width, sh: screen.height, cd: screen.colorDepth, tz: new Date().getTimezoneOffset() });
@@ -188,11 +188,8 @@ async function sendOrder(body: Record<string, unknown>) {
   try {
     return await api<{ number: string; total: number; items: { code: number; name: string; price: number; qty: number }[]; k?: string; payment?: PayForm | null }>('/orders', { method: 'POST', body });
   } catch (e) {
-    if (e instanceof ApiError && e.code === 'gone') {
-      // the API lists the codes in `gone`; re-read them via by-ids would be another round trip — StoreSync removes them on reload
-      const r = await fetch('/api/shop/products/by-ids?codes=' + (body.items as { code: number }[]).map((x) => x.code).join(','), { cache: 'no-store' }).then((x) => x.json()).catch(() => null);
-      await dropGone(r?.gone);
-    }
+    const a = stockAnswer(e);
+    if (a) set('cart', applyStock(get('cart'), a)); // sold out → out of the cart, too many → what is left
     throw e;
   }
 }
@@ -335,7 +332,7 @@ export function CheckoutPage({ lang }: { lang: Lang }) {
       setDone({ ...r, email: co.email });
       scrollTo({ top: 0 });
     } catch (e2) {
-      setErr(e2 instanceof ApiError && e2.code === 'gone' ? L('gone') : e2 instanceof ApiError && e2.code === 'pay_off' ? L('payNa') : errText(lang, e2));
+      setErr(e2 instanceof ApiError && e2.code === 'pay_off' ? L('payNa') : errText(lang, e2));
       if (e2 instanceof ApiError && e2.code === 'pay_off') setOnline(false);
     } finally { setBusy(false); }
   };
@@ -392,7 +389,7 @@ export function CheckoutPage({ lang }: { lang: Lang }) {
                   {adrs.map((a, i) => <button type="button" key={i} onClick={() => upd({ address: a.a, ...(co.ship === 'reg' ? { city: a.city } : {}) })}>{a.l}</button>)}</div> : null}
                 <div className="co-g">
                   {co.ship === 'reg' ? <>
-                    <label>{L('marz')} *<select {...field('region')}>{REGIONS.slice(1).map((r) => <option key={r[0]} value={r[0]}>{r[1 + LI[lang]]}</option>)}</select></label>
+                    <label>{L('marz')} *<select {...field('region')}>{REGIONS.slice(1).map((r) => <option key={r[0]} value={r[0]}>{regionName(r[0], lang)}</option>)}</select></label>
                     <label>{L('city')} *<input {...field('city')} required /></label>
                   </> : null}
                   <label className="w">{L('adr')} *<input {...field('address')} autoComplete="street-address" required /></label>
@@ -460,7 +457,7 @@ export function OneClick({ lang }: { lang: Lang }) {
     const o = (e: Event) => {
       const d = (e as CustomEvent).detail;
       const me = user();
-      setSt({ items: d.items.map((x: StoreItem) => ({ ...x, q: x.q || 1 })), clear: !!d.clear });
+      setSt({ items: d.items.map((x: StoreItem) => ({ ...x, q: Math.min(x.q || 1, maxOf(x)) })), clear: !!d.clear });
       setF((v) => ({ ...v, name: v.name || me?.fname || '', phone: v.phone || me?.phone || '' }));
       setDone(''); setErr(''); setBad(false);
     };
@@ -477,7 +474,7 @@ export function OneClick({ lang }: { lang: Lang }) {
   const quote = useQuote(st ? st.items.map((x) => ({ code: codeOf(x.id), q: x.q || 1 })) : null);
   if (!st) return null;
   const tot = quote?.total ?? st.items.reduce((s, x) => s + x.p * (x.q || 1), 0);
-  const q = (i: number, d: number) => setSt((s) => s && { ...s, items: s.items.map((x, j) => (j === i ? { ...x, q: Math.max(1, Math.min(99, (x.q || 1) + d)) } : x)) });
+  const q = (i: number, d: number) => setSt((s) => s && { ...s, items: s.items.map((x, j) => (j === i ? { ...x, q: Math.max(1, Math.min(maxOf(x), (x.q || 1) + d)) } : x)) });
   const go = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busy) return;
@@ -489,7 +486,9 @@ export function OneClick({ lang }: { lang: Lang }) {
       if (st.clear) set('cart', []);
       setDone(r.number);
     } catch (e2) {
-      setErr(e2 instanceof ApiError && e2.code === 'gone' ? L('gone') : errText(lang, e2));
+      const a = stockAnswer(e2);
+      if (a) setSt((s) => { const items = s ? applyStock(s.items, a) : []; return s && items.length ? { ...s, items } : s; });
+      setErr(errText(lang, e2));
     } finally { setBusy(false); }
   };
   const box = (
@@ -513,7 +512,7 @@ export function OneClick({ lang }: { lang: Lang }) {
               {st.items.map((x, i) => (
                 <div className="oc-it" key={x.id}><img src={x.img || '/img/placeholder/default.svg'} alt={x.t} />
                   <div><span className="nm">{x.t}</span><small>{money(x.p)}</small><br />
-                    <span className="oc-q"><button type="button" onClick={() => q(i, -1)}>−</button><span>{x.q || 1}</span><button type="button" onClick={() => q(i, 1)}>+</button></span></div>
+                    <span className="oc-q"><button type="button" aria-label="−" disabled={(x.q || 1) <= 1} onClick={() => q(i, -1)}>−</button><span>{x.q || 1}</span><button type="button" aria-label="+" disabled={(x.q || 1) >= maxOf(x)} onClick={() => q(i, 1)}>+</button></span>{x.max !== undefined && (x.q || 1) >= maxOf(x) ? <span className="oc-low">{t(lang, 'lastN', { n: maxOf(x) })}</span> : null}</div>
                   <b>{money(x.p * (x.q || 1))}</b></div>
               ))}
             </div>

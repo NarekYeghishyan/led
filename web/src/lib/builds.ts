@@ -16,7 +16,7 @@ import { check, fits, toPart, type Issue, type Part, type Sel } from './compat';
 
 type Pick = 'cheap' | 'expensive';
 interface Rule { cat: string; q?: Record<string, string>; ok: (n: string, p: ProductCard) => boolean; pick?: Pick; optional?: boolean }
-export interface BuildPart { role: string; code: number; name: string; slug: string; price: number; image: string | null; section?: string | null; ru?: string; sale?: boolean }
+export interface BuildPart { role: string; code: number; name: string; slug: string; price: number; image: string | null; section?: string | null; ru?: string; sale?: boolean; /** pieces in stock */ max?: number }
 export interface Build { k: 'office' | 'gamer' | 'pro'; parts: BuildPart[]; price: number; spec: string[]; /** own title from the admin */ t?: L3 }
 
 const C = {
@@ -110,7 +110,7 @@ function ctx() {
 }
 type Ctx = ReturnType<typeof ctx>;
 const remarks = (x: Sel) => check(x, {}).filter((i) => !LATER.includes(i.key)).length;
-const toBP = (role: string, p: ProductCard): BuildPart => ({ role, code: p.code, name: p.name, ru: rn(p), slug: p.slug, price: p.price, image: p.image, section: p.section, ...(p.oldPrice ? { sale: true } : {}) });
+const toBP = (role: string, p: ProductCard): BuildPart => ({ role, code: p.code, name: p.name, ru: rn(p), slug: p.slug, price: p.price, image: p.image, section: p.section, max: p.stock?.qty, ...(p.oldPrice ? { sale: true } : {}) });
 
 /** the automatic rule's part for a role, fitting the parts already in `sel` */
 async function autoPick(c: Ctx, k: Build['k'], role: string, sel: Sel): Promise<ProductCard | null> {

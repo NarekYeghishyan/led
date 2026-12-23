@@ -775,3 +775,10 @@ body.cur-usd .oc-tot+.usd-note{padding:0 24px}
 .rg-tp input:focus-visible+span{box-shadow:0 0 0 2px var(--blue-600)}
 @media (max-width:600px){.info .ip-form.rg .rg-tp{width:100%}.rg-tp label{flex:1 1 auto}.rg-tp span{min-height:44px;padding:6px 8px;font-size:13.5px}}
 @media (max-width:360px){.rg-tp span{padding:6px;font-size:12.5px}}
+
+/* stock limits: + stops at the pieces in stock, "only N left" next to it; hours in a numbers row (exchange page) */
+.sp-ok.low,.oc-low{color:#C2570C}
+.oc-low{margin-left:10px;font-size:12px;font-weight:600;white-space:nowrap}
+.sp-qty button:disabled,.oc-q button:disabled,.qty button:disabled{opacity:.3;cursor:default}
+.ip-stat b .ip-hrs{display:block;font-size:16px;line-height:1.4;font-weight:800;margin:3px 0 5px}
+.ip-stat .ip-hrs i{font-style:normal;white-space:nowrap}

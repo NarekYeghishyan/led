@@ -37,7 +37,7 @@ const E: Record<string, [string, string, string]> = {
 /** Error message as HTML (fixed, trusted strings; links point to the language's pages). */
 export const errHtml = (code: string | undefined, lang: Lang) => fixLinks((E[code || 'server'] || E.server)[LI[lang]], lang);
 
-export class ApiError extends Error { constructor(public code: string, public status: number, m?: string) { super(m || code); } }
+export class ApiError extends Error { constructor(public code: string, public status: number, m?: string, public data?: unknown) { super(m || code); } }
 
 export async function api<T = unknown>(path: string, o: { method?: string; body?: unknown } = {}): Promise<T> {
   let r: Response;
@@ -49,7 +49,7 @@ export async function api<T = unknown>(path: string, o: { method?: string; body?
   try { d = await r.json(); } catch { /* empty */ }
   if (!r.ok) {
     if (r.status === 401 && path.startsWith('/me')) cache(null);
-    throw new ApiError(d?.code || (r.status === 429 ? 'too_many' : r.status === 401 ? 'no_session' : 'server'), r.status, d?.message);
+    throw new ApiError(d?.code || (r.status === 429 ? 'too_many' : r.status === 401 ? 'no_session' : 'server'), r.status, d?.message, d);
   }
   return d as T;
 }

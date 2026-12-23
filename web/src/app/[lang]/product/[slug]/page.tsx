@@ -98,7 +98,7 @@ export default async function ProductPage({ params }: P) {
     { '@context': 'https://schema.org', '@type': 'BreadcrumbList',
       itemListElement: [...crumbs, { name: title, url }].map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, item: SITE + c.url })) },
   ];
-  const item = { id: `p${p.code}`, code: p.code, t: p.name, img: p.images[0] || placeholder, spec, p: p.price, sale: !!p.oldPrice, url };
+  const item = { id: `p${p.code}`, code: p.code, t: p.name, img: p.images[0] || placeholder, spec, p: p.price, max: p.stock.qty, sale: !!p.oldPrice, url };
 
   return (
     <main className="wrap pdpage">

@@ -8,6 +8,7 @@ export function StoreSync({ lang }: { lang: Lang }) {
   useEffect(() => {
     syncStore((slug) => href(lang, `/product/${slug}`)).then((r) => {
       if (r.gone) toast(t(lang, 'goneItems', { n: r.gone }));
+      else if (r.less) toast(t(lang, 'lessItems'), t(lang, 'go'), href(lang, '/cart'));
       else if (r.priced) toast(t(lang, 'priceChanged'), t(lang, 'go'), href(lang, '/cart'));
     }).catch(() => {});
   }, [lang]);

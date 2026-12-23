@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { href, money, t, type Lang } from '@/lib/i18n';
-import { add, has, toast, toggle, type StoreItem } from '@/lib/store';
+import { addToCart, has, toast, toggle, type StoreItem } from '@/lib/store';
 import { Icon } from '../Icon';
 import { MyPrice } from '../MyPrice';
 import { openOneClick } from '../orders/Orders';
@@ -18,15 +18,15 @@ export function BuyActions({ lang, item, max, phone }: { lang: Lang; item: Store
     return () => { removeEventListener('led:store', r); removeEventListener('storage', r); };
   }, [item.id]);
   const lim = Math.max(1, max);
-  const cart = () => { add('cart', item, q); toast(t(lang, 'addedCart'), t(lang, 'go'), href(lang, '/cart')); };
+  const cart = () => addToCart(lang, item, q);
   return (
     <>
       <div className="cta">
         <div className="qty">
-          <button aria-label="−" onClick={() => setQ((v) => Math.max(1, v - 1))}>−</button>
+          <button aria-label="−" disabled={q <= 1} onClick={() => setQ((v) => Math.max(1, v - 1))}>−</button>
           <input value={q} inputMode="numeric" aria-label="qty"
             onChange={(e) => { const n = parseInt(e.target.value.replace(/\D/g, ''), 10); setQ(Number.isFinite(n) ? Math.min(lim, Math.max(1, n)) : 1); }} />
-          <button aria-label="+" onClick={() => setQ((v) => Math.min(lim, v + 1))}>+</button>
+          <button aria-label="+" disabled={q >= lim} onClick={() => setQ((v) => Math.min(lim, v + 1))}>+</button>
         </div>
         <button className="addc" onClick={cart}><Icon name="cart" /><span>{t(lang, 'addCart')}</span></button>
       </div>

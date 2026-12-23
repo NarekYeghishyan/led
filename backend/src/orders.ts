@@ -56,7 +56,7 @@ export class OrdersPublicController {
     private pay: PaymentService, private loyalty: LoyaltyService) {}
 
   /** items [{ code, q }] → merged, re-priced from the DB, customer status applied. Throws 'empty' / 'gone'. */
-  private async price(items: unknown, customerId: number | null) {
+  private async price(items: unknown, customerId: number | null, strict = false) {
     const want = new Map<number, number>();
     for (const x of (Array.isArray(items) ? items : []).slice(0, 50) as { code?: unknown; q?: unknown }[]) {
       const code = parseInt(String(x?.code), 10), q = Math.max(1, Math.min(99, parseInt(String(x?.q), 10) || 1));
@@ -65,7 +65,10 @@ export class OrdersPublicController {
     if (!want.size) throw fail(HttpStatus.BAD_REQUEST, 'empty', 'No products');
     const rows = await this.shop.orderLines([...want.keys()]);
     const gone = [...want.keys()].filter((c) => !rows.some((r) => r.code === c));
-    if (gone.length) throw new BadRequestException({ statusCode: 400, code: 'gone', message: 'Some products are no longer on sale', gone });
+    // more pieces than Access has now → the order is refused with what is left (pieces are not reserved for orders not yet sold in Access)
+    const low = rows.map((r) => ({ code: r.code, have: Math.max(1, Math.floor(r.quantity)) })).filter((x) => want.get(x.code)! > x.have);
+    if (gone.length) throw new BadRequestException({ statusCode: 400, code: 'gone', message: 'Some products are no longer on sale', gone, low });
+    if (strict && low.length) throw new BadRequestException({ statusCode: 400, code: 'stock', message: 'Fewer pieces are left in stock', low });
     const st = await this.loyalty.discountFor(customerId).catch(() => null);
     const pct = st?.pct || 0;
     const lines: Line[] = rows.map((r) => {
@@ -96,7 +99,7 @@ export class OrdersPublicController {
     const s = await sessionOf(this.jwt, this.ds, req);
     const customerId = s && !s.imp ? s.sub : null; // an admin "viewing as" the customer doesn't order in their name (nor gets their status)
     // items re-priced from the DB, customer status applied
-    const { lines, total, saved, status } = await this.price(b?.items, customerId);
+    const { lines, total, saved, status } = await this.price(b?.items, customerId, true);
 
     // contact
     const ph = parsePhone(b?.phone); const p8 = ph?.key || '';
