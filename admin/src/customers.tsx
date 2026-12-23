@@ -1,9 +1,9 @@
 import { CustomerLoyalty } from './loyalty';
 import { LoginLogButton } from './login-log';
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { api, type Paged } from './api';
-import type { TKey } from './i18n';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { api, type ApiError, type Paged } from './api';
+import { useI18n, type TKey } from './i18n';
 import { useData, useT } from './pages';
 
 interface CustomerRow {
@@ -63,7 +63,85 @@ async function loginAs(id: number, onError: (m: string) => void) {
   } catch (e) { w?.close(); onError((e as Error).message); }
 }
 
+const NTX = {
+  open: ['+ Добавить покупателя', '+ Add customer'], title: ['Новый покупатель', 'New customer'],
+  need: ['Нужен телефон или e-mail — с ним покупатель входит на сайт.', 'A phone or an e-mail is required — the customer logs in with it.'],
+  company: ['Компания', 'Company'], pass: ['Пароль (мин. 6 символов)', 'Password (min. 6 characters)'], gen: ['Придумать', 'Generate'],
+  passHint: ['Передайте пароль покупателю. Можно оставить пустым: войти на сайт получится только после того, как пароль зададут в карточке.',
+    'Give the password to the customer. It may stay empty: they can log in only after a password is set on the card.'],
+  add: ['Добавить', 'Add'], cancel: ['Отмена', 'Cancel'],
+  noContact: ['Укажите телефон или e-mail', 'Enter a phone or an e-mail'], badPhone: ['Неверный номер телефона', 'Wrong phone number'],
+  badEmail: ['Неверный e-mail', 'Wrong e-mail'],
+  phoneTaken: ['Этот телефон уже есть у покупателя', 'This phone already belongs to customer'],
+  emailTaken: ['Этот e-mail уже есть у покупателя', 'This e-mail already belongs to customer'],
+} as const;
+const NEW = { name: '', phone: '', email: '', type: 'consumer', company: '', taxcode: '', city: '', address: '', password: '', admin_note: '' };
+
+/** "+ Add customer" form above the list; after saving it opens the new customer's card. */
+function NewCustomer({ close }: { close: () => void }) {
+  const { t } = useT();
+  const { lang } = useI18n();
+  const tx = (k: keyof typeof NTX) => NTX[k][lang === 'ru' ? 0 : 1];
+  const nav = useNavigate();
+  const [f, setF] = useState(NEW);
+  const [err, setErr] = useState<{ text: string; id?: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const inp = (k: keyof typeof NEW, label: string, p: Record<string, unknown> = {}) => (
+    <label>{label}<input value={f[k]} autoComplete="off" onChange={(e) => setF({ ...f, [k]: e.target.value })} {...p} /></label>
+  );
+  const gen = () => setF({ ...f, password: Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('') });
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!f.phone.trim() && !f.email.trim()) { setErr({ text: tx('noContact') }); return; }
+    setBusy(true); setErr(null);
+    try {
+      const body = f.type === 'consumer' ? { ...f, company: '', taxcode: '' } : f;
+      const r = await api<{ id: number }>('/admin/customers', { method: 'POST', body: JSON.stringify(body) });
+      nav(`/customers/${r.id}`);
+    } catch (e2) {
+      const m = (e2 as Error).message, id = /#(\d+)/.exec(m)?.[1];
+      setErr((e2 as ApiError).status === 409 ? { text: tx(/phone/.test(m) ? 'phoneTaken' : 'emailTaken'), id }
+        : { text: m === 'Bad phone number' ? tx('badPhone') : m === 'Bad e-mail' ? tx('badEmail') : m });
+      setBusy(false);
+    }
+  }
+  return (
+    <form className="card cu-form" onSubmit={submit} style={{ maxWidth: 900, marginBottom: 16 }}>
+      <h2>{tx('title')}</h2>
+      <p className="muted small" style={{ margin: 0 }}>{tx('need')}</p>
+      <div className="cu-grid">
+        {inp('name', t('cu.f.name'), { autoFocus: true })}
+        <label>{t('cu.f.type')}
+          <select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>
+            {TYPES.map((ty) => <option key={ty} value={ty}>{t(typeKey(ty))}</option>)}
+          </select>
+        </label>
+        {inp('phone', t('cu.f.phone'), { type: 'tel', placeholder: '+374 91 123456' })}
+        {inp('email', t('cu.f.email'), { type: 'email' })}
+        {f.type !== 'consumer' && <>{inp('company', tx('company'))}{inp('taxcode', t('cu.f.taxcode'))}</>}
+        {inp('city', t('cu.f.city'))}
+        {inp('address', t('cu.f.address'))}
+        <label>{tx('pass')}
+          <span style={{ display: 'flex', gap: 6 }}>
+            <input value={f.password} minLength={6} autoComplete="new-password" onChange={(e) => setF({ ...f, password: e.target.value })} style={{ flex: 1, minWidth: 0 }} />
+            <button type="button" className="secondary" onClick={gen}>{tx('gen')}</button>
+          </span>
+        </label>
+        {inp('admin_note', t('cu.f.note'))}
+      </div>
+      <p className="muted small" style={{ margin: 0 }}>{tx('passHint')}</p>
+      {err && <div className="error">{err.text}{err.id && <> — <Link to={`/customers/${err.id}`}>#{err.id}</Link></>}</div>}
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button disabled={busy}>{busy ? t('cu.saving') : tx('add')}</button>
+        <button type="button" className="secondary" onClick={close}>{tx('cancel')}</button>
+      </div>
+    </form>
+  );
+}
+
 export function CustomersPage() {
+  const { lang } = useI18n();
+  const [adding, setAdding] = useState(false);
   const { t, fmt } = useT();
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState(params.get('search') || '');
@@ -93,7 +171,9 @@ export function CustomersPage() {
     <>
       <header className="page-head">
         <h1>{t('cu.title')} {data && <small>{fmt.num(data.total, 0)}</small>}</h1>
+        {!adding && <button type="button" onClick={() => setAdding(true)}>{NTX.open[lang === 'ru' ? 0 : 1]}</button>}
       </header>
+      {adding && <NewCustomer close={() => setAdding(false)} />}
       <p className="muted small">{t('cu.note')}</p>
       {st && (
         <p className="muted small">

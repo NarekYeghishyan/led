@@ -1,5 +1,5 @@
 import {
-  BadRequestException, Body, Controller, ForbiddenException, Get, Res, NotFoundException, Param, ParseIntPipe, Patch, Post,
+  BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, Res, NotFoundException, Param, ParseIntPipe, Patch, Post,
   Query, Req, UseGuards,
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -9,6 +9,7 @@ import { COOKIE, COOKIE_PATH } from './shop';
 import { DataSource } from 'typeorm';
 import { JwtGuard } from './auth';
 import { hashCustomerPassword } from './legacy';
+import { parsePhone, phoneKeySql } from './phone';
 
 const SORTS: Record<string, string> = {
   name: 'c.name', registered: 'c.registered_at', lastOrder: '"lastOrderAt"', orders: '"orderCount"', spent: '"totalSpent"', id: 'c.id',
@@ -78,6 +79,45 @@ export class CustomersController {
       FROM customers`);
     const imports = await this.ds.query(`SELECT id, at, file, stats, error FROM customer_import_log ORDER BY id DESC LIMIT 10`);
     return { ...row, imports };
+  }
+
+  /**
+   * Admin adds a customer by hand. Phone or e-mail is required (it is the login on the site) and must be free.
+   * Without a password the account is 'reset': the customer can't log in until one is set (card → Password, or "forgot password").
+   */
+  @Post()
+  async create(@Body() body: Record<string, unknown>, @Req() req: { user: { email: string } }) {
+    const s = (k: string, max = 300) => String(body?.[k] ?? '').trim().slice(0, max);
+    const type = s('type') || 'consumer';
+    if (!['consumer', 'dealer', 'corporate'].includes(type)) throw new BadRequestException('Bad type');
+    const rawPhone = s('phone', 60), email = s('email', 200).toLowerCase(), pw = String(body?.password ?? '');
+    if (!rawPhone && !email) throw new BadRequestException('Phone or e-mail is required');
+    const ph = rawPhone ? parsePhone(rawPhone) : null;
+    if (rawPhone && !ph) throw new BadRequestException('Bad phone number');
+    if (email && !/^\S+@\S+\.\S+$/.test(email)) throw new BadRequestException('Bad e-mail');
+    if (pw && (pw.length < 6 || pw.length > 200)) throw new BadRequestException('Password must be at least 6 characters');
+    if (ph) {
+      const [d] = await this.ds.query(`SELECT id FROM customers c WHERE ${phoneKeySql('c.phone')} = $1 LIMIT 1`, [ph.key]);
+      if (d) throw new ConflictException(`This phone is already used by customer #${d.id}`);
+    }
+    if (email) {
+      const [d] = await this.ds.query(`SELECT id FROM customers WHERE lower(email) = $1 OR lower(login) = $1 LIMIT 1`, [email]);
+      if (d) throw new ConflictException(`This e-mail is already used by customer #${d.id}`);
+    }
+    const row: Record<string, unknown> = {
+      name: s('name'), phone: ph?.e164 ?? null, email: email || null, type, city: s('city') || null, country: 'Armenia',
+      address: s('address') || null, company: s('company') || null, taxcode: s('taxcode', 40) || null, admin_note: s('admin_note', 2000) || null,
+      password_hash: pw ? await hashCustomerPassword(pw) : null, password_scheme: pw ? 'bcrypt' : 'reset', confirmed: true, source: 'admin',
+    };
+    const cols = Object.keys(row);
+    const [c] = await this.ds.query(`INSERT INTO customers (${cols.join(', ')}, registered_at)
+      VALUES (${cols.map((_, i) => `$${i + 1}`).join(', ')}, now()) RETURNING id`, Object.values(row));
+    const log: Record<string, unknown> = { by: [null, req.user?.email ?? 'admin'] };
+    for (const k of ['name', 'phone', 'email', 'type', 'company']) if (row[k]) log[k] = [null, row[k]];
+    if (pw) log.password = [null, '•••'];
+    await this.ds.query(`INSERT INTO change_log (entity, action, external_id, name, changes) VALUES ('customer', 'created', $1, $2, $3)`,
+      [c.id, row.name || row.phone || row.email, JSON.stringify(log)]);
+    return { id: c.id };
   }
 
   @Get(':id')

@@ -7,10 +7,12 @@
  *   the top menu / button / visible panel (.mega-in)
  * - hovering a top-menu tile opens the popup on that section; the tile of the shown section is active
  * - popup section buttons: hover/focus shows the section, a mouse click opens it; on touch a tap only switches
+ * - on a category page the popup opens on that section with its group marked; phones scroll to it
  * - Esc, × and the backdrop close it; on phones it is full screen and the page does not scroll (body.mega-open)
  */
 import CloseIcon from '@/components/CloseIcon';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import type { CatNode, ProductCard } from '@/lib/api';
 import { href, money, pick, t, type Lang } from '@/lib/i18n';
 import { SearchBox } from './SearchBox';
@@ -27,6 +29,33 @@ export function Header({ lang, cats, extras }: { lang: Lang; cats: CatNode[]; ex
   const megaIn = useRef<HTMLDivElement>(null);
 
   const show = useCallback((v: boolean) => { setOpen(v); if (!v) hovered.current = false; }, []);
+
+  // category page → its section (popup starts there) and group (marked). After mount: cached HTML is the same for all pages
+  const path = usePathname();
+  const [here, setHere] = useState<{ sec: string; group?: string } | null>(null);
+  const goHere = useCallback(() => {
+    const [s, g] = location.pathname.replace(/^\/(hy|ru|en)(?=\/|$)/, '').split('/').filter(Boolean);
+    const i = cats.findIndex((c) => c.s === s);
+    setHere(i < 0 ? null : { sec: s, group: g });
+    if (i >= 0) setCur(i);
+  }, [cats]);
+  useEffect(goHere, [goHere, path]);
+  // phones: the section tab and the group's row are scrolled into view when the popup opens
+  useEffect(() => {
+    if (!open || !matchMedia('(max-width:760px)').matches) return;
+    const box = megaIn.current?.parentElement;
+    if (!box) return;
+    const mid = (el: Element | null, par: Element, k: 'x' | 'y') => {
+      if (!el) return;
+      const a = el.getBoundingClientRect(), b = par.getBoundingClientRect();
+      if (k === 'x') par.scrollLeft += a.left + a.width / 2 - b.left - b.width / 2;
+      else par.scrollTop += a.top + a.height / 2 - b.top - b.height / 2;
+    };
+    const tabs = box.querySelector('.mega-l');
+    if (tabs) mid(tabs.querySelector('.on'), tabs, 'x');
+    box.scrollTop = 0;
+    mid(box.querySelector('.mega-g .here'), box, 'y');
+  }, [open]);
 
   // Esc closes; phones: lock page scroll while the full-screen popup is open
   useEffect(() => {
@@ -83,7 +112,7 @@ export function Header({ lang, cats, extras }: { lang: Lang; cats: CatNode[]; ex
         <div className="row">
           <a className="logo" href={href(lang, "/")}><img src="/img/logo.png" alt="LED Computers" width={94} height={48} /></a>
           <a className="catbtn" href={href(lang, '/catalog')} id="catBtn" aria-expanded={open} aria-controls="mega"
-            onClick={(e) => { e.preventDefault(); clearTimeout(openT.current); if (hovered.current) { hovered.current = false; return; } show(!open); }}
+            onClick={(e) => { e.preventDefault(); clearTimeout(openT.current); if (hovered.current) { hovered.current = false; return; } if (!open) goHere(); show(!open); }}
             onMouseEnter={() => hoverOpen()} onMouseLeave={() => { if (!hovered.current) clearTimeout(openT.current); }}>
             <span className="bars" aria-hidden="true"><i /><i /><i /></span><span>{t(lang, 'catalog')}</span>
           </a>
@@ -121,7 +150,7 @@ export function Header({ lang, cats, extras }: { lang: Lang; cats: CatNode[]; ex
               </div>
               <div className="mega-g" id="megaGrid" key={sec.s}>
                 {(sec.c ?? []).map((g, k) => (
-                  <a key={g.s} href={href(lang, `/${sec.s}/${g.s}`)} style={{ animationDelay: `${k * 25}ms` }}><i />{pick(g.n, lang)}</a>
+                  <a key={g.s} href={href(lang, `/${sec.s}/${g.s}`)} {...(here?.sec === sec.s && here.group === g.s ? { className: 'here', 'aria-current': 'true' as const } : {})} style={{ animationDelay: `${k * 25}ms` }}><i />{pick(g.n, lang)}</a>
                 ))}
               </div>
               <div className="mega-x">

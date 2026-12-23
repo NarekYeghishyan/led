@@ -4,6 +4,7 @@
  * - SEO: canonical, hreflang, Product + BreadcrumbList JSON-LD. Layout and classes = Design/site/product.html (styles/product.css).
  * - No fake data: no reviews, ratings, options or bundles until the store has them (docs/PROJECT_PLAN.md section 11).
  */
+import { UsdNote } from '@/components/UsdNote';
 import { intl, mainPhone, show, tel } from '@/lib/contacts';
 import type { Metadata } from 'next';
 import { brandSlug } from '@/lib/brands';
@@ -126,6 +127,7 @@ export default async function ProductPage({ params }: P) {
           <div>
             {p.special && p.oldPrice ? <span className="spec-pr">{t(lang, 'specialPrice')}</span> : null}
             <div className="now"><b>{money(p.price)}</b>{p.oldPrice ? <><s>{money(p.oldPrice)}</s><em>−{Math.round((1 - p.price / p.oldPrice) * 100)}%</em></> : null}</div>
+            <UsdNote lang={lang} amd={p.price} />
             {credit.on && p.price >= credit.min ? (
               <details className="mo">
                 <summary><b>{t(lang, 'moFrom', { sum: money(monthly(p.price, credit, credit.months)) })}</b><i aria-hidden="true">i</i></summary>

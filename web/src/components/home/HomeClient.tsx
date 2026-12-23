@@ -5,6 +5,7 @@
  * - Gaming card: crosshair follows the mouse, FPS counter flickers.
  * - Tabs: switch between product grids rendered on the server.
  */
+import { UsdNote } from '@/components/UsdNote';
 import { useEffect, useRef, useState } from 'react';
 import { href, money, t, type Lang } from '@/lib/i18n';
 import { add, toast, type StoreItem } from '@/lib/store';
@@ -55,7 +56,7 @@ export function HeroSlider({ lang, slides }: { lang: Lang; slides: Slide[] }) {
           {slides.map((x, i) => (
             <div key={x.url} className={`sl-t${i === cur ? ' on' : ''}`}>
               <span className="sl-tag n">{x.tag}</span><h2><a href={x.url} tabIndex={i === cur ? undefined : -1}>{x.title}</a></h2>{x.spec ? <p className="sl-spec"><a href={x.url} tabIndex={-1}>{x.spec}</a></p> : null}
-              <div className="sl-price"><b>{money(x.price)}</b></div>
+              <div className="sl-price"><b>{money(x.price)}</b></div><UsdNote lang={lang} />
             </div>
           ))}
         </div>
@@ -233,7 +234,7 @@ export function TopBuilds({ lang, builds, cfgUrl }: { lang: Lang; builds: Build[
             <ul>{b.parts.map((p) => <li key={p.code}><a href={href(lang, `/product/${p.slug}`)} title={p.name}><i>{TB['r_' + p.role]?.[L] || ''}</i>{partModel(p.name)}</a><b>{money(p.price)}</b></li>)}</ul>
           </details>
           <div className="tb-buy">
-            <div className="tb-pr"><b>{money(b.price)}</b><small>{tx('sum')}</small></div>
+            <div className="tb-pr"><b>{money(b.price)}</b><small>{tx('sum')}</small><UsdNote lang={lang} /></div>
             <div className="tb-act">
               <a className="btn g tb-cart" href="#" title={tx('cart')} aria-label={tx('cart')} onClick={toCart}><Icon name="cart" /></a>
               <a className="btn p tb-cfg" href={cfgUrl} onClick={() => { try { localStorage.setItem('led-asm', JSON.stringify(Object.fromEntries(b.parts.map((p) => [p.role === 'cs' ? 'case' : p.role, { code: p.code, q: 1 }])))); } catch { /* full */ } }}>{tx('cfg')} <Icon name="arrow" /></a>

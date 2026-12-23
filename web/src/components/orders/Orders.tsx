@@ -9,6 +9,7 @@
  * back to /checkout/result?n=&k= (PayResult); sessionStorage `led-pay` brings a visitor who pressed "back" on the bank's page there too.
  * Numbers of the visitor's own orders are kept in localStorage `led-my-orders` ([{ n, phone }], last 10) for quick tracking.
  */
+import { UsdNote } from '@/components/UsdNote';
 import CloseIcon from '@/components/CloseIcon';
 import { phoneValid } from '@/lib/phone';
 import { TelInput } from '@/components/PhoneMask';
@@ -510,6 +511,7 @@ export function OneClick({ lang }: { lang: Lang }) {
             </div>
             <StatusLine lang={lang} quote={quote} guest={false} />
             <div className="oc-tot"><span>{L('total')}</span><b>{money(tot)}</b></div>
+            <UsdNote lang={lang} amd={tot} />
             <form className="oc-f" noValidate data-own-check onSubmit={go}>
               <label>{L('ocName')}<input value={f.name} autoComplete="name" maxLength={120} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
               <label>{L('phone')} *<TelInput className={bad ? 'bad' : undefined} value={f.phone}

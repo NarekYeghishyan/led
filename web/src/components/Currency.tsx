@@ -3,7 +3,7 @@
  * ֏ / $ switch in the top bar. Prices are ֏ everywhere (API, orders, payment); with $ chosen, every "12 300 ֏" shown on
  * the page is rewritten to "$34" with the latest USD rate from Access `Курсы` (/api/shop/rate). Choice in localStorage `led-cur`.
  * Text nodes only (a MutationObserver follows React updates; the ֏ original is kept to switch back). Not on checkout /
- * tracking pages: the order is paid in ֏. Opt a block out with data-amd.
+ * tracking pages: the order is paid in ֏. Opt a block out with data-amd. body.cur-usd shows the "payment in drams" notes (UsdNote).
  */
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
@@ -52,6 +52,7 @@ export function Currency() {
   useEffect(() => {
     if (cur !== 'usd' || !rate || off) return;
     walk(document.body, rate);
+    document.body.classList.add('cur-usd');
     const mo = new MutationObserver((ms) => {
       if (busy) return;
       for (const m of ms) {
@@ -60,7 +61,7 @@ export function Currency() {
       }
     });
     mo.observe(document.body, { subtree: true, childList: true, characterData: true });
-    return () => { mo.disconnect(); restore(); };
+    return () => { mo.disconnect(); document.body.classList.remove('cur-usd'); restore(); };
   }, [cur, rate, off, path]);
   if (!rate) return null;
   const pick = (c: 'amd' | 'usd') => { setCur(c); try { localStorage.setItem('led-cur', c); } catch { /* private mode */ } };

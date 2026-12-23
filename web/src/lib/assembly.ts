@@ -4,9 +4,9 @@
  * `ok` drops accessories that share the category (M.2 heatsinks, monitor arms, UPS batteries) and drives a PC can't use (external, SAS).
  */
 import { getByCodes, getProducts, type ProductCard } from './api';
-import { toPart, type Part, type RowKey } from './compat';
+import { toPart, type Part, type ListKey } from './compat';
 
-const ROWS: Record<RowKey, { cat: string; ok?: (n: string) => boolean }> = {
+const ROWS: Record<ListKey, { cat: string; ok?: (n: string) => boolean }> = {
   mb: { cat: 'components/motherboards' }, cpu: { cat: 'components/processors', ok: (n) => /^Процессор/i.test(n) },
   cool: { cat: 'components/cooling/universal-cpu-coolers' }, ram: { cat: 'components/memory-modules/for-pc', ok: (n) => /DDR[345]/.test(n) },
   ssd: { cat: 'components/ssd-drives', ok: (n) => /^Накопитель/i.test(n) && !/внешний/i.test(n) },
@@ -19,11 +19,11 @@ const ROWS: Record<RowKey, { cat: string; ok?: (n: string) => boolean }> = {
 };
 
 /** rows whose checks need the full spec list */
-const FULL: RowKey[] = ['mb', 'cpu', 'cool', 'ram', 'ssd', 'gpu', 'psu', 'case', 'mon'];
+const FULL: ListKey[] = ['mb', 'cpu', 'cool', 'ram', 'ssd', 'gpu', 'psu', 'case', 'mon'];
 /** Russian name for the name rules (HY pages swap `name` to Armenian, see swapHy) */
 const rn = (p: ProductCard) => (p as ProductCard & { nameRu?: string }).nameRu || p.name;
 
-async function row(k: RowKey): Promise<Part[]> {
+async function row(k: ListKey): Promise<Part[]> {
   const r = ROWS[k];
   const all = await getProducts({ cat: r.cat, sort: 'cheap', limit: 100 }).then((x) => x.items).catch(() => [] as ProductCard[]);
   const items = all.filter((p) => !r.ok || r.ok(rn(p)));
@@ -37,8 +37,8 @@ async function row(k: RowKey): Promise<Part[]> {
   });
 }
 
-export async function getAssembly(): Promise<Record<RowKey, Part[]>> {
-  const keys = Object.keys(ROWS) as RowKey[];
+export async function getAssembly(): Promise<Record<ListKey, Part[]>> {
+  const keys = Object.keys(ROWS) as ListKey[];
   const lists = await Promise.all(keys.map(row));
-  return Object.fromEntries(keys.map((k, i) => [k, lists[i]])) as Record<RowKey, Part[]>;
+  return Object.fromEntries(keys.map((k, i) => [k, lists[i]])) as Record<ListKey, Part[]>;
 }

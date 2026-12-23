@@ -6,6 +6,7 @@
  * parts: no invented delivery fees, promo codes, instalment maths or "best LED score". 1-click and checkout come with
  * real orders (step 10): checkout = /checkout, 1-click = components/orders/Orders.tsx.
  */
+import { UsdNote } from '@/components/UsdNote';
 import { mainPhone, show, tel } from '@/lib/contacts';
 import { useEffect, useRef, useState } from 'react';
 import { href, money, pick, specValue, swapPage, t, type Lang, type TKey } from '@/lib/i18n';
@@ -125,6 +126,7 @@ export function CartPage({ lang }: { lang: Lang }) {
           <div className="sp-ln"><span>{t(lang, 'goodsN', { n })}</span><b>{money(goods)}</b></div>
           <div className="sp-ln"><span>{t(lang, 'shipH')}</span><b>{ship === 'pick' ? t(lang, 'free') : t(lang, 'byManager')}</b></div>
           <div className="sp-tot"><span>{t(lang, 'total')}</span><b>{money(goods)}</b></div>
+          <UsdNote lang={lang} amd={goods} />
           <button className="sp-b p big" onClick={go}>{t(lang, 'checkout')}</button>
           <button className="sp-b big" onClick={() => openOneClick(v, true)}>{t(lang, 'oneClick')}</button>
           <a className="sp-tel" href={tel(mainPhone())}><Icon name="call" />{show(mainPhone())}</a>
@@ -169,7 +171,7 @@ export function FavPage({ lang }: { lang: Lang }) {
             <h4>{x.t}</h4>
             {x.spec ? <div className="sp">{x.spec}</div> : null}
             <div className="pr">
-              <div><b>{money(x.p)}</b></div>
+              <div><b>{money(x.p)}</b><UsdNote lang={lang} /></div>
               <button className={`add${cart.has(x.id) ? ' in' : ''}`} aria-label={t(lang, 'cartH')} title={t(lang, cart.has(x.id) ? 'inCart' : 'cartH')}
                 onClick={() => { if (cart.has(x.id)) location.href = href(lang, '/cart'); else { add('cart', x); toast(t(lang, 'addedCart'), t(lang, 'go'), href(lang, '/cart')); } }}>
                 <Icon name={cart.has(x.id) ? 'sp-check' : 'cart'} />
@@ -236,7 +238,7 @@ export function ComparePage({ lang }: { lang: Lang }) {
                     <a className="im" href={url(lang, x)}><img src={img(x)} alt={x.t} /></a>
                     <h4><a href={url(lang, x)}>{x.t}</a></h4>
                     <div className="row">
-                      <div><b>{money(x.p)}</b></div>
+                      <div><b>{money(x.p)}</b><UsdNote lang={lang} /></div>
                       <button className={`add${cart.has(x.id) ? ' in' : ''}`} aria-label={t(lang, 'cartH')}
                         onClick={() => { if (cart.has(x.id)) location.href = href(lang, '/cart'); else { add('cart', x); toast(t(lang, 'addedCart'), t(lang, 'go'), href(lang, '/cart')); } }}>
                         <Icon name={cart.has(x.id) ? 'sp-check' : 'cart'} />

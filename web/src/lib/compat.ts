@@ -10,7 +10,8 @@
  * What the product names do not say (max memory, sizes, watts of new models) comes from the specs the AI fills in or the admin types
  * (backend/src/compat-ai.ts). The tables here win: CPU_W / GPU_W = power, CHIPS = CPU generations of a chipset.
  */
-export type RowKey = 'mb' | 'cpu' | 'cool' | 'ram' | 'ssd' | 'hdd' | 'gpu' | 'odd' | 'case' | 'psu' | 'mon' | 'kb' | 'mouse' | 'head' | 'cam' | 'ups';
+/** ssd2 = an optional second drive, picked from the same list as ssd */
+export type RowKey = 'mb' | 'cpu' | 'cool' | 'ram' | 'ssd' | 'ssd2' | 'hdd' | 'gpu' | 'odd' | 'case' | 'psu' | 'mon' | 'kb' | 'mouse' | 'head' | 'cam' | 'ups';
 export interface Part {
   code: number; name: string; slug: string; price: number; image: string | null; section: string | null;
   /** socket of a CPU / board without "LGA": 1700, AM5 */ s?: string;
@@ -35,6 +36,9 @@ export interface Part {
   /** case: board forms, longest card, highest cooler, radiators ([] = none) */ bf?: string[]; mg?: number; mc?: number; mrad?: number[];
   /** CPU sold without a cooler */ tray?: boolean;
 }
+/** rows with a product list of their own */
+export type ListKey = Exclude<RowKey, 'ssd2'>;
+export const listKey = (k: RowKey): ListKey => (k === 'ssd2' ? 'ssd' : k);
 export type Sel = Partial<Record<RowKey, Part>>;
 export type Qty = Partial<Record<RowKey, number>>;
 export interface Issue { row: RowKey; kind: 'conflict' | 'warn' | 'ask'; key: string; arg?: string }
@@ -195,6 +199,7 @@ export function hardConflicts(x: Sel): Conflict[] {
   else if (cpu?.gen && mb?.gens && !mb.gens.includes(cpu.gen)) out.push({ a: 'mb', b: 'cpu', key: 'gen', arg: `${mb.ch ? `${mb.ch}: ` : ''}${genWords(mb.gens)}` });
   if (mb?.m && ram?.m && mb.m !== ram.m) out.push({ a: 'mb', b: 'ram', key: 'ramw', arg: `${ram.m} ≠ ${mb.m}` });
   if (!mb && cpu?.s && ram?.m && SOCKET_MEM[cpu.s] && !SOCKET_MEM[cpu.s].includes(ram.m)) out.push({ a: 'cpu', b: 'ram', key: 'ramc', arg: `${ram.m}, ${socketName(cpu.s)}` });
+  if (mb?.m2 && mb.m2 < 2 && x.ssd?.m2 && x.ssd2?.m2) out.push({ a: 'mb', b: 'ssd2', key: 'm2', arg: `2 > ${mb.m2}` });
   const s = cpu?.s || mb?.s;
   if (cool && s && coolerFits(cool, s) === false) out.push({ a: cpu?.s ? 'cpu' : 'mb', b: 'cool', key: 'coolw', arg: socketName(s) });
   if (cool?.t && cpu?.t && cool.t < cpu.t) out.push({ a: 'cpu', b: 'cool', key: 'heat', arg: `${cool.t} < ${cpu.t}` });
@@ -212,9 +217,12 @@ export const fits = (k: RowKey, x: Part, sel: Sel) => !hardConflicts({ ...sel, [
 /** most pieces of a row; memory and M.2 drives follow the board's slots */
 const ONE: RowKey[] = ['mb', 'cpu', 'cool', 'gpu', 'case', 'psu'];
 export const baseMax = (k: RowKey) => (ONE.includes(k) ? 1 : 8);
-export function maxQty(k: RowKey, x: Sel) {
+export function maxQty(k: RowKey, x: Sel, q: Qty = {}) {
   if (k === 'ram' && x.ram) return Math.max(1, Math.floor((x.mb?.n ?? 4) / (x.ram.n || 1)));
-  if (k === 'ssd' && x.ssd?.m2) return Math.max(1, x.mb?.m2 ?? 4);
+  if ((k === 'ssd' || k === 'ssd2') && x[k]?.m2) { // both SSD rows share the board's M.2 slots
+    const o = k === 'ssd' ? 'ssd2' : 'ssd';
+    return Math.max(1, (x.mb?.m2 ?? 4) - (x[o]?.m2 ? q[o] || 1 : 0));
+  }
   return baseMax(k);
 }
 
@@ -225,7 +233,7 @@ export function needWatts(x: Sel, q: Qty) {
 }
 
 export function check(x: Sel, q: Qty): Issue[] {
-  const { mb, cpu, cool, ram, ssd, gpu, psu, mon } = x;
+  const { mb, cpu, cool, ram, gpu, psu, mon } = x;
   const out: Issue[] = hardConflicts(x).map((c) => ({ row: c.b, kind: 'conflict', key: c.key, arg: c.arg }));
   const add = (row: RowKey, kind: Issue['kind'], key: string, arg?: string | number) => out.push({ row, kind, key, arg: arg === undefined ? undefined : String(arg) });
   const s = cpu?.s || mb?.s;
@@ -248,9 +256,11 @@ export function check(x: Sel, q: Qty): Issue[] {
     if (mb.mr && gb > mb.mr) add('ram', 'warn', 'maxram', `${gb} > ${mb.mr}`);
     else if (!mb.mr && gb > 32) add('ram', 'ask', 'a_maxram', gb);
   }
-  if (ssd?.m2 && mb) {
-    if (!mb.m2) add('ssd', 'ask', 'a_m2');
-    else if ((q.ssd || 1) > mb.m2) add('ssd', 'warn', 'm2', `${q.ssd} > ${mb.m2}`);
+  const m2 = (['ssd', 'ssd2'] as const).filter((k) => x[k]?.m2);
+  if (m2.length && mb) {
+    const n = m2.reduce((a, k) => a + (q[k] || 1), 0), row = m2[m2.length - 1];
+    if (!mb.m2) add(row, 'ask', 'a_m2');
+    else if (n > mb.m2 && !out.some((i) => i.key === 'm2')) add(row, 'warn', 'm2', `${n} > ${mb.m2}`);
   }
   // picture
   if (cpu && !gpu) {

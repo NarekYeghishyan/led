@@ -1,16 +1,17 @@
 'use client';
 /**
  * PC configurator (/assembly) — port of Design/site-src/assembly_page.html with REAL in-stock parts (lib/assembly.ts):
- * 16 rows in 4 groups (required ones marked *), qty. Checks = lib/compat.ts: products that can't work with the chosen ones are hidden
+ * 17 rows in 4 groups (required ones marked *), qty. Checks = lib/compat.ts: products that can't work with the chosen ones are hidden
  * from the lists in every direction ("show all" brings them back in their own group); the rest is a warning or "the manager will confirm";
  * progress, sticky summary, "add to cart" puts every part in the shared cart, print, reset.
  * Choices saved in localStorage `led-asm` as { row: { code, q } } (the home page "Top builds" → Configure preloads it).
  * Removed from the template: demo parts, "cash price −3 %".
  */
+import { UsdNote } from '@/components/UsdNote';
 import { useEffect, useMemo, useState } from 'react';
 import { href, money, type Lang } from '@/lib/i18n';
 import { add, toast } from '@/lib/store';
-import { baseMax, check, fits, maxQty, needWatts, type Part, type Qty, type RowKey, type Sel } from '@/lib/compat';
+import { baseMax, check, fits, listKey, maxQty, type ListKey, needWatts, type Part, type Qty, type RowKey, type Sel } from '@/lib/compat';
 import { Icon } from '../Icon';
 import { PartPicker } from './PartPicker';
 import { AsmPrint } from './AsmPrint';
@@ -36,20 +37,20 @@ const T: Record<string, [string, string, string]> = {
   ...ISSUE_TEXT,
   need: ['Խորհուրդ տրվող սնուցման հզորություն', 'Рекомендуемая мощность БП', 'Recommended PSU'], w: ['Վտ', 'Вт', 'W'],
   mb: ['Մայրական սալիկներ', 'Материнские платы', 'Motherboards'], cpu: ['Պրոցեսորներ', 'Процессоры', 'Processors'], cool: ['Սառեցում', 'Охлаждение', 'Cooling'], ram: ['Հիշողության մոդուլներ', 'Модули памяти', 'Memory'],
-  hdd: ['Կոշտ սկավառակներ', 'Жесткие диски', 'Hard drives'], ssd: ['SSD կրիչներ', 'Накопители SSD', 'SSD drives'], gpu: ['Տեսաքարտեր', 'Видеокарты', 'Graphics cards'], odd: ['Դիսկովոդներ', 'Дисководы', 'Optical drives'],
+  hdd: ['Կոշտ սկավառակներ', 'Жесткие диски', 'Hard drives'], ssd: ['SSD կրիչներ', 'Накопители SSD', 'SSD drives'], ssd2: ['Երկրորդ SSD կրիչ', 'Второй SSD', 'Second SSD'], gpu: ['Տեսաքարտեր', 'Видеокарты', 'Graphics cards'], odd: ['Դիսկովոդներ', 'Дисководы', 'Optical drives'],
   case: ['Իրաններ', 'Корпуса', 'Cases'], psu: ['Սնուցման բլոկներ', 'Блоки питания', 'Power supplies'], kb: ['Ստեղնաշարեր', 'Клавиатуры', 'Keyboards'], mouse: ['Մկնիկներ', 'Мышки', 'Mice'],
   head: ['Ականջակալներ', 'Наушники', 'Headsets'], cam: ['Վեբ տեսախցիկներ', 'Веб камеры', 'Webcams'], mon: ['Մոնիտորներ', 'Мониторы', 'Monitors'], ups: ['Անխափան սնուցման սարքեր', 'ИБП', 'UPS'],
 };
 const ROWS: [string, [RowKey, string, boolean][]][] = [
   ['g1', [['mb', 'pc', true], ['cpu', 'cpu', true], ['cool', 'spark', false], ['ram', 'grid', true]]],
-  ['g2', [['ssd', 'doc', true], ['hdd', 'doc', false], ['gpu', 'monitor', false], ['odd', 'doc', false]]],
+  ['g2', [['ssd', 'doc', true], ['ssd2', 'doc', false], ['hdd', 'doc', false], ['gpu', 'monitor', false], ['odd', 'doc', false]]],
   ['g3', [['case', 'tower', true], ['psu', 'ups', true]]],
   ['g4', [['mon', 'monitor', false], ['kb', 'kb', false], ['mouse', 'kb', false], ['head', 'head', false], ['cam', 'user', false], ['ups', 'ups', false]]],
 ];
 const KEY = 'led-asm';
 type State = Partial<Record<RowKey, { code: number; q: number }>>;
 
-export function Assembly({ lang, parts }: { lang: Lang; parts: Record<RowKey, Part[]> }) {
+export function Assembly({ lang, parts }: { lang: Lang; parts: Record<ListKey, Part[]> }) {
   const L = { hy: 0, ru: 1, en: 2 }[lang];
   const tx = (k: string) => (T[k] ?? [k, k, k])[L];
   const [st, setSt] = useState<State>({});
@@ -61,7 +62,7 @@ export function Assembly({ lang, parts }: { lang: Lang; parts: Record<RowKey, Pa
     const sl: Sel = {}, qt: Qty = {}, ch: [RowKey, Part, number][] = [];
     let g = 0;
     for (const [, rows] of ROWS) for (const [k] of rows) {
-      const x = st[k] && parts[k].find((p) => p.code === st[k]!.code); if (!x) continue;
+      const x = st[k] && parts[listKey(k)].find((p) => p.code === st[k]!.code); if (!x) continue;
       const q = Math.min(baseMax(k), Math.max(1, st[k]!.q || 1));
       sl[k] = x; qt[k] = q; g += x.price * q; ch.push([k, x, q]);
     }
@@ -71,9 +72,10 @@ export function Assembly({ lang, parts }: { lang: Lang; parts: Record<RowKey, Pa
   const inCase = sel.case?.p !== undefined; // case with a built-in PSU
   const must = (k: RowKey, r: boolean) => (k === 'psu' && inCase ? false : r || (k === 'gpu' && sel.cpu?.g === false));
   const req = ROWS.flatMap((g) => g[1]).filter((r) => must(r[0], r[2]));
-  const done = req.filter((r) => sel[r[0]]).length;
+  const has = (k: RowKey) => !!(sel[k] || (k === 'ssd' && sel.ssd2)); // one SSD is enough, in either row
+  const done = req.filter((r) => has(r[0])).length;
   const bad = iss.some((i) => i.kind !== 'ask');
-  const missing = req.filter((r) => !sel[r[0]]);
+  const missing = req.filter((r) => !has(r[0]));
   const [ovr, setOvr] = useState(false);
   useEffect(() => { if (!bad) setOvr(false); }, [bad]);
   const canCart = chosen.length > 0 && !missing.length && (!bad || ovr);
@@ -100,7 +102,7 @@ export function Assembly({ lang, parts }: { lang: Lang; parts: Record<RowKey, Pa
               <div className="asm-grp">{tx(g)}</div>
               <div className="asm-card">
                 {rows.map(([k, icon, r]) => {
-                  const x = sel[k], q = qty[k] || 1, w = iss.filter((i) => i.row === k), list = parts[k], max = maxQty(k, sel);
+                  const x = sel[k], q = qty[k] || 1, w = iss.filter((i) => i.row === k), list = parts[listKey(k)], max = maxQty(k, sel, qty);
                   // the chosen product stays in the list even when it no longer fits
                   const good = list.filter((p) => p === x || fits(k, p, sel)), rest = list.filter((p) => !good.includes(p));
                   return (
@@ -133,6 +135,7 @@ export function Assembly({ lang, parts }: { lang: Lang; parts: Record<RowKey, Pa
             : <p className="asm-note">{tx('empty')}</p>}
           {chosen.length > 1 ? <div className={`asm-ok${bad ? ' bad' : iss.length ? ' ask' : ''}`}>{bad ? `⚠ ${tx('compBad')}` : iss.length ? `ℹ ${tx('compAsk')}` : `✓ ${tx('compOk')}`}</div> : null}
           <div className="asm-tot"><span>{tx('total')}</span><b>{money(goods)}</b></div>
+          {goods ? <UsdNote lang={lang} amd={goods} /> : null}
           <p className="asm-note">{tx('note')}</p>
           {missing.length ? <p className="asm-need">{tx('miss')} {missing.map((r) => tx(r[0])).join(', ')}</p> : null}
           {!missing.length && bad ? <label className="asm-ovr"><input type="checkbox" checked={ovr} onChange={(e) => setOvr(e.target.checked)} /> <span>{tx('ovr')}</span></label> : null}

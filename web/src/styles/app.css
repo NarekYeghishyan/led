@@ -704,3 +704,14 @@ body.pp-lock{overflow:hidden}
 .ac-it a.ac-pl{color:inherit;text-decoration:none}.ac-it a.ac-pl:hover{color:var(--blue-600);text-decoration:underline}
 .ac-war{display:inline-block;margin-top:4px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;background:#EEF2F7;color:#52627A}
 .ac-war.ok{background:#E8F7EE;color:#137A3F}.ac-war.end{background:#FDECEC;color:#B42318}
+
+/* $ switch: "payment is only in drams" next to prices (UsdNote.tsx; body.cur-usd from Currency.tsx) */
+.usd-note{display:none}
+body.cur-usd .usd-note{display:block;margin:6px 0 10px;font-size:12.5px;line-height:1.35;font-weight:500;letter-spacing:0;text-transform:none;color:#8A5A00;white-space:normal}
+body.cur-usd .usd-note.s{margin:3px 0 0;font-size:11px;line-height:1.25}
+/* catalog popup: the group of the open category page */
+.mega-g a.here{background:var(--blue-50);color:var(--blue-700);border-color:#D4E3FB;font-weight:600}
+.mega-g a.here i{background:var(--blue-600);box-shadow:0 0 0 4px rgba(20,104,220,.15)}
+body.cur-usd .sl-t .usd-note{color:#FFE3A3;font-size:12.5px;margin:6px 0 0}
+body.cur-usd .tb-pr .usd-note{color:#FFD98A}
+body.cur-usd .oc-tot+.usd-note{padding:0 24px}
