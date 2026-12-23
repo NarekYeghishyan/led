@@ -591,6 +591,19 @@ div.pb-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(260p
 .ord-field textarea:focus { border-color: #1468DC; box-shadow: 0 0 0 3px rgba(20,104,220,.18); }
 .ord-field button:disabled { opacity: .45; cursor: not-allowed; }
 
+/* order card: link a guest order to a customer profile (order-link.tsx) */
+.olk { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+.olk p { margin: 0; }
+.olk ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.olk li { display: flex; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.olk li button { flex: none; }
+.olk-who { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.olk > input[type=search] { width: 100%; }
+.olk-warn { background: #fdf0e1; color: #7a4300; border-radius: 6px; padding: 8px 10px; }
+.olk-chk { display: flex; gap: 8px; align-items: flex-start; }
+.olk-chk input { flex: none; width: auto; min-height: 0; margin: 3px 0 0; }
+.olk-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+
 /* Unparsed specs report */
 .filters .tabs { display: flex; gap: 6px; }
 .filters .tabs button.on { background: var(--accent, #1468DC); color: #fff; }

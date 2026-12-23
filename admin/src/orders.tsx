@@ -3,6 +3,7 @@
  * List with status tabs and search (number, name, phone, e-mail, company); card with contact, delivery, payment, items
  * (link to the product card, current stock), history; status change with a note for the history, internal staff note.
  * Tab "Старые заказы led.am" (?src=legacy): orders imported from the old site, read-only (no status change).
+ * A guest order can be put into a customer's account (order-link.tsx, super admin).
  * Online card payment (backend payments.ts): payment state tag in the list; on the card every payment attempt with the bank's codes,
  * "charge now" (blocked → charged; workers too) and "release / refund" (super admin), and the raw gateway log.
  */
@@ -10,6 +11,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api, isAdmin } from './api';
 import { useI18n } from './i18n';
+import { LinkCustomer, LinkedInfo, type LinkOrder } from './order-link';
 
 type St = 'new' | 'confirmed' | 'shipped' | 'done' | 'cancelled' | 'received' | 'process' | 'resolved';
 interface Row { id: number; number: string; source: 'site' | 'legacy'; status: St; kind: string; orderedAt: string; name: string | null; phone: string; company: string | null;
@@ -17,13 +19,13 @@ interface Row { id: number; number: string; source: 'site' | 'legacy'; status: S
 interface Payment { id: number; gwOrder: string; trtype: string; amount: number; authAmount: number | null; currency: string; status: string; action: string | null;
   rc: string | null; approval: string | null; rrn: string | null; intRef: string | null; card: string | null; error: string | null; at: string; updatedAt: string;
   events: { at: string; kind: string; ok: boolean | null; mac: string | null; by: string | null; data: unknown }[] }
-interface Order extends Row {
+interface Order extends Row, Omit<LinkOrder, 'id' | 'number' | 'customerId'> {
   lang: string; updatedAt: string | null; customerName: string | null; email: string | null; customerType: string | null; tax: string | null;
   region: string | null; city: string | null; address: string | null; day: string | null; slot: string | null; comment: string | null; callMe: boolean;
   staffNote: string | null; shop: string | null; paid: boolean; loyaltyTier?: string | null; loyaltyPct?: number | null; loyaltySaved?: number | null;
   items: { code: number; article: string | null; name: string; price: number; qty: number; total: number; productId: number | null; stock: number | null }[];
   history: { status: St; at: string; note: string | null; by: string | null }[];
-  payments: Payment[]; payOn: boolean; payMsg?: string; /** guest order: customers with the same phone / e-mail (super admin only) */ profiles?: { id: number; name: string | null }[];
+  payments: Payment[]; payOn: boolean; payMsg?: string;
 }
 
 const TX = {
@@ -41,8 +43,8 @@ const TX = {
   num: ['Номер', 'Number'], date: ['Дата', 'Date'], client: ['Покупатель', 'Customer'], items: ['Шт.', 'Qty'], sum: ['Сумма', 'Total'],
   dl: ['Получение', 'Delivery'], pay: ['Оплата', 'Payment'], status: ['Статус', 'Status'], none: ['Заказов нет', 'No orders'],
   back: ['← Все заказы', '← All orders'], contact: ['Контакт', 'Contact'], company: ['Компания', 'Company'], tax: ['ИНН', 'Tax code'],
-  account: ['Аккаунт', 'Account'], guest: ['гость (без входа)', 'guest (not logged in)'], sameContact: ['профиль с этим телефоном или e-mail:', 'profile with this phone or e-mail:'],
-  noProfile: ['профиль не найден', 'no profile found'], address: ['Адрес', 'Address'], when: ['День и время', 'Day and time'],
+  account: ['Аккаунт', 'Account'], guest: ['гость (без входа)', 'guest (not logged in)'],
+  address: ['Адрес', 'Address'], when: ['День и время', 'Day and time'],
   comment: ['Комментарий покупателя', 'Customer comment'], callMe: ['Просит перезвонить', 'Asks for a call back'], lang: ['Язык сайта', 'Site language'],
   product: ['Товар', 'Product'], code: ['Код', 'Code'], price: ['Цена', 'Price'], stock: ['Остаток', 'Stock'],
   history: ['История', 'History'], change: ['Изменить статус', 'Change status'], noteH: ['Комментарий к смене (виден только в админке)', 'Note for the change (admin only)'],
@@ -196,10 +198,11 @@ export function OrderPage() {
             {row('client', o.customerId && isAdmin() ? <Link to={`/customers/${o.customerId}`}>{o.name || `#${o.customerId}`}</Link> : o.name || '—')}
             {row('contact', <><a href={`tel:${o.phone}`}>{o.phone}</a>{o.email ? <> · <a href={`mailto:${o.email}`}>{o.email}</a></> : null}</>)}
             {row('company', o.company)}{row('tax', o.tax)}
-            {row('account', o.customerId ? !isAdmin() ? (o.customerName || `#${o.customerId}`) : <Link to={`/customers/${o.customerId}`}>{o.customerName || `#${o.customerId}`}</Link> : <span className="muted">{tx('guest')}{o.profiles ? o.profiles.length ? <> · {tx('sameContact')} {o.profiles.map((p, i) => <span key={p.id}>{i ? ', ' : ''}<Link to={`/customers/${p.id}`}>{p.name || `#${p.id}`}</Link></span>)}</> : <> · {tx('noProfile')}</> : null}</span>)}
+            {row('account', o.customerId ? !isAdmin() ? (o.customerName || `#${o.customerId}`) : <><Link to={`/customers/${o.customerId}`}>{o.customerName || `#${o.customerId}`}</Link><LinkedInfo order={o} onDone={setO} /></> : <span className="muted">{tx('guest')}</span>)}
             {row('callMe', o.callMe ? '✓' : '')}
             {row('lang', o.lang?.toUpperCase())}
           </dl>
+          {!o.customerId && o.profiles ? <LinkCustomer key={o.id} order={o} onDone={setO} /> : null}
         </section>
         <section className="card" style={{ padding: 16 }}>
           <h3 style={{ marginTop: 0 }}>{tx('dl')}</h3>

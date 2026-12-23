@@ -20,7 +20,7 @@ interface OrderItem {
   currency: string | null; productId: number | null; productName: string | null; productDeleted: boolean;
 }
 interface Order {
-  id: number; legacyId: number | null; source: string; orderedAt: string | null; contactPerson: string | null;
+  id: number; legacyId: number | null; number: string | null; source: string; orderedAt: string | null; contactPerson: string | null;
   contactPhone: string | null; contactEmail: string | null; country: string | null; city: string | null; address: string | null;
   addressExtra: string | null; total: number | null; shipping: boolean; shippingCost: number | null; currency: string | null;
   paymentType: string | null; shopAddress: string | null; status: string | null; paid: boolean; paidAt: string | null;
@@ -40,7 +40,7 @@ interface Customer {
 
 const TYPES = ['consumer', 'dealer', 'corporate'] as const;
 const typeKey = (t: string) => (`cu.t.${TYPES.includes(t as never) ? t : 'consumer'}`) as TKey;
-const statusKey = (s: string | null) => (s && ['received', 'process', 'resolved'].includes(s) ? `cu.o.status.${s}` : null) as TKey | null;
+const statusKey = (s: string | null) => (s && ['received', 'process', 'resolved', 'new', 'confirmed', 'shipped', 'done', 'cancelled'].includes(s) ? `cu.o.status.${s}` : null) as TKey | null;
 
 // ------------------------------------------------------------------ list
 
@@ -299,9 +299,9 @@ function OrderCard({ o }: { o: Order }) {
   return (
     <details className="cu-order">
       <summary>
-        <b>{t('cu.order', { n: o.legacyId ?? o.id })}</b>
+        <b>{o.number ? <Link to={`/orders/${o.id}`}>{o.number}</Link> : t('cu.order', { n: o.legacyId ?? o.id })}</b>
         <span className="muted">{fmt.date(o.orderedAt)}</span>
-        <span className={`tag ${o.status === 'resolved' ? 'ok' : ''}`}>{sk ? t(sk) : (o.status || '—')}</span>
+        <span className={`tag ${o.status === 'resolved' || o.status === 'done' ? 'ok' : o.status === 'cancelled' ? 'bad' : ''}`}>{sk ? t(sk) : (o.status || '—')}</span>
         <span className={`tag ${o.paid ? 'ok' : ''}`}>{o.paid ? t('cu.o.paid', { date: o.paidAt ? new Date(o.paidAt).toLocaleDateString() : '' }) : t('cu.o.unpaid')}</span>
         <span className="cu-sum">{money(o.total)}</span>
       </summary>

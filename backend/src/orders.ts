@@ -7,19 +7,23 @@
  *                                       and only status, dates, delivery kind and items are returned (no name/address).
  *   /api/admin/orders                   list (status / search / page), card, status change with note (JwtGuard; logged in
  *                                       change_log entity 'order' and in customer_order_events).
+ *   /api/admin/orders/:id/customer      POST puts a guest order into a registered customer's account, DELETE takes it out again
+ *                                       (super admin only; only orders linked by hand can be taken out).
  * Staff alert: e-mail to ORDER_NOTIFY_EMAIL (comma list) once SMTP is set; the customer gets a confirmation e-mail when they
  * gave one. Statuses: new → confirmed → shipped → done | cancelled.
  * pay = 'online' (card on the bank's page, payments.ts): only while the gateway is configured; the answer then carries the signed
  * form for the browser (`payment`) and the result-page key `k`. Staff moving such an order to shipped / done charges a blocked
  * payment, cancelling releases it (PaymentService.onStatus).
  */
-import { Body, Controller, Get, Header, HttpStatus, NotFoundException, Param, Patch, Post, Query, Req, UseGuards, BadRequestException } from '@nestjs/common';
+import {
+  BadRequestException, Body, ConflictException, Controller, Delete, Get, Header, HttpStatus, NotFoundException, Param, Patch, Post, Query, Req, UseGuards,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { saveOrderWarranties } from './warranty';
 import type { Request } from 'express';
-import { JwtGuard } from './auth';
+import { JwtGuard, requireAdmin, type AdminClaims } from './auth';
 import { fail, ip, limit, sessionOf } from './shop';
 import { parsePhone, phoneKeySql } from './phone';
 import { StorefrontController } from './storefront';
@@ -237,7 +241,7 @@ export class OrdersAdminController {
     const sources = req?.user && req.user.role !== 'admin' ? `('site')` : `('site', 'legacy')`; // store workers: site orders only
     const [o] = await this.ds.query(`
       SELECT o.id, COALESCE(o.number, 'led.am #' || o.legacy_id) AS number, o.source, o.shipping, o.status, o.kind, o.lang, o.shop_address AS shop, o.paid, o.ordered_at AS "orderedAt", o.updated_at AS "updatedAt", o.customer_id AS "customerId",
-             c.name AS "customerName", o.contact_person AS name, o.contact_phone AS phone, o.contact_email AS email, o.customer_type AS "customerType",
+             COALESCE(NULLIF(c.name, ''), NULLIF(c.company, '')) AS "customerName", o.linked_by AS "linkedBy", o.linked_at AS "linkedAt", o.contact_person AS name, o.contact_phone AS phone, o.contact_email AS email, o.customer_type AS "customerType",
              o.company, o.tax_code AS tax, o.delivery, o.region, o.city, o.address, o.delivery_day AS "day", o.delivery_slot AS slot,
              o.payment_type AS pay, o.pay_status AS "payStatus", o.comment, o.call_me AS "callMe", o.staff_note AS "staffNote", o.total::float AS total,
              o.loyalty_tier AS "loyaltyTier", o.loyalty_pct::float AS "loyaltyPct", o.loyalty_saved::float AS "loyaltySaved",
@@ -255,13 +259,70 @@ export class OrdersAdminController {
       FROM customer_orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE o.id = $1 AND o.source IN ${sources}`, [parseInt(id, 10) || 0]);
     if (!o) throw new NotFoundException();
     o.payOn = !!egwConfig();
-    // guest order: registered customers with the same phone or e-mail (super admin only; a hint, the order itself stays a guest order)
-    if (!o.customerId && req?.user?.role === 'admin') {
-      o.profiles = await this.ds.query(`SELECT c.id, COALESCE(NULLIF(c.name, ''), NULLIF(c.company, '')) AS name FROM customers c
-        WHERE ($1 <> '' AND ${phoneKeySql('c.phone')} = $1) OR ($2 <> '' AND lower(trim(c.email)) = $2)
-        ORDER BY c.last_login_at DESC NULLS LAST, c.id DESC LIMIT 5`, [parsePhone(o.phone)?.key || '', String(o.email || '').trim().toLowerCase()]);
+    // guest order (super admin only): registered customers with the same phone or e-mail, and the other guest orders of the same person.
+    // Only a hint: nothing is linked until the admin does it (linkCustomer)
+    if (!o.customerId && o.source === 'site' && req?.user?.role === 'admin') {
+      const same = (phone: string, email: string) => `(($1 <> '' AND ${phoneKeySql(phone)} = $1) OR ($2 <> '' AND lower(trim(${email})) = $2))`;
+      const who = [parsePhone(o.phone)?.key || '', String(o.email || '').trim().toLowerCase()];
+      o.profiles = await this.ds.query(`SELECT c.id, COALESCE(NULLIF(c.name, ''), NULLIF(c.company, '')) AS name, c.phone, c.email, c.company, c.blocked,
+          ($1 <> '' AND ${phoneKeySql('c.phone')} = $1) AS "samePhone", ($2 <> '' AND lower(trim(coalesce(c.email, ''))) = $2) AS "sameEmail",
+          (SELECT COUNT(*)::int FROM customer_orders x WHERE x.customer_id = c.id) AS "orderCount"
+        FROM customers c WHERE ${same('c.phone', 'c.email')} ORDER BY c.last_login_at DESC NULLS LAST, c.id DESC LIMIT 10`, who);
+      o.sameOrders = await this.ds.query(`SELECT x.id, x.number, x.ordered_at AS "orderedAt", x.total::float AS total, x.contact_person AS name FROM customer_orders x
+        WHERE x.source = 'site' AND x.customer_id IS NULL AND x.id <> $3 AND ${same('x.contact_phone', 'x.contact_email')}
+        ORDER BY x.ordered_at DESC, x.id DESC LIMIT 50`, [...who, o.id]);
     }
     return o;
+  }
+
+  /**
+   * POST { customerId, others?: order ids } — a guest order goes into this customer's account (their order history, and their purchases for the
+   * customer status once it is "done"); prices and contact data stay as ordered. `others` = more guest orders of the same person (o.sameOrders).
+   */
+  @Post(':id/customer')
+  async linkCustomer(@Param('id') id: string, @Body() b: { customerId?: unknown; others?: unknown }, @Req() req: { user?: AdminClaims }) {
+    requireAdmin(req);
+    const o = await this.one(id, req);
+    if (o.source !== 'site') throw new BadRequestException('Old led.am orders are read-only');
+    if (o.customerId) throw new ConflictException('This order already belongs to a customer');
+    const [c] = await this.ds.query(`SELECT id, COALESCE(NULLIF(name, ''), NULLIF(company, ''), phone, email) AS name FROM customers WHERE id = $1`,
+      [parseInt(String(b?.customerId), 10) || 0]);
+    if (!c) throw new BadRequestException('Customer not found');
+    const asked = (Array.isArray(b?.others) ? b.others : []).map(Number);
+    const ids: number[] = [o.id, ...o.sameOrders.map((x: { id: number }) => x.id).filter((x: number) => asked.includes(x))];
+    const who = req.user?.name ? `${req.user.name} (${req.user.email})` : req.user?.email ?? 'admin';
+    await this.ds.transaction(async (m) => {
+      const free: { id: number; number: string }[] = await m.query(`SELECT id, number FROM customer_orders
+        WHERE id = ANY($1::int[]) AND source = 'site' AND customer_id IS NULL ORDER BY id FOR UPDATE`, [ids]);
+      if (!free.some((x) => x.id === o.id)) throw new ConflictException('This order already belongs to a customer');
+      await m.query(`UPDATE customer_orders SET customer_id = $2, linked_by = $3, linked_at = now(), updated_at = now() WHERE id = ANY($1::int[])`,
+        [free.map((x) => x.id), c.id, who]);
+      for (const x of free) await this.logLink(m, x.number, c, true, who);
+    });
+    return this.one(id, req);
+  }
+
+  /** DELETE — undo of linkCustomer: back to a guest order. An order the customer placed while logged in can't be taken away from them. */
+  @Delete(':id/customer')
+  async unlinkCustomer(@Param('id') id: string, @Req() req: { user?: AdminClaims }) {
+    requireAdmin(req);
+    const o = await this.one(id, req);
+    if (!o.customerId || !o.linkedBy) throw new BadRequestException('Only an order linked by hand can be unlinked');
+    const who = req.user?.name ? `${req.user.name} (${req.user.email})` : req.user?.email ?? 'admin';
+    await this.ds.transaction(async (m) => {
+      await m.query(`UPDATE customer_orders SET customer_id = NULL, linked_by = NULL, linked_at = NULL, updated_at = now() WHERE id = $1 AND linked_by IS NOT NULL`, [o.id]);
+      await this.logLink(m, o.number, { id: o.customerId, name: o.customerName }, false, who);
+    });
+    return this.one(id, req);
+  }
+
+  /** a link / unlink goes to the journal twice: on the order and on the customer card */
+  private async logLink(m: { query: (q: string, a?: unknown[]) => Promise<unknown> }, number: string, c: { id: number; name: string | null }, on: boolean, who: string) {
+    const label = `#${c.id} ${c.name || ''}`.trim(), pair = (v: string) => (on ? [null, v] : [v, null]);
+    await m.query(`INSERT INTO change_log (entity, action, name, changes) VALUES ('order', 'updated', $1, $2)`,
+      [number, JSON.stringify({ customer: pair(label), by: [null, who] })]);
+    await m.query(`INSERT INTO change_log (entity, action, external_id, name, changes) VALUES ('customer', 'updated', $1, $2, $3)`,
+      [c.id, c.name || `#${c.id}`, JSON.stringify({ order: pair(number), by: [null, who] })]);
   }
 
   /** PATCH { status?, note?, staffNote? } — status change (with an optional note for the history) and/or the internal staff note. */

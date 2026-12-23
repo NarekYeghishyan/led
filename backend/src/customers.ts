@@ -45,8 +45,11 @@ export class CustomersController {
       const d = `$${args.length}`;
       args.push(s);
       const e = `$${args.length}`;
+      args.push(parsePhone(s)?.key || ''); // a whole number finds the phone in any format ("091 12-34-56" = "+37491123456")
+      const k = `$${args.length}`;
       where.push(`(c.name ILIKE ${p} OR c.email ILIKE ${p} OR c.login ILIKE ${p} OR c.company ILIKE ${p} OR c.taxcode ILIKE ${p}
         OR (${d} <> '' AND regexp_replace(coalesce(c.phone, ''), '\\D', '', 'g') LIKE ${d})
+        OR (${k} <> '' AND ${phoneKeySql('c.phone')} = ${k})
         OR c.id::text = ${e} OR c.legacy_id::text = ${e})`);
     }
     if (q.type) { args.push(q.type); where.push(`c.type = $${args.length}`); }
@@ -130,7 +133,7 @@ export class CustomersController {
     const [c] = await this.ds.query(`SELECT ${CUSTOMER_COLS} FROM customers c WHERE c.id = $1`, [id]);
     if (!c) throw new NotFoundException();
     const orders = await this.ds.query(`
-      SELECT o.id, o.legacy_id AS "legacyId", o.source, o.ordered_at AS "orderedAt", o.contact_person AS "contactPerson",
+      SELECT o.id, o.legacy_id AS "legacyId", o.number, o.source, o.ordered_at AS "orderedAt", o.contact_person AS "contactPerson",
              o.contact_phone AS "contactPhone", o.contact_email AS "contactEmail", o.country, o.city, o.address,
              o.address_extra AS "addressExtra", o.total::float AS total, o.shipping, o.shipping_cost::float AS "shippingCost",
              o.currency, o.payment_type AS "paymentType", o.shop_address AS "shopAddress", o.status, o.paid, o.paid_at AS "paidAt",
