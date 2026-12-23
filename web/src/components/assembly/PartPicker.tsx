@@ -6,6 +6,7 @@
  * The panel is rendered into <body> (fixed, placed under / over the button) so row hover effects can't clip it;
  * bottom sheet on phones. Keyboard: ↑ ↓ Enter Esc, typing goes to the search box.
  */
+import CloseIcon from '@/components/CloseIcon';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { money, type Lang } from '@/lib/i18n';
@@ -111,7 +112,7 @@ export function PartPicker({ lang, label, placeholder, value, good, rest, showAl
           style={{ left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom, maxHeight: pos.max }}>
           <div className="pp-hd">
             <b>{label}</b>
-            <button type="button" className="pp-cl" aria-label="close" onClick={() => setOpen(false)}>×</button>
+            <button type="button" className="pp-cl" aria-label="close" onClick={() => setOpen(false)}><CloseIcon /></button>
           </div>
           <div className="pp-sr">
             <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>

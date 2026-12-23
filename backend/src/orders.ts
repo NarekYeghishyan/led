@@ -17,6 +17,7 @@ import { Body, Controller, Get, Header, HttpStatus, NotFoundException, Param, Pa
 import { JwtService } from '@nestjs/jwt';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { saveOrderWarranties } from './warranty';
 import type { Request } from 'express';
 import { JwtGuard } from './auth';
 import { fail, ip, limit, sessionOf } from './shop';
@@ -148,6 +149,7 @@ export class OrdersPublicController {
         await m.query(`INSERT INTO customer_order_items (order_id, article, product_external_id, name, price, qty, total, currency)
           VALUES ($1, $2, $3, $4, $5, $6, $7, 'AMD')`, [o.id, String(x.code), x.code, x.name, x.price, x.qty, x.price * x.qty]);
       }
+      await saveOrderWarranties(m, o.id); // later changes of the term don't touch this order
       await m.query(`INSERT INTO customer_order_events (order_id, status, by) VALUES ($1, 'new', 'site')`, [o.id]);
       return { number: n as string, id: o.id as number };
     });

@@ -9,6 +9,7 @@
  * back to /checkout/result?n=&k= (PayResult); sessionStorage `led-pay` brings a visitor who pressed "back" on the bank's page there too.
  * Numbers of the visitor's own orders are kept in localStorage `led-my-orders` ([{ n, phone }], last 10) for quick tracking.
  */
+import CloseIcon from '@/components/CloseIcon';
 import { phoneValid } from '@/lib/phone';
 import { TelInput } from '@/components/PhoneMask';
 import { useEffect, useMemo, useState } from 'react';
@@ -485,7 +486,7 @@ export function OneClick({ lang }: { lang: Lang }) {
   const box = (
     <div className="oc open" role="dialog" aria-modal="true" onMouseDown={(e) => { if (e.target === e.currentTarget) setSt(null); }}>
       <div className="oc-box">
-        <button className="oc-x" type="button" aria-label={L('close')} onClick={() => setSt(null)}>×</button>
+        <button className="oc-x" type="button" aria-label={L('close')} onClick={() => setSt(null)}><CloseIcon /></button>
         {done ? (
           <div className="oc-ok">
             <div className="art"><Icon name="check" /></div>

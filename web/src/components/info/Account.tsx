@@ -183,8 +183,8 @@ export function Account({ lang }: { lang: Lang }) {
         <div className="ac-ob">
           {items.map((x, i) => (
             <div className="ac-it" key={i}><span className="ac-noimg"><Icon name="ix-box" /></span>
-              <div>{/* the site turns /product/p-<code> into the product's own address; not on sale → its category */}
-                {x.code ? <a className="ac-pl" href={href(lang, `/product/p-${x.code}`)}>{x.nm}</a> : x.nm}<br />
+              <div>{/* the site turns /product/p-<code> into the product's own address; no link when it isn't on sale now */}
+                {x.code && x.onSale ? <a className="ac-pl" href={href(lang, `/product/p-${x.code}`)}>{x.nm}</a> : x.nm}<br />
                 <small>{x.art ? `${x.art} · ` : ''}{x.q} × {fmt(x.p, o.currency)}{x.code && !x.onSale ? ` · ${t('noSale')}` : ''}</small>{warranty(x.w)}</div><b>{fmt(x.tot, o.currency)}</b></div>
           ))}
           {o.shipping && o.shippingCost ? <div className="ac-it"><span className="ac-noimg"><Icon name="pin" /></span><div>{t('ship')}</div><b>{fmt(o.shippingCost, o.currency)}</b></div> : null}

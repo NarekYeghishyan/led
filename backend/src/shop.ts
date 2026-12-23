@@ -17,7 +17,7 @@ import { randomInt } from 'crypto';
 import { checkCustomerPassword, hashCustomerPassword } from './legacy';
 import { mailConfigured, sendResetCode, smsConfigured } from './mailer';
 import { clientIp, recordLogin } from './login-record';
-import { addMonths, categoryWarranties } from './warranty';
+import { addMonths } from './warranty';
 import { SELLABLE } from './price';
 
 export const COOKIE = 'led_s';
@@ -328,13 +328,13 @@ export class ShopController {
 
   /**
    * Order history. Items carry `code` (product page link; null = not in our product list), `onSale`, and `warranty`:
-   * { months, until?, active? } from the product's / category's CURRENT term. It starts on the day the order was completed
+   * { months, until?, active? } from the term saved on the item when it was bought (warranty.ts). It starts on the day the order was completed
    * (site orders; no `until` before that) or on the order date (old led.am orders: they were never marked completed).
    */
   @Get('me/orders')
   @UseGuards(CustomerGuard)
   async orders(@Req() req: CustomerReq) {
-    type Item = { productId?: number; ownWarranty?: number | null; warranty?: { months: number; until?: string; active?: boolean } | null };
+    type Item = { months?: number | null; warranty?: { months: number; until?: string; active?: boolean } | null };
     const orders: { status: string; warrantyFrom?: string | null; items: Item[] }[] = await this.ds.query(`
       SELECT o.id, o.legacy_id AS "legacyId", o.source, o.ordered_at AS "orderedAt", o.contact_person AS "contactPerson",
              o.contact_phone AS "contactPhone", o.city, o.address, o.total::float AS total, o.shipping,
@@ -344,19 +344,16 @@ export class ShopController {
                ELSE o.ordered_at END) AT TIME ZONE 'Asia/Yerevan', 'YYYY-MM-DD') AS "warrantyFrom",
              COALESCE((SELECT json_agg(json_build_object('article', i.article, 'name', COALESCE(i.name, p.name), 'price', i.price::float,
                'qty', i.qty, 'total', i.total::float, 'code', p.external_id, 'onSale', COALESCE((${SELLABLE}), false),
-               'productId', p.id, 'ownWarranty', p.warranty) ORDER BY i.id)
+               'months', i.warranty) ORDER BY i.id)
                FROM customer_order_items i LEFT JOIN products p ON p.external_id = i.product_external_id WHERE i.order_id = o.id), '[]') AS items
       FROM customer_orders o WHERE o.customer_id = $1 ORDER BY o.ordered_at DESC NULLS LAST, o.id DESC`, [req.customerId]);
-    const need = new Set<number>();
-    for (const o of orders) for (const i of o.items) if (i.productId && i.ownWarranty == null) need.add(i.productId);
-    const cat = await categoryWarranties(this.ds, [...need]);
     const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Yerevan' });
     for (const o of orders) {
       for (const i of o.items) {
-        const months = i.productId ? i.ownWarranty ?? cat.get(i.productId)?.months ?? null : null;
+        const months = i.months ?? null;
         const until = months && o.warrantyFrom ? addMonths(o.warrantyFrom, months) : undefined;
         i.warranty = months === null || o.status === 'cancelled' ? null : { months, ...(until ? { until, active: until >= today } : {}) };
-        delete i.productId; delete i.ownWarranty;
+        delete i.months;
       }
       delete o.warrantyFrom;
     }
