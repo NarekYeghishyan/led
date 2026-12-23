@@ -16,7 +16,7 @@
  * Table `deals`: today's active rows = what is on now; the rest is history. Settings: app_settings 'deal'. Off by default.
  */
 import { DataSource } from 'typeorm';
-import { BASE_PRICE, SELLABLE, SPECIAL_ON } from './price';
+import { BASE_PRICE, SELLABLE, SPECIAL_ON, STOCK } from './price';
 
 export const TODAY = `(now() AT TIME ZONE 'Asia/Yerevan')::date`;
 export const MAX_COUNT = 50;
@@ -51,7 +51,7 @@ const catsOf = (s: DealSettings) => (s.mode === 'cats' ? s.categoryIds : []);
 
 type Cand = { id: number; code: number; name: string; image: string | null; was: number; price: number; pct: number; quantity: number };
 const CAND = `p.id, p.external_id AS code, p.name, p.images->>0 AS image, ${BASE_PRICE}::float AS was, d.price::float AS price,
-  ROUND(100 * (1 - d.price / NULLIF(${BASE_PRICE}, 0)))::int AS pct, p.quantity::float AS quantity`;
+  ROUND(100 * (1 - d.price / NULLIF(${BASE_PRICE}, 0)))::int AS pct, ${STOCK}::float AS quantity`;
 
 /** Products the random choice may take now; `tier` 0 = first choice, 1 = cheap ones, 2 = had their day lately. */
 export async function candidates(ds: DataSource, s: DealSettings): Promise<(Cand & { tier: number })[]> {
@@ -60,7 +60,7 @@ export async function candidates(ds: DataSource, s: DealSettings): Promise<(Cand
     FROM ${FROM}
     WHERE ${SELLABLE} AND d.price > 0 AND 100 * (1 - d.price / ${BASE_PRICE}) BETWEEN ${MIN_PCT} AND ${MAX_PCT}
       AND ${OTHER_PRICE} = ${BASE_PRICE} AND COALESCE(p.old_price, 0) <= ${BASE_PRICE}
-      AND jsonb_array_length(p.images) > 0 AND p.quantity >= $2 AND ${IN_CATS(1)}
+      AND jsonb_array_length(p.images) > 0 AND ${STOCK} >= $2 AND ${IN_CATS(1)}
     ORDER BY p.external_id DESC`, [catsOf(s), s.minQty]);
 }
 

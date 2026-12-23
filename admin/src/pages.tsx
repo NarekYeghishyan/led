@@ -261,7 +261,7 @@ export function ProductsPage() {
                     : p.oldPrice && p.priceAmd != null && p.oldPrice > p.priceAmd ? <><br /><s className="muted small">{fmt.num(p.oldPrice, 0)}</s></> : null}</td>
                 <td data-label={t('f.priceListPrice')} className="num">{p.priceList === null ? '—' : fmt.num(p.priceList)}</td>
                 <td data-label={t('f.dealerPrice1')} className="num">{p.dealerPrice1 === null ? '—' : fmt.num(p.dealerPrice1)}</td>
-                <td data-label={t('col.stock')} className={`num ${p.quantity > 0 ? 'in' : 'out'}`}>{fmt.num(p.quantity, 3)}</td>
+                <td data-label={t('col.stock')} className={`num ${p.quantity > 0 ? 'in' : 'out'}`}>{fmt.num(p.quantity, 3)}{p.held ? <><br /><span className="tag" title={px('heldH')}>{px('held')}: {p.held}</span></> : null}</td>
                 <td data-label={t('col.updated')} className="muted">{fmt.ago(p.syncedAt)}</td>
               </tr>
             ))}
@@ -285,7 +285,7 @@ export function ProductsPage() {
 
 interface ProductFull {
   id: number; externalId: number; barcode: string | null; name: string; brand: string | null; unit: string | null;
-  price: number | null; quantity: number; inPriceList: boolean; discontinued: boolean; note: string | null;
+  price: number | null; quantity: number; held: number; heldBy: { id: number; number: string; status: string; qty: number }[]; inPriceList: boolean; discontinued: boolean; note: string | null;
   weight: number | null; volume: number | null; raw: Record<string, unknown>; deletedAt: string | null;
   syncedAt: string | null; createdAt: string; categoryExternalId: number | null; currencyExternalId: number | null;
   category: { name: string } | null; currency: { name: string } | null;
@@ -296,6 +296,8 @@ interface ProductFull {
 
 export function ProductPage() {
   const { t, fmt } = useT();
+  const { lang } = useI18n();
+  const px = (k: PFKey) => PF[k][lang === 'ru' ? 0 : 1];
   const { id } = useParams();
   const { data: p, error } = useData<ProductFull>(`/admin/products/${id}`, 15000);
   if (error) return <div className="error">{error}</div>;
@@ -313,6 +315,8 @@ export function ProductPage() {
     [t('f.dealerPrice1'), p.dealerPrice1 === null ? '—' : num2(p.dealerPrice1)],
     [t('f.dealerPrice2'), p.dealerPrice2 === null ? '—' : num2(p.dealerPrice2)],
     [t('f.stock'), fmt.num(p.quantity, 3)],
+    ...(p.held ? [[px('heldRow'), <span key="h" title={px('heldH')}>{p.heldBy.map((o, i) => <span key={o.id}><span style={{ whiteSpace: 'nowrap' }}><Link to={`/orders/${o.id}`}>{o.number}</Link> × {o.qty}{i < p.heldBy.length - 1 ? ',' : ''}</span>{' '}</span>)}</span>],
+      [px('heldLeft'), fmt.num(Math.max(0, Math.floor(p.quantity) - p.held), 0)]] as [string, ReactNode][] : []),
     [t('f.priceList'), yn(p.inPriceList)],
     [t('f.discontinued'), yn(p.discontinued)],
     [t('f.weight'), fmt.num(p.weight, 3)],

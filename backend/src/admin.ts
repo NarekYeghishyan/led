@@ -7,6 +7,7 @@ import { Category, ChangeLog, Currency, Product, SyncLog } from './entities';
 import { agentState } from './sync';
 import { ON_SALE, PCT_ON, SITE_PRICE, SPECIAL_ON } from './price';
 import { brandOf } from './storefront';
+import { HOLDS } from './held';
 import { loadSpecEdits } from './spec-edits';
 
 const SORTS: Record<string, string> = {
@@ -30,7 +31,7 @@ export class AdminController {
       .leftJoin('mirror_rows', 'm', "m.tbl = 'Товары' AND m.key = p.external_id::text")
       .select([
         'p.id AS id', 'p.external_id AS "externalId"', 'p.barcode AS barcode', 'p.name AS name',
-        'p.brand AS brand', 'p.unit AS unit', 'p.price::float AS price', 'p.quantity::float AS quantity',
+        'p.brand AS brand', 'p.unit AS unit', 'p.price::float AS price', 'p.quantity::float AS quantity', 'p.held AS held',
         'p.discontinued AS discontinued', 'p.in_price_list AS "inPriceList"', 'p.is_visible AS "isVisible"',
         'p.deleted_at AS "deletedAt"', 'p.synced_at AS "syncedAt"',
         `NULLIF(${AMD}, 0)::float AS "priceAmd"`, 'p.discount_pct::float AS "discountPct"', 'p.old_price::float AS "oldPrice"', `${SPECIAL_ON} AS "specialOn"`,
@@ -113,7 +114,9 @@ export class AdminController {
       `SELECT data->'ЦенаПрайса' AS pl, data->'Диллерская цена1' AS d1, data->'Диллерская цена2' AS d2
        FROM mirror_rows WHERE tbl = 'Товары' AND key = $1`, [String(p.externalId)]);
     const n = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number(v));
-    return { ...p, categoryWarranty: await categoryWarranty(this.ds, id), category, currency, priceList: n(m?.pl), dealerPrice1: n(m?.d1), dealerPrice2: n(m?.d2) };
+    const heldBy = p.held ? await this.ds.query(`SELECT o.id, o.number, o.status, SUM(i.qty)::int AS qty FROM customer_orders o JOIN customer_order_items i ON i.order_id = o.id
+      WHERE ${HOLDS} AND i.product_external_id = $1 GROUP BY o.id ORDER BY o.id`, [p.externalId]) : [];
+    return { ...p, heldBy, categoryWarranty: await categoryWarranty(this.ds, id), category, currency, priceList: n(m?.pl), dealerPrice1: n(m?.d1), dealerPrice2: n(m?.d2) };
   }
 
   @Get('categories')

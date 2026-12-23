@@ -324,11 +324,11 @@ export class AdminAlertsService implements OnApplicationBootstrap, OnApplication
         : `детали несовместимы: ${c.issues.map((x) => `${x.ru}${x.arg ? ` (${x.arg})` : ''}`).join('; ')}`;
       if (c.why === 'gone' || c.why === 'noswap') {
         stock = true;
-        const p: { id: number; code: number; name: string; qty: number }[] = await this.ds.query(
-          `SELECT id, external_id AS code, name, quantity::float AS qty FROM products WHERE external_id = ANY($1::int[]) AND deleted_at IS NULL`, [c.roles.map((x) => parts[x])]);
+        const p: { id: number; code: number; name: string; qty: number; held: number }[] = await this.ds.query(
+          `SELECT id, external_id AS code, name, quantity::float AS qty, held FROM products WHERE external_id = ANY($1::int[]) AND deleted_at IS NULL`, [c.roles.map((x) => parts[x])]);
         why = c.roles.map((x) => {
           const q = p.find((y) => Number(y.code) === parts[x]);
-          return `${ROLE_NAMES[x] || x} ${q ? `<a href="${site()}/admin/products/${q.id}">#${q.code}</a> ${esc(q.name.slice(0, 70))}` : `#${parts[x]}`} — ${q && q.qty > 0 ? 'не продаётся на сайте' : 'нет в наличии'}`;
+          return `${ROLE_NAMES[x] || x} ${q ? `<a href="${site()}/admin/products/${q.id}">#${q.code}</a> ${esc(q.name.slice(0, 70))}` : `#${parts[x]}`} — ${!q || q.qty <= 0 ? 'нет в наличии' : q.held >= Math.floor(q.qty) ? 'всё, что есть в наличии, отложено для открытых заказов' : 'не продаётся на сайте'}`;
         }).join('\n   ') + (c.why === 'noswap' ? '\n   подходящей замены в наличии нет' : '');
       } else why = esc(why);
       fresh.push({ key, line: `• <b>№${i + 1} «${esc(name)}»</b>\n   ${why}` });

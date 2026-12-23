@@ -19,6 +19,7 @@ import { revalidateSite } from './revalidate';
 import { BASE_PRICE, PCT_ON, SELLABLE, SPECIAL_ON } from './price';
 import { brandOf } from './storefront';
 import { ensureDeals } from './deal';
+import { refreshHeld } from './held';
 import { loadSpecEdits } from './spec-edits';
 
 type Req = { user?: { email?: string } };
@@ -87,6 +88,7 @@ export class DiscountsService implements OnApplicationBootstrap, OnApplicationSh
 
   /** Recomputes what is in force today; refreshes the site when something changed. Returns the number of changed products. */
   async refresh(): Promise<number> {
+    await refreshHeld(this.ds).catch((e) => this.log.error(`held pieces: ${(e as Error).message}`)); // before the deals: a held product can't be one
     const rules: (Target & { pct: number })[] = await this.ds.query(
       `SELECT pct::float AS pct, site_category_ids, brands, product_codes FROM discounts WHERE active AND ${inPeriod('date_from', 'date_to')}`);
     const best = new Map<number, number>();

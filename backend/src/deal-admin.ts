@@ -6,6 +6,7 @@ import { JwtGuard } from './auth';
 import { candidates, check, cleanDeal, dealsNow, type DealSettings, problem, settingsOf, TODAY } from './deal';
 import { DiscountsService } from './discounts';
 import { revalidateSite } from './revalidate';
+import { STOCK } from './price';
 
 type Req = { user?: { email?: string } };
 
@@ -18,7 +19,7 @@ export class DealController {
   @Get()
   async get() {
     const settings = await settingsOf(this.ds), now = await dealsNow(this.ds);
-    const today = await this.ds.query(`SELECT p.external_id AS code, p.name, p.images->>0 AS image, x.price::float AS price, x.was::float AS was, p.quantity::float AS quantity
+    const today = await this.ds.query(`SELECT p.external_id AS code, p.name, p.images->>0 AS image, x.price::float AS price, x.was::float AS was, ${STOCK}::float AS quantity
       FROM deals x JOIN products p ON p.id = x.product_id WHERE x.active AND x.day = ${TODAY} AND p.id = ANY($1::int[]) ORDER BY x.id`, [[...(now?.ids || [])]]);
     return { settings, until: now?.until ?? null, today, item: settings.code ? await this.check(String(settings.code)) : null };
   }
@@ -50,7 +51,7 @@ export class DealController {
     const diff = Object.fromEntries((Object.keys(data) as (keyof DealSettings)[]).filter((k) => JSON.stringify(old[k]) !== JSON.stringify(data[k])).map((k) => [k, [old[k], data[k]]]));
     if (Object.keys(diff).length) await this.ds.query(`INSERT INTO change_log (entity, action, name, changes) VALUES ('deal', 'updated', 'Товар дня: настройки', $1)`, [JSON.stringify({ by: [null, by], ...diff })]);
     // today's random products below the new minimum stock go too (refresh chooses others)
-    if (data.mode !== 'item') await this.ds.query(`UPDATE deals SET active = false WHERE active AND day = ${TODAY} AND product_id IN (SELECT id FROM products WHERE quantity < $1)`, [data.minQty]);
+    if (data.mode !== 'item') await this.ds.query(`UPDATE deals SET active = false WHERE active AND day = ${TODAY} AND product_id IN (SELECT p.id FROM products p WHERE ${STOCK} < $1)`, [data.minQty]);
     await this.discounts.refresh();
     revalidateSite(['products']);
     return this.get();

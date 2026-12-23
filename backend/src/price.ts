@@ -18,5 +18,7 @@ export const SITE_PRICE = `(CASE WHEN ${SPECIAL_ON} THEN ROUND(p.special_now) WH
 export const OLD_PRICE = `(CASE WHEN ${SPECIAL_ON} OR p.discount_pct > 0 THEN GREATEST(COALESCE(p.old_price, 0), ${BASE_PRICE}) ELSE p.old_price END)`;
 /** Sold below its crossed-out price — the "discounts and special prices" filter. */
 export const ON_SALE = `COALESCE(${OLD_PRICE} > ${SITE_PRICE}, false)`;
-/** Sellable on the site: not deleted / hidden / discontinued, in the price list (Access `Прайс-Лист` = Да, owner 2026-12-17), has a site price and is in stock. */
-export const SELLABLE = `p.deleted_at IS NULL AND p.is_visible AND p.in_price_list AND NOT p.discontinued AND ${BASE_PRICE} > 0 AND p.quantity > 0`;
+/** Pieces the site can sell: the Access stock (`ОстатокНВС`) minus what "new" / "confirmed" orders hold (held.ts, owner 2026-12-23). */
+export const STOCK = `(CASE WHEN p.held > 0 THEN GREATEST(FLOOR(p.quantity) - p.held, 0) ELSE p.quantity END)`;
+/** Sellable on the site: not deleted / hidden / discontinued, in the price list (Access `Прайс-Лист` = Да, owner 2026-12-17), has a site price and has a piece that no order holds. */
+export const SELLABLE = `p.deleted_at IS NULL AND p.is_visible AND p.in_price_list AND NOT p.discontinued AND ${BASE_PRICE} > 0 AND ${STOCK} > 0`;

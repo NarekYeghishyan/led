@@ -757,6 +757,10 @@ a.pc-tile { text-decoration: none; } a.pc-tile:hover { border-color: var(--accen
 /* product card: Access data, site categories, photos, history on the left; site data on the right */
 .pr-left { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .pr-left > .card { margin: 0; min-width: 0; }
+/* a narrow column wraps the names, not the values */
+.pr-left dl div { grid-template-columns: minmax(0, 220px) minmax(100px, 1fr); }
+.pr-left dt { overflow-wrap: anywhere; }
+@media (max-width: 860px) { .pr-left dl div { grid-template-columns: 1fr; } }
 /* one column: site data right after the Access data, as before */
 @media (max-width: 1100px) { .pr-left { display: contents; } .pr-cols > * { min-width: 0; } .pr-left > :not(:first-child) { order: 1; } }
 

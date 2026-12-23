@@ -11,7 +11,7 @@
  *   /api/admin/orders/:id/customer      POST puts a guest order into a registered customer's account, DELETE takes it out again
  *                                       (super admin only; only orders linked by hand can be taken out).
  * Staff alert: e-mail to ORDER_NOTIFY_EMAIL (comma list) once SMTP is set; the customer gets a confirmation e-mail when they
- * gave one. Statuses: new → confirmed → shipped → done | cancelled.
+ * gave one. Statuses: new → confirmed → shipped → done | cancelled. New and confirmed orders hold their pieces (held.ts).
  * pay = 'online' (card on the bank's page, payments.ts): only while the gateway is configured; the answer then carries the signed
  * form for the browser (`payment`) and the result-page key `k`. Staff moving such an order to shipped / done charges a blocked
  * payment, cancelling releases it (PaymentService.onStatus).
@@ -23,6 +23,8 @@ import { JwtService } from '@nestjs/jwt';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { saveOrderWarranties } from './warranty';
+import { countHeld, HOLDS, withHold } from './held';
+import { revalidateSite } from './revalidate';
 import type { Request } from 'express';
 import { JwtGuard, requireAdmin, type AdminClaims } from './auth';
 import { fail, ip, limit, orderAccess, otherPhone, sessionOf } from './shop';
@@ -55,6 +57,14 @@ export class OrdersPublicController {
   constructor(@InjectDataSource() private ds: DataSource, private jwt: JwtService, private shop: StorefrontController, private tg: TelegramService,
     private pay: PaymentService, private loyalty: LoyaltyService) {}
 
+  /** Throws 'gone' (not on sale / every piece held by other orders) or, when strict, 'stock' (more pieces than are left) with what is left. */
+  private inStock(want: Map<number, number>, rows: { code: number; quantity: number }[], strict: boolean) {
+    const gone = [...want.keys()].filter((c) => !rows.some((r) => r.code === c));
+    const low = rows.map((r) => ({ code: r.code, have: Math.max(1, Math.floor(r.quantity)) })).filter((x) => want.get(x.code)! > x.have);
+    if (gone.length) throw new BadRequestException({ statusCode: 400, code: 'gone', message: 'Some products are no longer on sale', gone, low });
+    if (strict && low.length) throw new BadRequestException({ statusCode: 400, code: 'stock', message: 'Fewer pieces are left in stock', low });
+  }
+
   /** items [{ code, q }] → merged, re-priced from the DB, customer status applied. Throws 'empty' / 'gone'. */
   private async price(items: unknown, customerId: number | null, strict = false) {
     const want = new Map<number, number>();
@@ -64,11 +74,7 @@ export class OrdersPublicController {
     }
     if (!want.size) throw fail(HttpStatus.BAD_REQUEST, 'empty', 'No products');
     const rows = await this.shop.orderLines([...want.keys()]);
-    const gone = [...want.keys()].filter((c) => !rows.some((r) => r.code === c));
-    // more pieces than Access has now → the order is refused with what is left (pieces are not reserved for orders not yet sold in Access)
-    const low = rows.map((r) => ({ code: r.code, have: Math.max(1, Math.floor(r.quantity)) })).filter((x) => want.get(x.code)! > x.have);
-    if (gone.length) throw new BadRequestException({ statusCode: 400, code: 'gone', message: 'Some products are no longer on sale', gone, low });
-    if (strict && low.length) throw new BadRequestException({ statusCode: 400, code: 'stock', message: 'Fewer pieces are left in stock', low });
+    this.inStock(want, rows, strict);
     const st = await this.loyalty.discountFor(customerId).catch(() => null);
     const pct = st?.pct || 0;
     const lines: Line[] = rows.map((r) => {
@@ -141,7 +147,8 @@ export class OrdersPublicController {
     const comment = str(b?.comment, 1000);
     const callMe = b?.call !== false;
 
-    const { number, id: orderId } = await this.ds.transaction(async (m) => {
+    const { number, id: orderId } = await withHold(this.ds, async (m) => { // one order at a time: the last piece goes to one customer
+      this.inStock(new Map(lines.map((x) => [x.code, x.qty])), await this.shop.orderLines(lines.map((x) => x.code), m), true);
       const [{ n }] = await m.query(`SELECT 'LED-' || nextval('customer_order_number_seq') AS n`);
       const [o] = await m.query(`
         INSERT INTO customer_orders (customer_id, source, ordered_at, contact_person, contact_phone, contact_email, country, city, address,
@@ -159,9 +166,11 @@ export class OrdersPublicController {
       }
       await saveOrderWarranties(m, o.id); // later changes of the term don't touch this order
       await m.query(`INSERT INTO customer_order_events (order_id, status, by) VALUES ($1, 'new', 'site')`, [o.id]);
+      await countHeld(m);
       return { number: n as string, id: o.id as number };
     });
 
+    revalidateSite(['products']); // fewer pieces left on the site
     this.notify(number, { status: status ? `${status.name.ru || status.id} −${status.pct}% (−${fmt(saved)})` : '', kind, name, phone: ph!.e164, email, ship, address: [region, city, address].filter(Boolean).join(', '), pay, comment, lines, total, company, tax, lang })
       .catch(() => { /* mail problems never fail the order */ });
     void this.tg.orderCreated(orderId); // Telegram alert, never fails the order
@@ -255,7 +264,8 @@ export class OrdersAdminController {
              o.payment_type AS pay, o.pay_status AS "payStatus", o.comment, o.call_me AS "callMe", o.staff_note AS "staffNote", o.total::float AS total,
              o.loyalty_tier AS "loyaltyTier", o.loyalty_pct::float AS "loyaltyPct", o.loyalty_saved::float AS "loyaltySaved",
              COALESCE((SELECT json_agg(json_build_object('code', i.product_external_id, 'name', i.name, 'price', i.price::float, 'qty', i.qty,
-               'total', i.total::float, 'article', i.article, 'productId', p.id, 'stock', p.quantity::float) ORDER BY i.id)
+               'total', i.total::float, 'article', i.article, 'productId', p.id, 'stock', p.quantity::float,
+               'other', CASE WHEN ${HOLDS} THEN GREATEST(p.held - i.qty, 0) END) ORDER BY i.id)
                FROM customer_order_items i LEFT JOIN products p ON p.external_id = i.product_external_id WHERE i.order_id = o.id), '[]') AS items,
              COALESCE((SELECT json_agg(json_build_object('status', e.status, 'at', e.at, 'note', e.note, 'by', e.by) ORDER BY e.at)
                FROM customer_order_events e WHERE e.order_id = o.id), '[]') AS history,
@@ -346,8 +356,12 @@ export class OrdersAdminController {
     let payMsg = '';
     if (b?.status !== undefined && b.status !== o.status) {
       if (!(ORDER_STATUSES as readonly string[]).includes(String(b.status))) throw new BadRequestException('Unknown status');
-      await this.ds.query(`UPDATE customer_orders SET status = $2, updated_at = now(), paid = CASE WHEN $2 = 'done' THEN true ELSE paid END WHERE id = $1`, [o.id, b.status as Status]);
-      await this.ds.query(`INSERT INTO customer_order_events (order_id, status, note, by) VALUES ($1, $2, $3, $4)`, [o.id, b.status, str(b.note, 500) || null, who]);
+      const held = await withHold(this.ds, async (m) => {
+        await m.query(`UPDATE customer_orders SET status = $2, updated_at = now(), paid = CASE WHEN $2 = 'done' THEN true ELSE paid END WHERE id = $1`, [o.id, b.status as Status]);
+        await m.query(`INSERT INTO customer_order_events (order_id, status, note, by) VALUES ($1, $2, $3, $4)`, [o.id, b.status, str(b.note, 500) || null, who]);
+        return countHeld(m); // cancelled / shipped / done → its pieces are free again; back to new → held again
+      });
+      if (held) revalidateSite(['products']);
       changes.status = [o.status, b.status];
       void this.tg.statusChanged(o.id, o.status, String(b.status), who, str(b.note, 500));
       payMsg = await this.pay.onStatus(o.id, String(b.status), who); // shipped / done → charge a blocked payment; cancelled → release it

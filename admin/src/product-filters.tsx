@@ -11,6 +11,8 @@ export const PF = {
   accessCat: ['Категория Access', 'Access category'], siteCat: ['Категория сайта', 'Site category'],
   stock: ['Остаток', 'Stock'], photos: ['Фото', 'Photos'], status: ['Статус', 'Status'], sort: ['Сортировка', 'Sort'],
   reset: ['Сбросить всё', 'Reset all'], found: ['Найдено', 'Found'], search: ['Поиск', 'Search'],
+  held: ['в заказах', 'in orders'], heldRow: ['Отложено для заказов', 'Held for orders'], heldLeft: ['Можно купить на сайте, шт.', 'Can be bought on the site, pcs'],
+  heldH: ['Штуки в заказах «Новый» и «Подтверждён»: на сайте их больше никто не купит', 'Pieces in "New" and "Confirmed" orders: nobody else can buy them on the site'],
   removed: ['удалённые', 'removed'], price: ['Цена на сайте, ֏', 'Site price, ֏'], from: ['от', 'from'], to: ['до', 'to'], stAll: ['Все', 'All'], old: ['Скидка / спеццена', 'Discount / special price'], oldAny: ['Все', 'All'], oldYes: ['Все со скидкой или спецценой', 'Any discount or special price'], oldSpecial: ['Специальная цена', 'Special price'], oldPlanned: ['Начнётся позже', 'Starts later'],
   selDisc: ['Скидка на выбранные', 'Discount for selected'], discFor: ['Скидка на', 'Discount for'], oldManual: ['Своя старая цена', 'Own old price'], oldDisc: ['Скидка, %', 'Discount, %'], oldNo: ['Без скидки', 'No discount'], stIn: ['Есть', 'In stock'], stOut: ['Нет', 'Out'], nothing: ['ничего не найдено', 'nothing found'],
 } as const;

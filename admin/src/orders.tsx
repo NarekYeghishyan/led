@@ -24,7 +24,7 @@ interface Order extends Row, Omit<LinkOrder, 'id' | 'number' | 'customerId'> {
   region: string | null; city: string | null; address: string | null; day: string | null; slot: string | null; comment: string | null; callMe: boolean;
   accountPhone?: string; // the profile's phone, only when it is not the one in the order
   staffNote: string | null; shop: string | null; paid: boolean; loyaltyTier?: string | null; loyaltyPct?: number | null; loyaltySaved?: number | null;
-  items: { code: number; article: string | null; name: string; price: number; qty: number; total: number; productId: number | null; stock: number | null }[];
+  items: { code: number; article: string | null; name: string; price: number; qty: number; total: number; productId: number | null; stock: number | null; /** pieces other open orders hold; null = this order holds nothing */ other: number | null }[];
   history: { status: St; at: string; note: string | null; by: string | null }[];
   payments: Payment[]; payOn: boolean; payMsg?: string;
 }
@@ -52,6 +52,10 @@ const TX = {
   address: ['Адрес', 'Address'], when: ['День и время', 'Day and time'],
   comment: ['Комментарий покупателя', 'Customer comment'], callMe: ['Просит перезвонить', 'Asks for a call back'], lang: ['Язык сайта', 'Site language'],
   product: ['Товар', 'Product'], code: ['Код', 'Code'], price: ['Цена', 'Price'], stock: ['Остаток', 'Stock'],
+  other: ['в других заказах', 'in other orders'],
+  otherH: ['Столько штук отложено для других заказов «Новый» и «Подтверждён»', 'Pieces held for other "New" and "Confirmed" orders'],
+  holdH: ['Пока заказ «Новый» или «Подтверждён», его товары отложены: на сайте их больше никто не купит. Сначала проведите продажу в Access, потом поставьте «Отправлен» или «Выполнен». При «Отменён» товары сразу возвращаются в продажу.',
+    'While the order is "New" or "Confirmed", its products are held: nobody else can buy them on the site. Enter the sale in Access first, then set "Shipped" or "Done". "Cancelled" puts the products back on sale at once.'],
   history: ['История', 'History'], change: ['Изменить статус', 'Change status'], noteH: ['Комментарий к смене (виден только в админке)', 'Note for the change (admin only)'],
   staff: ['Заметка менеджера (только для админки)', 'Staff note (admin only)'], save: ['Сохранить', 'Save'], saved: ['Сохранено', 'Saved'],
   kind_checkout: ['Оформление', 'Checkout'], kind_oneclick: ['1 клик', '1 click'],
@@ -281,7 +285,7 @@ export function OrderPage() {
                 <td className="mono">{i.code ?? i.article ?? '—'}</td>
                 <td>{i.productId && isAdmin() ? <Link to={`/products/${i.productId}`}>{i.name}</Link> : i.name}</td>
                 <td className="num">{money(i.price)}</td><td className="num">{i.qty}</td><td className="num">{money(i.total)}</td>
-                <td className="num">{i.stock == null ? '—' : <span className={i.stock < i.qty ? 'tag bad' : ''}>{i.stock}</span>}</td>
+                <td className="num">{i.stock == null ? '—' : <><span className={i.stock - (i.other || 0) < i.qty ? 'tag bad' : ''}>{i.stock}</span>{i.other ? <><br /><small className="muted" title={tx('otherH')}>{tx('other')}: {i.other}</small></> : null}</>}</td>
               </tr>
             ))}
             {o.loyaltyPct ? <tr><td colSpan={4} className="num muted">{o.loyaltyTier} −{o.loyaltyPct}% ({document.documentElement.lang === 'en' ? 'customer status, already in prices' : 'статус клиента, уже в ценах'})</td>
@@ -298,6 +302,7 @@ export function OrderPage() {
           <div className="seg" style={{ flexWrap: 'wrap', marginBottom: 10 }}>
             {STS.map((s) => <button type="button" key={s} className={st === s ? 'on' : ''} onClick={() => setSt(s)}>{tx(`s_${s}`)}</button>)}
           </div>
+          {o.status === 'new' || o.status === 'confirmed' ? <p className="muted small" style={{ margin: '0 0 12px' }}>{tx('holdH')}</p> : null}
           <div className="ord-field">
             <span className="muted small">{tx('noteH')}</span>
             <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} />

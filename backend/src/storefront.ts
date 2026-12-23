@@ -19,7 +19,7 @@ import { identify } from './photos';
 import { autoOrder, autoShow } from './led-filters';
 import { facetMatch, facetValues, FILTER_ONLY, isShown, otherOf, SPEC_GROUPS, SPECS, SPEC_KEYS, specNum, specsOf } from './specs';
 import { aiSpecsOf, loadSpecEdits, specEditsOf } from './spec-edits';
-import { OLD_PRICE, ON_SALE, SELLABLE, SITE_PRICE, SPECIAL_ON } from './price';
+import { OLD_PRICE, ON_SALE, SELLABLE, SITE_PRICE, SPECIAL_ON, STOCK } from './price';
 import { dealsNow } from './deal';
 import { norm, search } from './search';
 import { categoryWarranty } from './warranty';
@@ -29,7 +29,7 @@ const MAX_LIMIT = 100; // configurator rows load a whole category
 const VISIBLE = SELLABLE;
 /** Orders re-price with SITE_PRICE too, so the cart, checkout and the bank charge all use the discounted price.
  *  With a discount, "oldPrice" = the base price (or a higher manual old price). */
-const PUBLIC_COLS = `p.id, p.external_id AS "code", p.name, p.slug AS "customSlug", p.unit, p.quantity, p.images, p.barcode,
+const PUBLIC_COLS = `p.id, p.external_id AS "code", p.name, p.slug AS "customSlug", p.unit, ${STOCK} AS quantity, p.images, p.barcode,
   p.web_description AS "description", p.seo_title AS "seoTitle", p.seo_description AS "seoDescription", p.weight, p.web, p.warranty,
   ${OLD_PRICE} AS "oldPrice", ${SPECIAL_ON} AS "special"`;
 
@@ -121,10 +121,10 @@ export class StorefrontController {
 
   /** Current ֏ price, name and stock of sellable products by Access code — the order endpoint re-prices the cart with it (never trusts the browser). */
   /** sale = already below its crossed-out price — such a product gets no customer-status discount (loyalty.ts). */
-  async orderLines(codes: number[]): Promise<{ code: number; name: string; quantity: number; price: number; sale: boolean }[]> {
+  async orderLines(codes: number[], db: { query: DataSource['query'] } = this.ds): Promise<{ code: number; name: string; quantity: number; price: number; sale: boolean }[]> {
     if (!codes.length) return [];
-    const rows = await this.ds.query(
-      `SELECT p.external_id AS code, p.name, p.quantity::float AS quantity, ${SITE_PRICE}::float AS price, ${ON_SALE} AS sale
+    const rows = await db.query(
+      `SELECT p.external_id AS code, p.name, ${STOCK}::float AS quantity, ${SITE_PRICE}::float AS price, ${ON_SALE} AS sale
        FROM products p WHERE ${VISIBLE} AND p.external_id = ANY($1::int[])`, [codes]);
     return rows.filter((r: { price: number | null }) => r.price && r.price > 0);
   }
@@ -231,7 +231,7 @@ export class StorefrontController {
       where.push(`EXISTS (SELECT 1 FROM product_site_categories x WHERE x.product_id = p.id AND x.site_category_id = ANY($${params.length}::int[]))`);
     }
     let rows: Row[] = (await this.ds.query(
-      `SELECT p.id, p.external_id AS code, p.name, ${SITE_PRICE} AS price, p.quantity::float AS quantity,
+      `SELECT p.id, p.external_id AS code, p.name, ${SITE_PRICE} AS price, ${STOCK}::float AS quantity,
          (jsonb_array_length(p.images) > 0) AS "hasImg", ${ON_SALE} AS sale
        FROM products p WHERE ${where.join(' AND ')}`, params))
       .map((r: Row) => ({ ...r, price: Number(r.price) }))
