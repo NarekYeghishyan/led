@@ -21,7 +21,7 @@ import { saveOrderWarranties } from './warranty';
 import type { Request } from 'express';
 import { JwtGuard } from './auth';
 import { fail, ip, limit, sessionOf } from './shop';
-import { parsePhone } from './phone';
+import { parsePhone, phoneKeySql } from './phone';
 import { StorefrontController } from './storefront';
 import { sendMail } from './mailer';
 import { TelegramService } from './telegram';
@@ -255,6 +255,12 @@ export class OrdersAdminController {
       FROM customer_orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE o.id = $1 AND o.source IN ${sources}`, [parseInt(id, 10) || 0]);
     if (!o) throw new NotFoundException();
     o.payOn = !!egwConfig();
+    // guest order: registered customers with the same phone or e-mail (super admin only; a hint, the order itself stays a guest order)
+    if (!o.customerId && req?.user?.role === 'admin') {
+      o.profiles = await this.ds.query(`SELECT c.id, COALESCE(NULLIF(c.name, ''), NULLIF(c.company, '')) AS name FROM customers c
+        WHERE ($1 <> '' AND ${phoneKeySql('c.phone')} = $1) OR ($2 <> '' AND lower(trim(c.email)) = $2)
+        ORDER BY c.last_login_at DESC NULLS LAST, c.id DESC LIMIT 5`, [parsePhone(o.phone)?.key || '', String(o.email || '').trim().toLowerCase()]);
+    }
     return o;
   }
 

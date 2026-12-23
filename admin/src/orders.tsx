@@ -23,7 +23,7 @@ interface Order extends Row {
   staffNote: string | null; shop: string | null; paid: boolean; loyaltyTier?: string | null; loyaltyPct?: number | null; loyaltySaved?: number | null;
   items: { code: number; article: string | null; name: string; price: number; qty: number; total: number; productId: number | null; stock: number | null }[];
   history: { status: St; at: string; note: string | null; by: string | null }[];
-  payments: Payment[]; payOn: boolean; payMsg?: string;
+  payments: Payment[]; payOn: boolean; payMsg?: string; /** guest order: customers with the same phone / e-mail (super admin only) */ profiles?: { id: number; name: string | null }[];
 }
 
 const TX = {
@@ -41,7 +41,8 @@ const TX = {
   num: ['Номер', 'Number'], date: ['Дата', 'Date'], client: ['Покупатель', 'Customer'], items: ['Шт.', 'Qty'], sum: ['Сумма', 'Total'],
   dl: ['Получение', 'Delivery'], pay: ['Оплата', 'Payment'], status: ['Статус', 'Status'], none: ['Заказов нет', 'No orders'],
   back: ['← Все заказы', '← All orders'], contact: ['Контакт', 'Contact'], company: ['Компания', 'Company'], tax: ['ИНН', 'Tax code'],
-  account: ['Аккаунт', 'Account'], guest: ['гость (без входа)', 'guest (not logged in)'], address: ['Адрес', 'Address'], when: ['День и время', 'Day and time'],
+  account: ['Аккаунт', 'Account'], guest: ['гость (без входа)', 'guest (not logged in)'], sameContact: ['профиль с этим телефоном или e-mail:', 'profile with this phone or e-mail:'],
+  noProfile: ['профиль не найден', 'no profile found'], address: ['Адрес', 'Address'], when: ['День и время', 'Day and time'],
   comment: ['Комментарий покупателя', 'Customer comment'], callMe: ['Просит перезвонить', 'Asks for a call back'], lang: ['Язык сайта', 'Site language'],
   product: ['Товар', 'Product'], code: ['Код', 'Code'], price: ['Цена', 'Price'], stock: ['Остаток', 'Stock'],
   history: ['История', 'History'], change: ['Изменить статус', 'Change status'], noteH: ['Комментарий к смене (виден только в админке)', 'Note for the change (admin only)'],
@@ -130,7 +131,7 @@ export function OrdersPage() {
               <tr key={o.id}>
                 <td data-label={tx('num')} className="title"><Link to={`/orders/${o.id}`}>{o.number}</Link>{o.kind ? <div className="muted small">{tx(`kind_${o.kind}`)}</div> : null}</td>
                 <td data-label={tx('date')} className="muted">{new Date(o.orderedAt).toLocaleString()}</td>
-                <td data-label={tx('client')}>{o.name || '—'}<div className="muted small">{[o.phone, o.company].filter(Boolean).join(' · ')}</div></td>
+                <td data-label={tx('client')}>{o.customerId && isAdmin() ? <Link to={`/customers/${o.customerId}`}>{o.name || `#${o.customerId}`}</Link> : o.name || '—'}<div className="muted small">{[o.phone, o.company].filter(Boolean).join(' · ')}</div></td>
                 <td data-label={tx('items')} className="num">{o.qty}</td>
                 <td data-label={tx('sum')} className="num">{money(o.total)}</td>
                 <td data-label={tx('dl')}>{o.delivery ? tx(`d_${o.delivery}`) : o.source === 'legacy' ? tx(o.shipping ? 'old_ship' : 'old_pick') : '—'}</td>
@@ -192,10 +193,10 @@ export function OrderPage() {
         <section className="card" style={{ padding: 16 }}>
           <h3 style={{ marginTop: 0 }}>{tx('contact')}</h3>
           <dl style={dl}>
-            {row('client', o.name || '—')}
+            {row('client', o.customerId && isAdmin() ? <Link to={`/customers/${o.customerId}`}>{o.name || `#${o.customerId}`}</Link> : o.name || '—')}
             {row('contact', <><a href={`tel:${o.phone}`}>{o.phone}</a>{o.email ? <> · <a href={`mailto:${o.email}`}>{o.email}</a></> : null}</>)}
             {row('company', o.company)}{row('tax', o.tax)}
-            {row('account', o.customerId ? !isAdmin() ? (o.customerName || `#${o.customerId}`) : <Link to={`/customers/${o.customerId}`}>{o.customerName || `#${o.customerId}`}</Link> : <span className="muted">{tx('guest')}</span>)}
+            {row('account', o.customerId ? !isAdmin() ? (o.customerName || `#${o.customerId}`) : <Link to={`/customers/${o.customerId}`}>{o.customerName || `#${o.customerId}`}</Link> : <span className="muted">{tx('guest')}{o.profiles ? o.profiles.length ? <> · {tx('sameContact')} {o.profiles.map((p, i) => <span key={p.id}>{i ? ', ' : ''}<Link to={`/customers/${p.id}`}>{p.name || `#${p.id}`}</Link></span>)}</> : <> · {tx('noProfile')}</> : null}</span>)}
             {row('callMe', o.callMe ? '✓' : '')}
             {row('lang', o.lang?.toUpperCase())}
           </dl>
