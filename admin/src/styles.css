@@ -936,21 +936,17 @@ a.db-k:hover { text-decoration: none; border-color: var(--accent); }
 .ph-act .ghost.danger:hover { background: #fdecec; }
 
 /* "Товар дня" (deal.tsx) */
-.dl-now { margin-bottom: 16px; border-left: 4px solid #ff6a00; }
-.dl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 0; font-size: 13px; }
+.dl-card { max-width: 760px; margin-bottom: 16px; }
+.dl-card.cu-form { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.dl-now { border-left: 4px solid #ff6a00; }
+.dl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 0; font-size: 14px; }
 .dl-row + .dl-row { border-top: 1px solid var(--line); }
-.dl-row img, .dl-noimg, .dl-res img { width: 36px; height: 36px; object-fit: contain; flex: none; }
-.dl-row.big { font-size: 15px; } .dl-row.big img { width: 72px; height: 72px; }
-.dl-n { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+.dl-row img, .dl-noimg, .dl-res img { width: 44px; height: 44px; object-fit: contain; flex: none; }
+.dl-n { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
 .dl-pr { white-space: nowrap; } .dl-pr s { color: var(--muted); }
-.dl-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
-.cu-form input.dl-q { width: 100%; box-sizing: border-box; }
+.dl-src { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; min-width: 0; } .dl-src legend { padding: 0; margin-bottom: 8px; font-size: 13px; color: var(--muted); }
+.dl-sub { padding-left: 26px; min-width: 0; }
+.cu-form input.dl-q { width: 100%; box-sizing: border-box; } .cu-form input.dl-cnt { width: 90px; }
 .dl-res { border: 1px solid var(--line); border-radius: 8px; margin-top: 4px; max-height: 300px; overflow: auto; }
 .dl-res button { display: flex; gap: 8px; align-items: center; width: 100%; text-align: left; }
 .dl-res span { min-width: 0; overflow-wrap: anywhere; }
-.dl-g > *, .dl-col > *, .dl-two > * { min-width: 0; }
-.dl-g .cu-form { grid-template-columns: minmax(0, 1fr); }
-.dl-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.dl-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.dl-g select { max-width: 100%; }
-@media (max-width: 900px) { .dl-g { grid-template-columns: minmax(0, 1fr); } }

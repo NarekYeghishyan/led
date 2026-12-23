@@ -1,131 +1,133 @@
 /**
- * "Товар дня" — product of the day (owner, 2026-12-23): every Armenian day one product is sold at Access «Диллерская цена2»
- * until midnight, with a countdown and a hot frame, first in its site categories. Admin "Товар дня" (deal-admin.ts, super admin).
+ * "Товар дня" — products of the day (owner, 2026-12-23): every Armenian day N products (1 by default) are sold at Access «Диллерская цена2»
+ * until midnight, with a countdown and a hot frame, first in their site categories. Admin "Товар дня" (deal-admin.ts, super admin).
+ * The owner wants only these settings: on / off, how many a day, minimum stock, and where from — all categories, chosen categories, or one product.
  *
- * - Price = «Диллерская цена2» (mirror_rows `Товары`; in the product's Access currency: dollars × latest `Курсы` rate) + `extra` %,
- *   rounded UP to 100 ֏. Taken once, when the day starts, so it doesn't move during the day.
+ * - Price = «Диллерская цена2» (mirror_rows `Товары`; in the product's Access currency: dollars × latest `Курсы` rate), rounded UP to 100 ֏.
+ *   Taken once, when the day starts, so it doesn't move during the day.
  * - It is put into products.special_now by DiscountsService.refresh (every minute and on every change), so the cart, orders, payment,
  *   the crossed-out price and "no status discount on sale items" work as for any special price. After midnight it goes back by itself.
- * - The dealer price itself is never sent to the site: only the resulting ֏ price of that one product.
- * - Choice: a product planned by hand for the day, else (auto on) a random one by the settings; catalog sections take turns.
- *   Sold out / hidden during the day → another one is chosen (auto on) or the deal ends.
- * Table `deals`: one active row per day; price null = planned for later. Settings: app_settings 'deal'. Off by default.
+ * - The dealer price itself is never sent to the site: only the resulting ֏ price of these products.
+ * - Random choice, built-in rules (not settings): on sale on the site, with a photo, no other discount, 5–40 % below the normal price (a bigger
+ *   gap is usually a typing error in Access); catalog sections take turns; first products not used in the last 30 days and from
+ *   10 000 ֏, then cheaper ones, then repeats. Minimum stock counts when a product is chosen (and when the settings are saved); a deal that sells
+ *   below it during the day stays. Sold out / hidden / out of the chosen categories during the day → another one.
+ * - One product: the same one every day while it is in stock and dealer price 2 is below its price; no 40 % limit (chosen by a person).
+ * Table `deals`: today's active rows = what is on now; the rest is history. Settings: app_settings 'deal'. Off by default.
  */
 import { DataSource } from 'typeorm';
-import { BASE_PRICE, ON_SALE, SELLABLE, SITE_PRICE, SPECIAL_ON } from './price';
+import { BASE_PRICE, SELLABLE, SPECIAL_ON } from './price';
 
 export const TODAY = `(now() AT TIME ZONE 'Asia/Yerevan')::date`;
-export interface DealSettings {
-  on: boolean; auto: boolean; first: boolean; photo: boolean;
-  /** % added to dealer price 2 */ extra: number;
-  /** the discount an automatic choice may have, % — `maxPct` keeps typing errors of the dealer price away */ minPct: number; maxPct: number;
-  /** site price limits ֏, 0 = none */ minPrice: number; maxPrice: number;
-  minQty: number; /** don't repeat a product within N days */ repeat: number; /** site categories, empty = all */ categoryIds: number[];
-}
+export const MAX_COUNT = 50;
+const MIN_PCT = 5, MAX_PCT = 40, GOOD_PRICE = 10_000, REPEAT_DAYS = 30;
+
+export type DealMode = 'all' | 'cats' | 'item';
+export interface DealSettings { on: boolean; /** products a day (mode 'item' = always 1) */ count: number; /** random choice: at least so many in stock */ minQty: number; mode: DealMode; categoryIds: number[]; /** Access code, mode 'item' */ code: number | null }
 export function cleanDeal(b: Record<string, unknown> | null | undefined): DealSettings {
   const o = b || {};
-  const n = (v: unknown, def: number, lo: number, hi: number) => { const x = v === null || v === undefined || v === '' ? NaN : Number(v); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : def; };
-  const minPct = Math.round(n(o.minPct, 10, 1, 90));
+  const int = (v: unknown) => { const x = Math.round(Number(v)); return Number.isFinite(x) && x > 0 && x < 2 ** 31 ? x : 0; };
   return {
-    on: o.on === true, auto: o.auto !== false, first: o.first !== false, photo: o.photo !== false,
-    extra: Math.round(n(o.extra, 0, 0, 50) * 10) / 10, minPct, maxPct: Math.max(minPct, Math.round(n(o.maxPct, 40, 1, 90))),
-    minPrice: Math.round(n(o.minPrice, 10_000, 0, 1e9)), maxPrice: Math.round(n(o.maxPrice, 0, 0, 1e9)),
-    minQty: Math.round(n(o.minQty, 1, 1, 1000)), repeat: Math.round(n(o.repeat, 30, 0, 365)),
-    categoryIds: [...new Set((Array.isArray(o.categoryIds) ? o.categoryIds : []).map(Number).filter((x) => Number.isInteger(x) && x > 0 && x < 2 ** 31))].slice(0, 200),
+    on: o.on === true, count: Math.min(MAX_COUNT, int(o.count) || 1), minQty: Math.min(1000, int(o.minQty) || 1), mode: o.mode === 'cats' || o.mode === 'item' ? o.mode : 'all',
+    categoryIds: [...new Set((Array.isArray(o.categoryIds) ? o.categoryIds : []).map(int).filter(Boolean))].slice(0, 300), code: int(o.code) || null,
   };
 }
 export const settingsOf = async (ds: DataSource) => cleanDeal((await ds.query(`SELECT data FROM app_settings WHERE key = 'deal'`))[0]?.data);
 
-/** FROM products p + dealer price 2 (d.usd = as in Access, d.price = ֏ deal price). $1 = extra %. */
+/** The product's price without the deal: base, its own / a rule's discount or its own special price — whichever is lowest (LEAST skips nulls). */
+const OTHER_PRICE = `LEAST(${BASE_PRICE}, CASE WHEN p.discount_pct > 0 THEN ROUND(${BASE_PRICE} * (100 - p.discount_pct) / 10000) * 100 END,
+  CASE WHEN p.special_price > 0 AND (p.promo_from IS NULL OR p.promo_from <= ${TODAY}) AND (p.promo_to IS NULL OR p.promo_to >= ${TODAY}) THEN p.special_price END)`;
+/** products p + d.price = dealer price 2 in ֏. */
 const FROM = `products p
   JOIN mirror_rows m ON m.tbl = 'Товары' AND m.key = p.external_id::text AND m.deleted_at IS NULL
   CROSS JOIN LATERAL (SELECT CASE WHEN jsonb_typeof(m.data->'Диллерская цена2') = 'number' THEN (m.data->>'Диллерская цена2')::numeric END AS d2) x
   CROSS JOIN LATERAL (SELECT CEIL(x.d2 * CASE p.currency_external_id WHEN 2 THEN 1 WHEN 1 THEN (
       SELECT (k.data->>'Курс')::numeric FROM mirror_rows k WHERE k.tbl = 'Курсы' AND k.deleted_at IS NULL AND k.data->>'КодВалюты' = '1' AND (k.data->>'Курс')::numeric > 0
-      ORDER BY (k.data->>'Дата')::timestamp DESC, k.key::int DESC LIMIT 1) END * (100 + $1::numeric) / 10000) * 100 AS price) d`;
+      ORDER BY (k.data->>'Дата')::timestamp DESC, k.key::int DESC LIMIT 1) END / 100) * 100 AS price) d`;
+/** Product p is in one of the categories $n (subcategories included); empty list = all. */
+const IN_CATS = (n: number) => `(cardinality($${n}::int[]) = 0 OR EXISTS (SELECT 1 FROM product_site_categories y WHERE y.product_id = p.id AND y.site_category_id IN (
+  WITH RECURSIVE t(id) AS (SELECT unnest($${n}::int[]) UNION SELECT c.id FROM site_categories c JOIN t ON c.parent_id = t.id) SELECT id FROM t)))`;
+const catsOf = (s: DealSettings) => (s.mode === 'cats' ? s.categoryIds : []);
 
 type Cand = { id: number; code: number; name: string; image: string | null; was: number; price: number; pct: number; quantity: number };
 const CAND = `p.id, p.external_id AS code, p.name, p.images->>0 AS image, ${BASE_PRICE}::float AS was, d.price::float AS price,
-  ROUND(100 * (1 - d.price / ${BASE_PRICE}))::int AS pct, p.quantity::float AS quantity`;
+  ROUND(100 * (1 - d.price / NULLIF(${BASE_PRICE}, 0)))::int AS pct, p.quantity::float AS quantity`;
 
-/** Products the automatic choice may take now. */
-export async function candidates(ds: DataSource, s: DealSettings): Promise<Cand[]> {
+/** Products the random choice may take now; `tier` 0 = first choice, 1 = cheap ones, 2 = had their day lately. */
+export async function candidates(ds: DataSource, s: DealSettings): Promise<(Cand & { tier: number })[]> {
   return ds.query(`
-    WITH RECURSIVE t(id) AS (SELECT unnest($2::int[]) UNION SELECT c.id FROM site_categories c JOIN t ON c.parent_id = t.id)
-    SELECT ${CAND} FROM ${FROM}
-    WHERE ${SELLABLE} AND d.price > 0 AND NOT ${ON_SALE}
-      AND 100 * (1 - d.price / ${BASE_PRICE}) BETWEEN $3 AND $4
-      AND ${BASE_PRICE} >= $5 AND ($6 = 0 OR ${BASE_PRICE} <= $6) AND p.quantity >= $7
-      AND (NOT $8::boolean OR jsonb_array_length(p.images) > 0)
-      AND EXISTS (SELECT 1 FROM product_site_categories y WHERE y.product_id = p.id AND (cardinality($2::int[]) = 0 OR y.site_category_id IN (SELECT id FROM t)))
-      AND NOT EXISTS (SELECT 1 FROM deals h WHERE h.product_id = p.id AND (h.day >= ${TODAY} OR h.day > ${TODAY} - $9::int))
-    ORDER BY p.external_id DESC`, [s.extra, s.categoryIds, s.minPct, s.maxPct, s.minPrice, s.maxPrice, s.minQty, s.photo, s.repeat]);
+    SELECT ${CAND}, CASE WHEN EXISTS (SELECT 1 FROM deals h WHERE h.product_id = p.id AND h.day > ${TODAY} - ${REPEAT_DAYS}) THEN 2 WHEN ${BASE_PRICE} < ${GOOD_PRICE} THEN 1 ELSE 0 END AS tier
+    FROM ${FROM}
+    WHERE ${SELLABLE} AND d.price > 0 AND 100 * (1 - d.price / ${BASE_PRICE}) BETWEEN ${MIN_PCT} AND ${MAX_PCT}
+      AND ${OTHER_PRICE} = ${BASE_PRICE} AND COALESCE(p.old_price, 0) <= ${BASE_PRICE}
+      AND jsonb_array_length(p.images) > 0 AND p.quantity >= $2 AND ${IN_CATS(1)}
+    ORDER BY p.external_id DESC`, [catsOf(s), s.minQty]);
 }
 
-/** Random product; the catalog section that hasn't had a deal for the longest time goes first. */
-export async function choose(ds: DataSource, s: DealSettings): Promise<Cand | null> {
-  const list = await candidates(ds, s);
-  if (!list.length) return null;
+/** Up to n random products; the catalog section that hasn't had a deal for the longest time goes first. */
+async function choose(ds: DataSource, s: DealSettings, n: number, skip: number[]): Promise<Cand[]> {
+  let list = (await candidates(ds, s)).filter((x) => !skip.includes(x.id));
+  if (!list.length) return [];
   const secs: { product_id: number; root: number; last: string | null }[] = await ds.query(`
     WITH RECURSIVE r(id, root) AS (SELECT id, id FROM site_categories WHERE parent_id IS NULL AND is_visible
       UNION ALL SELECT c.id, r.root FROM site_categories c JOIN r ON c.parent_id = r.id WHERE c.is_visible),
     pr AS (SELECT DISTINCT y.product_id, r.root FROM product_site_categories y JOIN r ON r.id = y.site_category_id),
-    l AS (SELECT pr.root, MAX(d.day)::text AS last FROM deals d JOIN pr ON pr.product_id = d.product_id WHERE d.price IS NOT NULL GROUP BY pr.root)
+    l AS (SELECT pr.root, MAX(d.day)::text AS last FROM deals d JOIN pr ON pr.product_id = d.product_id GROUP BY pr.root)
     SELECT pr.product_id, pr.root, l.last FROM pr LEFT JOIN l ON l.root = pr.root WHERE pr.product_id = ANY($1::int[])`, [list.map((x) => x.id)]);
-  if (!secs.length) return null; // only in hidden categories
-  const oldest = secs.map((x) => x.last || '').sort()[0];
-  const roots = [...new Set(secs.filter((x) => (x.last || '') === oldest).map((x) => x.root))];
-  const root = roots[Math.floor(Math.random() * roots.length)];
-  const ids = new Set(secs.filter((x) => x.root === root).map((x) => x.product_id));
-  const pool = list.filter((x) => ids.has(x.id));
-  return pool[Math.floor(Math.random() * pool.length)];
+  const root = new Map(secs.map((x) => [x.product_id, x.root])), used = new Map<number, string>();
+  for (const x of secs) used.set(x.root, x.last || '');
+  list = list.filter((x) => root.has(x.id)); // not only in hidden categories
+  const rnd = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+  const out: Cand[] = [];
+  while (out.length < n && list.length) {
+    const tier = Math.min(...list.map((x) => x.tier)), pool = list.filter((x) => x.tier === tier);
+    const roots = [...new Set(pool.map((x) => root.get(x.id)!))], oldest = roots.map((r) => used.get(r)!).sort()[0];
+    const r = rnd(roots.filter((x) => used.get(x) === oldest)), c = rnd(pool.filter((x) => root.get(x.id) === r));
+    out.push(c); list = list.filter((x) => x.id !== c.id); used.set(r, `9999-${String(out.length).padStart(3, '0')}`);
+  }
+  return out;
 }
 
-/** One product as a hand-picked deal: price and why it can't be one. */
-export async function check(ds: DataSource, s: DealSettings, code: number): Promise<(Cand & { site: number; sellable: boolean }) | null> {
-  const [r] = await ds.query(`SELECT ${CAND.replace(`d.price / ${BASE_PRICE}`, `d.price / NULLIF(${BASE_PRICE}, 0)`)}, 
-      (CASE WHEN p.id IN (SELECT product_id FROM deals WHERE active AND day = ${TODAY}) THEN ${BASE_PRICE} ELSE ${SITE_PRICE} END)::float AS site, (${SELLABLE}) AS sellable
-    FROM ${FROM} WHERE p.external_id = $2 AND p.deleted_at IS NULL`, [s.extra, code]);
+/** One product as the deal: price and why it can't be one. */
+export async function check(ds: DataSource, code: number): Promise<(Cand & { other: number; sellable: boolean }) | null> {
+  const [r] = await ds.query(`SELECT ${CAND}, (${OTHER_PRICE})::float AS other, (${SELLABLE}) AS sellable FROM ${FROM} WHERE p.external_id = $1 AND p.deleted_at IS NULL`, [code]);
   return r || null;
 }
 export const problem = (c: Awaited<ReturnType<typeof check>>) => (!c ? 'Товар с таким кодом не найден' : !c.sellable ? 'Товара сейчас нет на сайте (нет в наличии, скрыт или не в прайс-листе)'
-  : !(c.price > 0) ? 'В Access нет «Диллерская цена 2» для этого товара' : c.price >= c.site ? 'Диллерская цена 2 не ниже текущей цены на сайте' : null);
+  : !(c.price > 0) ? 'В Access нет «Диллерская цена 2» для этого товара' : c.price >= c.other ? 'Диллерская цена 2 не ниже текущей цены на сайте' : null);
 
-/**
- * Today's deal, choosing / starting it when needed. null = no deal now. Called by DiscountsService.refresh every minute.
- * Safe to run twice at once: one active row per day (unique index).
- */
-export async function ensureDeal(ds: DataSource): Promise<{ productId: number; price: number } | null> {
+/** Today's deals, choosing new ones where needed. Called by DiscountsService.refresh (every minute and on every save); one run at a time. */
+let queue: Promise<unknown> = Promise.resolve();
+export function ensureDeals(ds: DataSource): Promise<{ id: number; price: number }[]> {
+  const run = queue.then(() => ensure(ds));
+  queue = run.catch(() => undefined);
+  return run;
+}
+async function ensure(ds: DataSource): Promise<{ id: number; price: number }[]> {
   const s = await settingsOf(ds);
-  if (!s.on) return null;
-  const [cur] = await ds.query(`SELECT d.id, d.product_id, d.price::float AS price, p.external_id AS code, (${SELLABLE} AND (d.price IS NULL OR d.price < ${BASE_PRICE})) AS ok
-    FROM deals d JOIN products p ON p.id = d.product_id WHERE d.active AND d.day = ${TODAY}`);
-  if (cur?.ok) {
-    if (cur.price) return { productId: cur.product_id, price: cur.price };
-    const c = await check(ds, s, cur.code); // planned by hand: its day has come
-    if (!problem(c)) {
-      await ds.query(`UPDATE deals SET price = $2, was = $3 WHERE id = $1 AND price IS NULL`, [cur.id, c!.price, c!.was]);
-      return { productId: c!.id, price: c!.price };
-    }
+  if (!s.on) { await ds.query(`UPDATE deals SET active = false WHERE active AND day = ${TODAY}`); return []; } // on again → new random ones
+  const cur: { row: number; id: number; code: number; price: number; ok: boolean }[] = await ds.query(`
+    SELECT x.id AS row, p.id, p.external_id AS code, x.price::float AS price, (${SELLABLE} AND x.price < ${OTHER_PRICE} AND ${IN_CATS(1)}) AS ok
+    FROM deals x JOIN products p ON p.id = x.product_id WHERE x.active AND x.day = ${TODAY} ORDER BY x.id`, [catsOf(s)]);
+  const count = s.mode === 'item' ? 1 : s.count;
+  const keep = cur.filter((x) => x.ok && (s.mode !== 'item' || x.code === s.code)).slice(0, count);
+  const drop = cur.filter((x) => !keep.includes(x)).map((x) => x.row);
+  if (drop.length) await ds.query(`UPDATE deals SET active = false WHERE id = ANY($1::int[])`, [drop]);
+  let add: Cand[] = [];
+  if (keep.length < count) {
+    if (s.mode === 'item') { const c = s.code ? await check(ds, s.code) : null; if (c && !problem(c)) add = [c]; }
+    else add = await choose(ds, s, count - keep.length, cur.map((x) => x.id));
   }
-  if (cur) await ds.query(`UPDATE deals SET active = false WHERE id = $1`, [cur.id]); // sold out, hidden or no longer cheaper
-  if (!s.auto) return null;
-  return start(ds, await choose(ds, s), 'auto', null);
-}
-export async function start(ds: DataSource, c: Cand | null, source: 'auto' | 'manual', by: string | null) {
-  if (!c) return null;
-  const [r] = await ds.query(`INSERT INTO deals (day, product_id, price, was, source, by) VALUES (${TODAY}, $1, $2, $3, $4, $5)
-    ON CONFLICT (day) WHERE active DO NOTHING RETURNING id`, [c.id, c.price, c.was, source, by]);
-  if (r) return { productId: c.id, price: c.price };
-  const [x] = await ds.query(`SELECT product_id, price::float AS price FROM deals WHERE active AND day = ${TODAY} AND price IS NOT NULL`);
-  return x ? { productId: x.product_id, price: x.price } : null;
+  for (const c of add) {
+    await ds.query(`INSERT INTO deals (day, product_id, price, was, source) VALUES (${TODAY}, $1, $2, $3, $4) ON CONFLICT (day, product_id) WHERE active DO NOTHING`,
+      [c.id, c.price, c.was, s.mode === 'item' ? 'manual' : 'auto']);
+  }
+  return [...keep, ...add].map((x) => ({ id: x.id, price: x.price }));
 }
 
-/** For the storefront: the deal really in force now (its price is on the product), its end, and whether it goes first in lists. */
-export async function dealNow(ds: DataSource): Promise<{ id: number; until: string; first: boolean } | null> {
-  const [r] = await ds.query(`SELECT d.product_id AS id, ((d.day + 1)::timestamp AT TIME ZONE 'Asia/Yerevan') AS until,
-      COALESCE((SELECT data->>'first' FROM app_settings WHERE key = 'deal'), 'true') <> 'false' AS first
-    FROM deals d JOIN products p ON p.id = d.product_id
-    WHERE d.active AND d.day = ${TODAY} AND d.price IS NOT NULL AND ${SPECIAL_ON} AND p.special_now = d.price`);
-  return r ? { id: r.id, until: new Date(r.until).toISOString(), first: r.first } : null;
+/** For the storefront: the deals really in force now (their price is on the product) and their end. */
+export async function dealsNow(ds: DataSource): Promise<{ ids: Set<number>; until: string } | null> {
+  const r: { id: number; until: string }[] = await ds.query(`SELECT x.product_id AS id, ((x.day + 1)::timestamp AT TIME ZONE 'Asia/Yerevan') AS until
+    FROM deals x JOIN products p ON p.id = x.product_id WHERE x.active AND x.day = ${TODAY} AND ${SPECIAL_ON} AND p.special_now = x.price`);
+  return r.length ? { ids: new Set(r.map((x) => x.id)), until: new Date(r[0].until).toISOString() } : null;
 }

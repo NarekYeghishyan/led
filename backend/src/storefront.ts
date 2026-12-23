@@ -20,7 +20,7 @@ import { autoOrder, autoShow } from './led-filters';
 import { facetMatch, facetValues, FILTER_ONLY, isShown, otherOf, SPEC_GROUPS, SPECS, SPEC_KEYS, specNum, specsOf } from './specs';
 import { aiSpecsOf, loadSpecEdits, specEditsOf } from './spec-edits';
 import { OLD_PRICE, ON_SALE, SELLABLE, SITE_PRICE, SPECIAL_ON } from './price';
-import { dealNow } from './deal';
+import { dealsNow } from './deal';
 import { norm, search } from './search';
 import { categoryWarranty } from './warranty';
 
@@ -296,10 +296,9 @@ export class StorefrontController {
       name: (a, b) => a.name.localeCompare(b.name, 'ru'),
     };
     hit.sort(cmp[sort]);
-    // product of the day goes first in its categories (default order only; a search keeps its relevance order)
-    const deal = sort === 'default' && !score ? await dealNow(this.ds) : null;
-    const at = deal?.first ? hit.findIndex((r) => r.id === deal.id) : -1;
-    if (at > 0) hit.unshift(...hit.splice(at, 1));
+    // products of the day go first in their categories (default order only; a search keeps its relevance order)
+    const deal = sort === 'default' && !score ? await dealsNow(this.ds) : null;
+    if (deal) hit.sort((a, b) => Number(deal.ids.has(b.id)) - Number(deal.ids.has(a.id)));
     const pages = Math.max(1, Math.ceil(hit.length / limit));
     const slice = hit.slice((page - 1) * limit, page * limit);
 
@@ -428,11 +427,11 @@ export class StorefrontController {
       images: string[]; price: string; unit: string | null })[] = await this.ds.query(
       `SELECT ${PUBLIC_COLS}, ${SITE_PRICE} AS price FROM products p WHERE p.id = ANY($1::int[])`, [ids]);
     const byId = new Map(rows.map((r) => [r.id, r]));
-    const deal = await dealNow(this.ds);
+    const deal = await dealsNow(this.ds);
     await loadHyNames(this.ds);
     return ids.map((id) => byId.get(id)).filter((r): r is NonNullable<typeof r> => !!r).map((r) => ({
       code: r.code, slug: slugOf(r), name: r.name, nameHy: hyOf(r.code), nameEn: enOf(r.code), brand: brandOf(r.name), price: Number(r.price), unit: r.unit,
-      stock: stockOf(r.quantity), image: r.images?.[0] ?? null, images: (r.images || []).slice(0, 8), section: sectionOf(r.id), oldPrice: oldOf(r.oldPrice, Number(r.price)), special: !!r.special, ...(deal?.id === r.id ? { deal: deal.until } : {}),
+      stock: stockOf(r.quantity), image: r.images?.[0] ?? null, images: (r.images || []).slice(0, 8), section: sectionOf(r.id), oldPrice: oldOf(r.oldPrice, Number(r.price)), special: !!r.special, ...(deal?.ids.has(r.id) ? { deal: deal.until } : {}),
       specs: cardSpecs(r.name, allSpecs),
     }));
   }
@@ -576,7 +575,7 @@ export class StorefrontController {
       similar = await this.cards(ids.map((r) => r.id));
     }
 
-    const deal = await dealNow(this.ds);
+    const deal = await dealsNow(this.ds);
     const edit = specEditsOf(p.name) || {};
     /** product page rows that are not name specs: admin value wins, '' hides the row */
     const fix = (k: string, v: unknown) => (edit[k] !== undefined ? edit[k] || null : v ? String(v) : null);
@@ -586,7 +585,7 @@ export class StorefrontController {
       stock: stockOf(p.quantity), images: p.images || [], barcode: fix('_barcode', p.barcode),
       other: fix('_other', otherOf(p.name, specsOf(p.name))),
       description: p.description || null, seoTitle: p.seoTitle || null, seoDescription: p.seoDescription || null,
-      web: p.web || {}, oldPrice: oldOf(p.oldPrice, Number(p.price)), special: !!p.special, ...(deal?.id === p.id ? { deal: deal!.until } : {}),
+      web: p.web || {}, oldPrice: oldOf(p.oldPrice, Number(p.price)), special: !!p.special, ...(deal?.ids.has(p.id) ? { deal: deal.until } : {}),
       warranty: p.warranty ?? (await categoryWarranty(this.ds, p.id))?.months ?? null, // months, 0 = without, null = not set
       weight: fix('_weight', p.weight), section: best?.[0]?.slug ?? null,
       specs: Object.entries(specsOf(p.name)).filter(([k], _, l) => isShown(k, Object.fromEntries(l))).sort(([a], [b]) => SPEC_KEYS.indexOf(a) - SPEC_KEYS.indexOf(b)).map(([k, v]) => ({ k, v, names: SPECS[k].names, group: SPECS[k].group })), groups: SPEC_GROUPS, breadcrumb: best ? this.crumbs(best) : [], similar,
