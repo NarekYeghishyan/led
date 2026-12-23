@@ -963,3 +963,20 @@ a.db-k:hover { text-decoration: none; border-color: var(--accent); }
 .dl-res { border: 1px solid var(--line); border-radius: 8px; margin-top: 4px; max-height: 300px; overflow: auto; }
 .dl-res button { display: flex; gap: 8px; align-items: center; width: 100%; text-align: left; }
 .dl-res span { min-width: 0; overflow-wrap: anywhere; }
+
+/* ---- home page → ready builds: "how it works" */
+.hb-how { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+.hb-how summary { cursor: pointer; font-weight: 600; }
+.hb-how dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px 24px; margin: 12px 0 4px; }
+.hb-how dl > div { display: block; border: 0; padding: 0; }
+.hb-how dt { font-weight: 600; font-size: 13px; }
+.hb-how dd { margin: 2px 0 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.hb-how dl > .warn { border-left: 3px solid #e0a100; padding-left: 10px; }
+/* a part of an own build: type · photo · name · price · buttons; on phones the type gets its own line */
+.hb-part { display: flex; gap: 6px; align-items: center; }
+.hb-role { width: 118px; flex: none; } .hb-find { margin-left: 124px; }
+@media (max-width: 700px) { .hb-part { flex-wrap: wrap; } .hb-role { width: 100%; } .hb-find { margin-left: 0; } }
+/* home page cards never wider than the screen */
+.hm > .cu-form, .hm > .cu-form > * { min-width: 0; }
+.hm > .cu-form { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 1100px) { .hm, .hm .grid2 { grid-template-columns: minmax(0, 1fr); } }

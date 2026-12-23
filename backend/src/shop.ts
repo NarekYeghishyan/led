@@ -106,10 +106,11 @@ const SELF_EDIT: Record<string, string> = {
   bankinfo: 'bankinfo',
 };
 
-/** Registration: customer type → the fields it must fill in (as on old led.am), body key → column. The type itself gives no price and no status. */
+/** Registration: customer type → the fields it must fill in, body key → column (dealers the same ones as companies + the city, owner 23 Dec;
+ *  a dealer's name stays in `company`, as in the old led.am accounts). The type itself gives no price and no status. */
+const ORG_FIELDS = { taxcode: 'taxcode', bankinfo: 'bankinfo', lawAddress: 'law_address', factualAddress: 'factual_address' };
 const REG_FIELDS: Record<string, Record<string, string>> = {
-  consumer: {}, dealer: { company: 'company' },
-  corporate: { lawName: 'law_name', taxcode: 'taxcode', bankinfo: 'bankinfo', lawAddress: 'law_address', factualAddress: 'factual_address' },
+  consumer: {}, dealer: { lawName: 'company', ...ORG_FIELDS }, corporate: { lawName: 'law_name', ...ORG_FIELDS },
 };
 
 /** the site's location list (web/src/lib/auth.ts REGIONS): any other text from a form is dropped */
@@ -164,7 +165,7 @@ export class ShopController {
     const need = Object.prototype.hasOwnProperty.call(REG_FIELDS, type) ? REG_FIELDS[type] : null;
     if (!need) throw fail(HttpStatus.BAD_REQUEST, 'bad_type', 'Unknown customer type');
     const org = Object.entries(need).map(([key, col]) => [col, String(b[key] ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 300)] as const);
-    if (org.some(([col, v]) => col !== 'taxcode' && v.length < 3)) throw fail(HttpStatus.BAD_REQUEST, 'company_required', 'Fill in the company details');
+    if (org.some(([col, v]) => col !== 'taxcode' && v.length < 3) || (org.length && !city)) throw fail(HttpStatus.BAD_REQUEST, 'company_required', 'Fill in the company details');
     if (org.some(([col, v]) => col === 'taxcode' && !/^\d{8}$/.test(v))) throw fail(HttpStatus.BAD_REQUEST, 'bad_taxcode', 'Tax code: 8 digits');
     const [taken] = await this.ds.query(`SELECT id FROM customers c WHERE ${PHONE_KEY} = $1 LIMIT 1`, [p8]);
     const phoneTaken = () => fail(HttpStatus.CONFLICT, 'phone_taken', 'This phone number is already registered');

@@ -28,7 +28,12 @@ const KIND: Record<string, string> = {
   pro: 'топовый ПК: игры 4K, стриминг, монтаж видео, 3D; мощные CPU и видеокарта, 32 ГБ+ памяти, быстрый NVMe, качественный БП',
 };
 type Card = { code: number; name: string; price: number; specs?: { k: string; v: string }[] };
-type Check = { issues: { kind: string; key: string; ru: string; arg?: string }[]; missing: string[]; gone: unknown[]; price: number };
+type Issue = { kind: string; key: string; ru: string; arg?: string };
+type Check = {
+  issues: Issue[]; missing: string[]; gone: unknown[]; price: number;
+  /** only when asked with k + gone: is this own build on the home page now, and why not (web lib/builds.ts ownState) */
+  site?: { shown: boolean; why: 'gone' | 'noswap' | 'missing' | 'conflict' | null; roles: string[]; issues: Issue[] };
+};
 
 const log = new Logger('home-builds-ai');
 const self = () => `http://127.0.0.1:${Number(process.env.PORT) || 3000}/api`;
@@ -43,10 +48,12 @@ async function candidates(): Promise<Record<string, Card[]>> {
   return out;
 }
 
-export async function webCheck(parts: Record<string, number>): Promise<Check | null> {
+export const ROLE_NAMES: Record<string, string> = Object.fromEntries(Object.entries(ROLES).map(([k, r]) => [k, r.ru]));
+
+export async function webCheck(parts: Record<string, number>, own: { k?: string; gone?: string } = {}): Promise<Check | null> {
   const origin = process.env.WEB_ORIGIN;
   if (!origin) return null;
-  const qs = new URLSearchParams(Object.entries(parts).map(([k, v]) => [k, String(v)]));
+  const qs = new URLSearchParams(Object.entries({ ...parts, ...own }).map(([k, v]) => [k, String(v)]));
   const res = await fetch(`${origin}/build-check?${qs}`, { signal: AbortSignal.timeout(30000) }).catch(() => null);
   return res?.ok ? ((await res.json()) as Check) : null;
 }

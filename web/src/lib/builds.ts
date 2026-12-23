@@ -8,6 +8,8 @@
  * The admin can replace them with own builds ("Главная страница" → «Готовые сборки», home block `builds`): Access codes per part
  * role; a sold-out / hidden part either hides that build or is replaced by the automatic rule's part (`gone`). A build whose parts
  * conflict (lib/compat.ts) is never shown. checkBuild() = the same check for the admin (route /build-check).
+ * ownState() = one own build as the site shows it, or why it is hidden: used by the home page, the admin's build editor and the
+ * administrator's Telegram alert (backend admin-alerts.ts build_hidden), so all three always say the same.
  */
 import { getByCodes, getProducts, type BuildCfg, type L3, type ProductCard } from './api';
 import { check, fits, toPart, type Issue, type Part, type Sel } from './compat';
@@ -86,15 +88,17 @@ const LATER = ['nocool', 'nogpu']; // solved by a part picked after this one
 function ctx() {
   const lists = new Map<string, Promise<ProductCard[]>>();
   const full = new Map<number, ProductCard>();
+  const st = { failed: false }; // the API did not answer: "no such part" then says nothing about the stock
   return {
+    st,
     list(cat: string, q?: Record<string, string>) {
       const key = cat + JSON.stringify(q || {});
-      if (!lists.has(key)) lists.set(key, getProducts({ cat, sort: 'cheap', limit: 100, ...q }).then((r) => r.items).catch(() => []));
+      if (!lists.has(key)) lists.set(key, getProducts({ cat, sort: 'cheap', limit: 100, ...q }).then((r) => r.items).catch(() => { st.failed = true; return []; }));
       return lists.get(key)!;
     },
     async load(codes: number[]) {
       const need = [...new Set(codes)].filter((c) => !full.has(c)).slice(0, 100);
-      if (need.length) for (const p of await getByCodes(need, true).then((x) => x.items).catch(() => [] as ProductCard[])) full.set(p.code, p);
+      if (need.length) for (const p of await getByCodes(need, true).then((x) => x.items).catch(() => { st.failed = true; return [] as ProductCard[]; })) full.set(p.code, p);
     },
     card: (code: number) => full.get(code),
     /** part as the configurator sees it (needs all specs; the list cards carry only 5) */
@@ -142,8 +146,14 @@ async function autoBuilds(c: Ctx): Promise<Build[]> {
   return out;
 }
 
-/** one admin build: its in-stock parts; gone parts → automatic part or null (= hide); a conflict → null */
-async function ownBuild(c: Ctx, b: BuildCfg): Promise<Build | null> {
+/** why an own build is not on the site: a part sold out (`hide`) · sold out and no replacement (`auto`) · a required part not chosen · conflict */
+export type HiddenWhy = 'gone' | 'noswap' | 'missing' | 'conflict';
+export interface OwnState { build: Build | null; why: HiddenWhy | null; roles: Role[]; swapped: { role: Role; from: number; to: BuildPart }[]; issues: Issue[] }
+
+/** one admin build: its in-stock parts; gone parts → automatic part or hidden; a conflict → hidden */
+async function ownState(c: Ctx, b: Omit<BuildCfg, 'title'> & { title?: L3 }): Promise<OwnState> {
+  const swapped: OwnState['swapped'] = [];
+  const hidden = (why: HiddenWhy, roles: Role[], issues: Issue[] = []): OwnState => ({ build: null, why, roles, swapped: [], issues });
   const codes = ROLES.map((r) => b.parts[r]).filter((x): x is number => !!x);
   await c.load(codes);
   const parts: Record<string, BuildPart> = {};
@@ -157,30 +167,35 @@ async function ownBuild(c: Ctx, b: BuildCfg): Promise<Build | null> {
     sel[role] = c.part(role, p);
     parts[role] = toBP(role, p);
   }
+  if (gone.length && b.gone !== 'auto') return hidden('gone', gone);
   for (const role of gone) {
-    if (b.gone !== 'auto') return null;
     const p = await autoPick(c, b.k, role, sel);
-    if (!p) return null;
+    if (!p) return hidden('noswap', [role]);
     sel[role] = c.part(role, p);
     parts[role] = toBP(role, p);
+    swapped.push({ role, from: b.parts[role]!, to: parts[role] });
   }
-  if (REQUIRED.some((r) => !parts[r])) return null;
-  if (check(sel, {}).some((i) => i.kind === 'conflict')) return null;
-  return finish(b.k, parts, b.title);
+  const missing = REQUIRED.filter((r) => !parts[r]);
+  if (missing.length) return hidden('missing', missing);
+  const bad = check(sel, {}).filter((i) => i.kind === 'conflict');
+  if (bad.length) return hidden('conflict', [], bad);
+  return { build: finish(b.k, parts, b.title), why: null, roles: [], swapped, issues: [] };
 }
 
 export async function getBuilds(cfg?: { mode: 'auto' | 'manual'; items: BuildCfg[] } | null): Promise<Build[]> {
   const c = ctx();
   if (cfg?.mode === 'manual' && cfg.items.length) {
-    const own = await Promise.all(cfg.items.map((b) => ownBuild(c, b).catch(() => null)));
+    const own = await Promise.all(cfg.items.map((b) => ownState(c, b).then((s) => s.build).catch(() => null)));
     return own.filter((b): b is Build => !!b);
   }
   return autoBuilds(c);
 }
 
-/** for the admin (route /build-check): the parts of a build as the site sees them + the configurator's remarks */
-export async function checkBuild(codes: Partial<Record<string, number>>): Promise<{
+/** for the admin (route /build-check): the parts of a build as the site sees them + the configurator's remarks.
+ *  With `own` (look + "if a part sells out"): also `site` = what the home page does with this build now. `failed` = the API did not answer. */
+export async function checkBuild(codes: Partial<Record<string, number>>, own?: { k: Build['k']; gone: BuildCfg['gone'] }): Promise<{
   parts: (BuildPart & { ok: boolean })[]; gone: { role: string; code: number }[]; missing: string[]; issues: Issue[]; price: number; spec: string[];
+  site?: Omit<OwnState, 'build'> & { shown: boolean; price: number }; failed: boolean;
 }> {
   const c = ctx();
   await c.load(ROLES.map((r) => codes[r]).filter((x): x is number => !!x));
@@ -197,7 +212,12 @@ export async function checkBuild(codes: Partial<Record<string, number>>): Promis
   }
   const issues = check(sel, {});
   const arr = ROLES.flatMap((r) => (parts[r] ? [{ ...parts[r], ok: !issues.some((i) => i.kind === 'conflict' && i.row === r) }] : []));
-  return { parts: arr, gone, missing: REQUIRED.filter((r) => !parts[r]), issues, price: arr.reduce((s, p) => s + p.price, 0), spec: parts.cpu ? specOf(parts) : [] };
+  let site;
+  if (own) {
+    const { build, ...s } = await ownState(c, { ...own, parts: codes });
+    site = { ...s, shown: !!build, price: build?.price ?? 0 };
+  }
+  return { parts: arr, gone, missing: REQUIRED.filter((r) => !parts[r]), issues, price: arr.reduce((s, p) => s + p.price, 0), spec: parts.cpu ? specOf(parts) : [], ...(site ? { site } : {}), failed: c.st.failed };
 }
 
 /** the automatic builds as Access codes per role, so the admin can start from them */

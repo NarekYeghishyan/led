@@ -3,14 +3,14 @@
  * Behaviour of the forms inside the template HTML of the info / account pages (port of site-src/info_shared.html
  * LEDInfoForm + site-src/auth.html): validation (required, min length, e-mail, "repeat password"), then
  *  - login     → POST /api/shop/login → ?next= or the account
- *  - register  → POST /api/shop/register → account profile; the type switch (private / dealer / company) shows that type's own fields
+ *  - register  → POST /api/shop/register → account profile; dealers and companies also fill in the company fields and the city
  *  - forgot    → 3 steps: send code (resend timer) → code + new password (strength bar) → done (logged in)
  * Errors from the API are shown in the form's .au-err box. Logged-in visitors on login / registration go to the account.
  */
 import { contacts } from '@/lib/contacts';
 import { useEffect } from 'react';
 import { href, type Lang } from '@/lib/i18n';
-import { api, ApiError, cache, errHtml, loggedIn, type Me } from '@/lib/auth';
+import { api, ApiError, cache, errHtml, loggedIn, regionName, REGIONS, type Me } from '@/lib/auth';
 import { phoneValid, telFull } from '@/lib/phone';
 
 type Data = Record<string, string>;
@@ -35,16 +35,18 @@ function validate(f: HTMLFormElement): Data | null {
     if (bad || sameOk) x.classList.toggle('bad', bad);
     if (bad) ok = false;
   });
-  if (own && !ok) f.querySelector<HTMLInputElement>('input.bad:not(:disabled)')?.focus();
+  if (own && !ok) f.querySelector<HTMLElement>('input.bad:not(:disabled),select.bad:not(:disabled)')?.focus();
   return ok ? Object.fromEntries(new FormData(f) as unknown as Iterable<[string, string]>) : null;
 }
 
-/** Registration: the chosen customer type shows its own fields; the other types' fields are off, so they are neither checked nor sent. */
-function typeSwitch(f: HTMLFormElement) {
+/** Registration: a group of fields is shown for the customer types in its data-t; hidden ones are off, so they are neither checked nor sent.
+ *  The city list is the site's location list, the same as in the account profile. */
+function typeSwitch(f: HTMLFormElement, lang: Lang) {
+  f.querySelectorAll<HTMLSelectElement>('select[data-regions]').forEach((s) => { if (s.options.length < 2) s.append(...REGIONS.map((r) => new Option(regionName(r[0], lang), r[0]))); });
   const radios = [...f.querySelectorAll<HTMLInputElement>('.rg-tp input')];
   const show = () => {
     const type = radios.find((r) => r.checked)?.value || 'consumer';
-    f.querySelectorAll<HTMLElement>('.rg-g').forEach((g) => { g.hidden = g.dataset.t !== type; g.querySelectorAll('input').forEach((i) => { i.disabled = g.hidden; if (g.hidden) i.classList.remove('bad'); }); });
+    f.querySelectorAll<HTMLElement>('.rg-g').forEach((g) => { g.hidden = !(g.dataset.t || '').split(' ').includes(type); g.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input,select').forEach((i) => { i.disabled = g.hidden; if (g.hidden) i.classList.remove('bad'); }); });
   };
   const tax = f.querySelector<HTMLInputElement>('[name=taxcode]');
   const digits = () => { if (tax) tax.value = tax.value.replace(/\D/g, '').slice(0, 8); };
@@ -69,7 +71,7 @@ function bind(f: HTMLFormElement | null, lang: Lang, fn: (d: Data) => Promise<un
     try { await fn(d); } catch (x) { show(x); } finally { if (b) b.disabled = false; }
   };
   f.addEventListener('submit', on);
-  f.querySelectorAll('input').forEach((i) => i.addEventListener('input', () => i.classList.remove('bad')));
+  f.querySelectorAll('input,select').forEach((i) => i.addEventListener('input', () => i.classList.remove('bad')));
   return () => { f.removeEventListener('submit', on); delete f.dataset.bound; };
 }
 
@@ -88,7 +90,7 @@ export function InfoForms({ lang }: { lang: Lang }) {
     root.querySelectorAll<HTMLFormElement>('form[data-api=login]').forEach((f) => off.push(bind(f, lang, (d) =>
       api<Me>('/login', { method: 'POST', body: { login: d.login, password: d.password, remember: !!d.remember } })
         .then((u) => { cache(u); location.href = next(); }))));
-    root.querySelectorAll<HTMLFormElement>('form[data-api=register]').forEach((f) => off.push(typeSwitch(f), bind(f, lang, ({ re_password: _, ...d }) =>
+    root.querySelectorAll<HTMLFormElement>('form[data-api=register]').forEach((f) => off.push(typeSwitch(f, lang), bind(f, lang, ({ re_password: _, ...d }) =>
       api<Me>('/register', { method: 'POST', body: d })
         .then((u) => { cache(u); location.href = `${account}#profile`; }))));
 

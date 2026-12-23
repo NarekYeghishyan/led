@@ -11,6 +11,8 @@
  *  - web / admin / sync / db down and back up (2 failed checks in a row; "up" says how long it was down). api_start = API restarted.
  *    API itself down can't be told by the API: deploy/watchdog.sh (cron on the host) sends that with the same token (event api_down).
  *  - disk_low, sync_error (agent reports an error), order_waiting (new order untouched > 1 h), payment_review,
+ *    build_hidden (an own "ready build" of the home page is not shown: a part sold out, no replacement, conflict),
+ *    org_registered (a dealer or company registered on the site; company name and tax code only, the phone is on the customer card),
  *    admin_login_failed (≥ 5 wrong admin passwords in 15 min), admin_login_new_ip, ai_paused (AI photo queue paused: credit/off),
  *    daily (summary at 09:00 Yerevan).
  * Messages never contain customer phones/addresses, card data or tokens.
@@ -23,6 +25,7 @@ import { type AdminClaims, JwtGuard, requireAdmin } from './auth';
 import { agentState } from './sync';
 import { BASE_PRICE } from './price';
 import { PhotoBatchService } from './photo-batch';
+import { ROLE_NAMES, webCheck } from './site-builds';
 
 type Chat = { id: string; title: string };
 type Settings = { token?: string; botName?: string; enabled?: boolean; chats?: Chat[]; events?: Record<string, boolean>; dailyAt?: string };
@@ -33,6 +36,8 @@ type State = {
   orders?: number[]; pays?: number[];
   photoRev?: number[]; catRev?: number[]; // review ids already reported // order ids already reported (waiting / payment review)
   loginId?: number;                   // last login_log id looked at
+  regId?: number;                     // last customers.id looked at (dealer / company registrations)
+  builds?: Record<string, number>;    // hidden own build (look + setting + parts) → 0 seen once, 1 reported
   daily?: string;                     // last summary date (Yerevan)
   down?: Record<string, number>;      // component → down since (ms)
   last?: Record<string, number>;      // event → last sent (ms), for repeat limits
@@ -43,6 +48,7 @@ export const EVENTS: { key: string; group: string; on: boolean; ru: string; en: 
   { key: 'not_ready', group: 'catalog', on: true, ru: 'Новые товары в наличии, не готовые к показу (нет цены / прайс-листа / категории / фото / описания)', en: 'New in-stock products not ready for the site (no price / price list / category / photo / description)' },
   { key: 'photo_review', group: 'catalog', on: true, ru: 'AI нашёл фото, нужно подтвердить («Фото товаров (AI)» → на проверку)', en: 'AI found photos that need your confirmation (AI photos → review)' },
   { key: 'cat_review', group: 'catalog', on: true, ru: 'AI предложил категорию, нужно подтвердить («Привязка товаров» → AI на проверку)', en: 'AI suggested a category that needs your confirmation (Product placement → review)' },
+  { key: 'build_hidden', group: 'catalog', on: true, ru: 'Своя готовая сборка скрыта с главной (закончилась деталь, нет замены, детали несовместимы)', en: 'An own ready build is hidden from the home page (a part sold out, no replacement, parts conflict)' },
   { key: 'ai_paused', group: 'catalog', on: true, ru: 'AI-подбор фото остановлен (закончился баланс OpenAI или AI выключен)', en: 'AI photo queue paused (OpenAI credit ran out or AI is off)' },
   { key: 'api_down', group: 'system', on: true, ru: 'API (сервер сайта) не отвечает / снова работает — отправляет сторож на сервере', en: 'API (site backend) down / back — sent by the server watchdog' },
   { key: 'web', group: 'system', on: true, ru: 'Сайт (витрина) недоступен / снова работает', en: 'Storefront down / back up' },
@@ -54,6 +60,7 @@ export const EVENTS: { key: string; group: string; on: boolean; ru: string; en: 
   { key: 'disk_low', group: 'system', on: true, ru: 'Мало места на диске сервера (< 10 % или < 5 ГБ)', en: 'Low disk space on the server (< 10 % or < 5 GB)' },
   { key: 'order_waiting', group: 'orders', on: true, ru: 'Новый заказ ждёт больше 1 часа (никто не взял)', en: 'New order waiting over 1 hour' },
   { key: 'payment_review', group: 'orders', on: true, ru: 'Онлайн-оплата требует проверки (банк одобрил, но ответ не совпал)', en: 'Online payment needs a check (approved but mismatched)' },
+  { key: 'org_registered', group: 'customers', on: true, ru: 'На сайте зарегистрировался дилер или компания', en: 'A dealer or company registered on the site' },
   { key: 'admin_login_failed', group: 'security', on: true, ru: 'Много неверных паролей в админку (≥ 5 за 15 мин)', en: 'Many wrong admin passwords (≥ 5 in 15 min)' },
   { key: 'admin_login_new_ip', group: 'security', on: true, ru: 'Вход в админку с нового IP-адреса', en: 'Admin login from a new IP address' },
   { key: 'daily', group: 'report', on: true, ru: 'Сводка каждый день (время ниже): заказы и продажи за вчера, проблемы каталога', en: 'Daily summary (time below): yesterday\'s orders and sales, catalog gaps' },
@@ -205,7 +212,9 @@ export class AdminAlertsService implements OnApplicationBootstrap, OnApplication
       await this.disk(s);
       await this.notReady(s);
       await this.orders(s);
+      await this.registrations(s);
       await this.reviews(s);
+      await this.builds(s);
       await this.logins(s);
       if (this.photos.paused && this.due(`ai_paused:${this.photos.paused.slice(0, 40)}`, 24 * 60 * MIN))
         await this.send('ai_paused', `⏸ AI-подбор фото остановлен:\n${esc(this.photos.paused.slice(0, 300))}\n<a href="${site()}/admin/photo-batch">Фото товаров (AI)</a>`, s);
@@ -289,6 +298,51 @@ export class AdminAlertsService implements OnApplicationBootstrap, OnApplication
       (r) => `• <a href="${site()}/admin/products/${r.id}">#${r.code}</a> ${esc(String(r.name).slice(0, 60))}${r.cat ? ` → <i>${esc(r.cat)}</i>` : ''}${r.conf != null ? ` (${Math.round(Number(r.conf))} %)` : ''}`);
   }
 
+  /**
+   * Own ready builds («Главная страница» → «Готовые сборки») that the home page doesn't show now; the storefront itself says so (/build-check).
+   * Reported once per build after 2 checks in a row (a minute apart); again only after it was back or its parts were changed. The automatic
+   * builds and a home block that is switched off are not reported. Not delivered → tried again next minute.
+   */
+  private async builds(s: Settings) {
+    if (!this.on(s, 'build_hidden')) { this.st.builds = {}; return; } // switched on later → builds hidden at that moment are reported
+    type B = { k: string; gone: string; title?: { ru?: string; hy?: string; en?: string }; parts?: Record<string, number> };
+    const [r] = await this.ds.query(`SELECT data->'builds' AS b, COALESCE(data->'hide', '[]') ? 'build' AS off FROM site_blocks WHERE key = 'home'`);
+    const items: B[] = r && !r.off && r.b?.mode === 'manual' && Array.isArray(r.b.items) ? r.b.items : [];
+    const prev = this.st.builds || {}, next: Record<string, number> = {};
+    const fresh: { key: string; line: string }[] = [];
+    let shown = 0, unknown = 0, stock = false;
+    for (const [i, b] of items.entries()) {
+      const parts = b.parts || {}, key = JSON.stringify([b.k, b.gone, parts]);
+      const c = (await webCheck(parts, { k: b.k, gone: b.gone }).catch(() => null))?.site;
+      if (!c) { unknown++; if (key in prev) next[key] = prev[key]; continue; } // site or API doesn't answer: nothing is known about the build
+      if (c.shown) { shown++; continue; }
+      if (key in next) continue; // the same build twice
+      next[key] = prev[key] ?? 0;
+      if (prev[key] !== 0) continue;
+      const name = b.title?.ru || b.title?.hy || b.title?.en || { office: 'Офисный', gamer: 'Игровой', pro: 'Ультра' }[b.k] || b.k;
+      let why = c.why === 'missing' ? `не выбрано: ${c.roles.map((x) => ROLE_NAMES[x] || x).join(', ')}`
+        : `детали несовместимы: ${c.issues.map((x) => `${x.ru}${x.arg ? ` (${x.arg})` : ''}`).join('; ')}`;
+      if (c.why === 'gone' || c.why === 'noswap') {
+        stock = true;
+        const p: { id: number; code: number; name: string; qty: number }[] = await this.ds.query(
+          `SELECT id, external_id AS code, name, quantity::float AS qty FROM products WHERE external_id = ANY($1::int[]) AND deleted_at IS NULL`, [c.roles.map((x) => parts[x])]);
+        why = c.roles.map((x) => {
+          const q = p.find((y) => Number(y.code) === parts[x]);
+          return `${ROLE_NAMES[x] || x} ${q ? `<a href="${site()}/admin/products/${q.id}">#${q.code}</a> ${esc(q.name.slice(0, 70))}` : `#${parts[x]}`} — ${q && q.qty > 0 ? 'не продаётся на сайте' : 'нет в наличии'}`;
+        }).join('\n   ') + (c.why === 'noswap' ? '\n   подходящей замены в наличии нет' : '');
+      } else why = esc(why);
+      fresh.push({ key, line: `• <b>№${i + 1} «${esc(name)}»</b>\n   ${why}` });
+    }
+    if (fresh.length) {
+      const L = [fresh.length === 1 ? '🖥 <b>Готовая сборка скрыта с главной страницы</b>' : `🖥 <b>Готовые сборки скрыты с главной страницы: ${fresh.length}</b>`, '', ...fresh.map((x) => x.line), ''];
+      if (!shown && !unknown) L.push('Сейчас на главной не показывается ни одна сборка.');
+      if (stock) L.push('Когда деталь снова будет в продаже, сборка вернётся сама. Или выберите другую деталь.');
+      L.push(`<a href="${site()}/admin/home">Открыть «Готовые сборки»</a>`);
+      if (await this.send('build_hidden', L.join('\n'), s)) for (const x of fresh) next[x.key] = 1;
+    }
+    this.st.builds = next;
+  }
+
   private async orders(s: Settings) {
     const waiting: { id: number; number: string; total: number; at: string }[] = await this.ds.query(`
       SELECT id, number, total::float AS total, ordered_at AS at FROM customer_orders
@@ -311,6 +365,23 @@ export class AdminAlertsService implements OnApplicationBootstrap, OnApplication
       for (const o of newP) toldP.add(o.id);
     }
     this.st.pays = [...toldP].slice(-200);
+  }
+
+  /** Dealers and companies that registered on the site themselves (not the led.am import, not "+ Добавить покупателя"). */
+  private async registrations(s: Settings) {
+    const [{ max }] = await this.ds.query(`SELECT COALESCE(MAX(id), 0)::bigint AS max FROM customers`);
+    if (this.st.regId === undefined) { this.st.regId = Number(max); return; } // first run: old ones are not reported
+    const rows: { id: number; type: string; name: string | null; tax: string | null }[] = await this.ds.query(`
+      SELECT id, type, COALESCE(NULLIF(company, ''), NULLIF(law_name, '')) AS name, NULLIF(taxcode, '') AS tax FROM customers
+      WHERE id > $1 AND id <= $2 AND source = 'site' AND type IN ('dealer', 'corporate') AND registered_at > now() - interval '3 days' ORDER BY id`, [this.st.regId, max]);
+    if (rows.length) {
+      const L = [rows.length === 1 ? '🏢 <b>Новая регистрация на сайте</b>' : `🏢 <b>Новые регистрации на сайте: ${rows.length}</b>`, ''];
+      for (const r of rows.slice(0, 25)) L.push(`• ${r.type === 'dealer' ? 'Дилер' : 'Компания'}: <a href="${site()}/admin/customers/${r.id}">${esc((r.name || `#${r.id}`).slice(0, 100))}</a>${r.tax ? ` · ИНН ${esc(r.tax)}` : ''}`);
+      if (rows.length > 25) L.push(`… и ещё ${rows.length - 25}`);
+      L.push('', 'Тип клиент указал сам, скидки он не даёт. Телефон и статус — в карточке клиента.');
+      if (!(await this.send('org_registered', L.join('\n'), s)) && this.on(s, 'org_registered')) return; // not delivered → try again next minute
+    }
+    this.st.regId = Number(max);
   }
 
   private async logins(s: Settings) {

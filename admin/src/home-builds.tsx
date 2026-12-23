@@ -2,7 +2,8 @@
  * «Готовые сборки» card of the admin "Главная страница" (home block `builds`, backend site-blocks.ts cleanBuilds):
  * automatic (web lib/builds.ts name rules) or up to 4 own builds — a product per part role, picked by name / code in that role's category.
  * Every build is checked live by the storefront's configurator rules (web route /build-check): a build with a conflict is not shown on
- * the site. "✨ Предложить AI" (backend site-builds.ts) drafts a build from in-stock products; nothing is saved until "use" + Save.
+ * the site. The status under an own build is what the home page really does with it now (`site` of /build-check). HowItWorks = the rules in
+ * words for the administrator: keep it in step with web lib/builds.ts, the cart and orders.ts. "✨ Предложить AI" (backend site-builds.ts) drafts a build from in-stock products; nothing is saved until "use" + Save.
  */
 import { useEffect, useState } from 'react';
 import { api } from './api';
@@ -16,6 +17,8 @@ interface Card { code: number; name: string; price: number; image: string | null
 interface Check {
   parts: (Card & { role: Role; ok: boolean })[]; gone: { role: Role; code: number }[]; missing: Role[];
   issues: { row: string; kind: 'conflict' | 'warn' | 'ask'; key: string; arg?: string; ru: string; en: string }[]; price: number; spec: string[];
+  /** own build only: what the home page does with it now */
+  site?: { shown: boolean; why: 'gone' | 'noswap' | 'missing' | 'conflict' | null; roles: Role[]; swapped: { role: Role; from: number; to: Card }[]; price: number };
 }
 
 const ROLES: { r: Role; cat: string; need: boolean; n: [string, string] }[] = [
@@ -40,6 +43,10 @@ const TX = {
   find: ['Найти (название или код)…', 'Find (name or code)…'], none: ['— не выбрано —', '— none —'], opt: ['необязательно', 'optional'],
   total: ['Итого', 'Total'], okAll: ['✓ Совместимо, будет показана на сайте', '✓ Compatible, shown on the site'],
   conflict: ['✕ Конфликт — на сайте не показывается', '✕ Conflict — not shown on the site'], missing: ['Не выбрано (обязательно):', 'Not chosen (required):'],
+  shownNow: ['✓ Совместимо, показывается на сайте', '✓ Compatible, shown on the site'],
+  hidGone: ['✕ Сейчас скрыта на сайте: закончилась деталь. Когда она снова будет в наличии, сборка вернётся сама.', '✕ Hidden on the site now: a part sold out. The build comes back by itself when the part is in stock again.'],
+  hidSwap: ['✕ Сейчас скрыта на сайте: деталь закончилась, подходящей замены в наличии нет.', '✕ Hidden on the site now: a part sold out and there is no fitting replacement in stock.'],
+  goneL: ['Нет в наличии:', 'Not in stock:'], swapL: ['на сайте вместо', 'on the site instead of'],
   soldOut: ['нет в наличии / скрыт', 'not in stock / hidden'], checking: ['Проверка…', 'Checking…'],
   ai: ['✨ Предложить AI', '✨ Suggest with AI'], aiTitle: ['AI-подбор сборки', 'AI build suggestion'],
   aiNote: ['AI выбирает из товаров в наличии (передаются названия, характеристики и цены сайта), потом сайт проверяет совместимость. Ничего не сохраняется, пока вы не нажмёте «Использовать» и «Сохранить».', 'The AI picks from in-stock products (names, specs and site prices are sent), then the site checks compatibility. Nothing is saved until you press "Use" and Save.'],
@@ -50,8 +57,8 @@ const TX = {
 const E3: L3 = { hy: '', ru: '', en: '' };
 const money = (n: number) => `${n.toLocaleString('ru-RU')} ֏`;
 /** web route (Next.js, same domain): the build as the site sees it */
-const webCheck = async (parts: Partial<Record<Role, number>>): Promise<Check> => {
-  const qs = new URLSearchParams(Object.entries(parts).filter(([, v]) => v).map(([k, v]) => [k, String(v)]));
+const webCheck = async (parts: Partial<Record<Role, number>>, own?: { k: Kind; gone: BuildCfg['gone'] }): Promise<Check> => {
+  const qs = new URLSearchParams(Object.entries({ ...parts, ...own }).filter(([, v]) => v).map(([k, v]) => [k, String(v)]));
   const r = await fetch(`/build-check?${qs}`);
   if (!r.ok) throw new Error(`build-check ${r.status}`);
   return r.json();
@@ -69,6 +76,7 @@ export function BuildsCard({ v, set, lang }: { v: Builds; set: (v: Builds) => vo
   return (
     <section className="card cu-form" style={{ gridColumn: '1 / -1' }}>
       <h2>{tx('title')}</h2>
+      <HowItWorks L={L} />
       <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center' }}>
         <label className="check"><input type="radio" checked={v.mode === 'auto'} onChange={() => set({ ...v, mode: 'auto' })} /> {tx('auto')}</label>
         <label className="check"><input type="radio" checked={v.mode === 'manual'} onChange={() => set({ ...v, mode: 'manual' })} /> {tx('manual')}</label>
@@ -80,7 +88,7 @@ export function BuildsCard({ v, set, lang }: { v: Builds; set: (v: Builds) => vo
       </> : <>
         <p className="muted small">{tx('manualNote')}</p>
         {!items.length && autoB?.length ? <button type="button" className="ghost" onClick={() => setItems(autoB.map((b) => ({ k: b.k, title: { ...E3 }, gone: 'auto', parts: b.parts })))}>{tx('fromAuto')}</button> : null}
-        <div style={{ display: 'grid', gap: 14 }}>
+        <div style={{ display: 'grid', gap: 14, gridTemplateColumns: 'minmax(0, 1fr)' }}>
           {items.map((b, i) => (
             <BuildEditor key={i} b={b} n={i + 1} tx={tx} L={L} lang={lang}
               set={(x) => setItems(items.map((y, j) => (j === i ? x : y)))}
@@ -99,37 +107,65 @@ export function BuildsCard({ v, set, lang }: { v: Builds; set: (v: Builds) => vo
   );
 }
 
+const HOW: { t: [string, string]; d: [string, string]; warn?: true }[] = [
+  { t: ['На главной', 'Home page'], d: ['Показываются только детали в наличии, цена сборки — сумма их текущих цен. Продажа, внесённая в Access, доходит до сайта за 1–2 минуты.', 'Only parts in stock are shown, the price of a build is the sum of their current prices. A sale entered in Access reaches the site in 1–2 minutes.'] },
+  { t: ['Режим «Автоматически»', 'Automatic mode'], d: ['Вместо закончившейся детали сайт сам берёт другую подходящую. Если подходящей нет, эта сборка не показывается, пока деталь не появится.', 'The site takes another fitting part instead of the sold-out one. If there is none, that build is not shown until a part arrives.'] },
+  { t: ['Режим «Свои сборки»', 'Own builds'], d: ['Работает настройка «Если деталь закончилась» у каждой сборки. «Скрыть сборку»: сборка исчезает с главной и возвращается сама, когда деталь снова в наличии. «Заменить автоматически»: сайт временно ставит другую подходящую деталь, а если её нет, скрывает сборку. Сборка с несовместимыми деталями или без обязательной детали (*) тоже не показывается.', 'The setting "If a part sells out" of each build decides. "Hide the build": it leaves the home page and comes back by itself when the part is in stock again. "Replace automatically": the site uses another fitting part for the time being, and hides the build if there is none. A build with conflicting parts or without a required part (*) is not shown either.'] },
+  { t: ['Страница конфигуратора', 'Configurator page'], d: ['В списках только товары в наличии. Если деталь закончилась, пока у покупателя была открыта главная, её строка в конфигураторе будет пустой, и он выберет другую. Без обязательной детали сборку нельзя положить в корзину.', 'The lists have only products in stock. If a part sold out while the customer had the home page open, its row in the configurator is empty and they choose another one. A build without a required part can\'t be added to the cart.'] },
+  { t: ['Корзина и заказ', 'Cart and order'], d: ['Закончившуюся деталь заказать нельзя: она убирается из корзины с сообщением, и заказ с ней сайт не примет. Остальные детали сборки остаются в корзине.', 'A sold-out part can\'t be ordered: it is removed from the cart with a message, and the site refuses an order with it. The other parts of the build stay in the cart.'] },
+  { t: ['Количество не проверяется', 'Quantity is not checked'], warn: true, d: ['Если осталась 1 штука, сайт примет заказ и на 2 штуки, и от двух покупателей. Перед подтверждением заказа проверьте остаток в Access.', 'With 1 piece left the site still accepts an order for 2 pieces, or orders from two customers. Check the stock in Access before you confirm an order.'] },
+];
+/** the rules in words, open until the administrator closes it (remembered in this browser) */
+function HowItWorks({ L }: { L: 0 | 1 }) {
+  const KEY = 'led-builds-how';
+  return (
+    <details className="hb-how" open={localStorage.getItem(KEY) !== '0'} onToggle={(e) => localStorage.setItem(KEY, e.currentTarget.open ? '1' : '0')}>
+      <summary>{['Как это работает и что будет, если деталь закончилась', 'How it works and what happens when a part sells out'][L]}</summary>
+      <dl>
+        {HOW.map((x) => <div key={x.t[1]} className={x.warn ? 'warn' : ''}><dt>{x.t[L]}</dt><dd>{x.d[L]}</dd></div>)}
+        <div><dt>Telegram</dt><dd>{['Когда своя сборка скрыта с главной, администратору приходит сообщение с причиной. Включить или выключить:', 'When an own build is hidden from the home page, the administrator gets a message with the reason. Switch it on or off:'][L]}{' '}
+          <a href="/admin/telegram" target="_blank" rel="noreferrer">{['«Telegram» → «Уведомления администратору»', '"Telegram" → "Administrator alerts"'][L]}</a>.</dd></div>
+      </dl>
+    </details>
+  );
+}
+
 /** live check of a build: parts with photo / price, remarks, total */
-function BuildCheck({ title, parts, tx, lang }: { title?: string; parts: Partial<Record<Role, number>>; tx: (k: keyof typeof TX) => string; lang: 'ru' | 'en' }) {
+function BuildCheck({ title, parts, own, tx, lang }: { title?: string; own?: { k: Kind; gone: BuildCfg['gone'] }; parts: Partial<Record<Role, number>>; tx: (k: keyof typeof TX) => string; lang: 'ru' | 'en' }) {
   const [c, setC] = useState<Check | null>(null), [err, setErr] = useState('');
-  const key = JSON.stringify(parts);
+  const key = JSON.stringify([parts, own]);
   useEffect(() => {
     setErr('');
-    const tm = setTimeout(() => webCheck(parts).then(setC).catch((e) => setErr(e.message)), 350);
+    const tm = setTimeout(() => webCheck(parts, own).then(setC).catch((e) => setErr(e.message)), 350);
     return () => clearTimeout(tm);
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   if (err) return <div className="error small">{err}</div>;
   if (!c) return <p className="muted small">{tx('checking')}</p>;
-  const conflict = c.issues.some((i) => i.kind === 'conflict') || c.missing.length > 0;
+  const nm = (r: Role) => ROLES.find((x) => x.r === r)?.n[lang === 'ru' ? 0 : 1];
+  const conflict = c.site ? !c.site.shown : c.issues.some((i) => i.kind === 'conflict') || c.missing.length > 0;
+  const missing = c.missing.filter((m) => !c.gone.some((g) => g.role === m)); // sold out is not "not chosen"
+  const status = !c.site ? (conflict ? 'conflict' : 'okAll') : c.site.shown ? 'shownNow' : c.site.why === 'gone' ? 'hidGone' : c.site.why === 'noswap' ? 'hidSwap' : 'conflict';
   return (
-    <div style={{ border: '1px solid var(--line)', borderRadius: 12, padding: 12, display: 'grid', gap: 6, alignContent: 'start' }}>
+    <div style={{ border: '1px solid var(--line)', borderRadius: 12, padding: 12, display: 'grid', gap: 6, alignContent: 'start', gridTemplateColumns: 'minmax(0, 1fr)' }}>
       {title ? <b>{title}</b> : null}
       {title ? c.parts.map((p) => (
         <div key={p.code} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           {p.image ? <img src={p.image} alt="" style={{ width: 32, height: 32, objectFit: 'contain', flex: 'none' }} /> : <span style={{ width: 32 }} />}
-          <span className="small" style={{ flex: 1, minWidth: 0 }}>{ROLES.find((r) => r.r === p.role)?.n[lang === 'ru' ? 0 : 1]}: #{p.code} {p.name}</span>
+          <span className="small" style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{ROLES.find((r) => r.r === p.role)?.n[lang === 'ru' ? 0 : 1]}: #{p.code} {p.name}</span>
           <b className="small" style={{ whiteSpace: 'nowrap' }}>{money(p.price)}</b>
         </div>
       )) : null}
       {c.spec.filter(Boolean).length ? <span className="muted small">{c.spec.filter(Boolean).join(' · ')}</span> : null}
-      <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>{tx('total')}</span><b>{money(c.price)}</b></div>
-      {c.missing.length ? <span className="small error">{tx('missing')} {c.missing.map((m) => ROLES.find((r) => r.r === m)?.n[lang === 'ru' ? 0 : 1]).join(', ')}</span> : null}
+      <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>{tx('total')}</span><b>{money(c.site?.shown ? c.site.price : c.price)}</b></div>
+      {missing.length ? <span className="small error">{tx('missing')} {missing.map(nm).join(', ')}</span> : null}
+      {c.gone.length ? <span className="small error">{tx('goneL')} {c.gone.map((g) => `${nm(g.role)} #${g.code}`).join(', ')}</span> : null}
+      {c.site?.swapped.map((x) => <span key={x.role} className="small" style={{ color: '#b26a00' }}>⇄ {nm(x.role)}: #{x.to.code} {x.to.name} ({money(x.to.price)}) — {tx('swapL')} #{x.from}</span>)}
       {c.issues.map((i, j) => (
         <span key={j} className="small" style={{ color: i.kind === 'conflict' ? '#d33' : i.kind === 'warn' ? '#b26a00' : 'var(--muted, #667)' }}>
           {i.kind === 'conflict' ? '✕' : i.kind === 'warn' ? '⚠' : 'ℹ'} {lang === 'ru' ? i.ru : i.en}{i.arg ? ` (${i.arg})` : ''}
         </span>
       ))}
-      <b className="small" style={{ color: conflict ? '#d33' : '#1a8f4c' }}>{conflict ? tx('conflict') : tx('okAll')}</b>
+      <b className="small" style={{ color: conflict ? '#d33' : '#1a8f4c' }}>{tx(status)}</b>
     </div>
   );
 }
@@ -139,7 +175,7 @@ function BuildEditor({ b, n, set, onUp, onDown, onDel, tx, L, lang }: {
   tx: (k: keyof typeof TX) => string; L: 0 | 1; lang: 'ru' | 'en';
 }) {
   return (
-    <div style={{ border: '1px solid var(--line)', borderRadius: 14, padding: 14, display: 'grid', gap: 10 }}>
+    <div style={{ border: '1px solid var(--line)', borderRadius: 14, padding: 14, display: 'grid', gap: 10, gridTemplateColumns: 'minmax(0, 1fr)' }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         <b>#{n}</b>
         <label>{tx('style')} <select value={b.k} onChange={(e) => set({ ...b, k: e.target.value as Kind })}>
@@ -152,15 +188,15 @@ function BuildEditor({ b, n, set, onUp, onDown, onDel, tx, L, lang }: {
         <button type="button" className="ghost" onClick={onDel}>{tx('del')}</button>
       </div>
       <small className="muted">{tx('name')}</small>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 6 }}>
-        {(['hy', 'ru', 'en'] as const).map((l) => <input key={l} placeholder={l.toUpperCase()} maxLength={40} value={b.title[l]} onChange={(e) => set({ ...b, title: { ...b.title, [l]: e.target.value } })} />)}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
+        {(['hy', 'ru', 'en'] as const).map((l) => <input key={l} style={{ minWidth: 0 }} placeholder={l.toUpperCase()} maxLength={40} value={b.title[l]} onChange={(e) => set({ ...b, title: { ...b.title, [l]: e.target.value } })} />)}
       </div>
       <div className="grid2" style={{ alignItems: 'start' }}>
-        <div style={{ display: 'grid', gap: 6 }}>
+        <div style={{ display: 'grid', gap: 6, gridTemplateColumns: 'minmax(0, 1fr)' }}>
           {ROLES.map((r) => <PartRow key={r.r} role={r} code={b.parts[r.r]} tx={tx} L={L}
             set={(code) => { const parts = { ...b.parts }; if (code) parts[r.r] = code; else delete parts[r.r]; set({ ...b, parts }); }} />)}
         </div>
-        <BuildCheck parts={b.parts} tx={tx} lang={lang} />
+        <BuildCheck parts={b.parts} own={{ k: b.k, gone: b.gone }} tx={tx} lang={lang} />
       </div>
     </div>
   );
@@ -182,21 +218,21 @@ function PartRow({ role, code, set, tx, L }: { role: (typeof ROLES)[number]; cod
       .then((r) => setRes(r.items)).catch(() => setRes([])), 250);
     return () => clearTimeout(tm);
   }, [q, open, role.cat]);
-  const label = <b className="small" style={{ width: 118, flex: 'none' }}>{role.n[L]}{role.need ? ' *' : ''}</b>;
+  const label = <b className="small hb-role">{role.n[L]}{role.need ? ' *' : ''}</b>;
   return (
     <div style={{ display: 'grid', gap: 4 }}>
-      <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+      <div className="hb-part">
         {label}
         {code ? <>
           {card?.image ? <img src={card.image} alt="" style={{ width: 30, height: 30, objectFit: 'contain', flex: 'none' }} /> : null}
-          <span className={card === null ? 'small error' : 'small'} style={{ flex: 1, minWidth: 0 }}>#{code} {card ? card.name : card === null ? tx('soldOut') : '…'}</span>
+          <span className={card === null ? 'small error' : 'small'} style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>#{code} {card ? card.name : card === null ? tx('soldOut') : '…'}</span>
           {card ? <b className="small" style={{ whiteSpace: 'nowrap' }}>{money(card.price)}</b> : null}
           <button type="button" className="ghost" onClick={() => { setOpen(!open); setQ(''); }}>✎</button>
           <button type="button" className="ghost" onClick={() => set(undefined)}>×</button>
         </> : <button type="button" className="ghost small" style={{ flex: 1, textAlign: 'left' }} onClick={() => setOpen(!open)}>
           {tx('none')}{role.need ? '' : ` (${tx('opt')})`}</button>}
       </div>
-      {open ? <div style={{ marginLeft: 124 }}>
+      {open ? <div className="hb-find">
         <input autoFocus style={{ width: '100%', boxSizing: 'border-box' }} placeholder={tx('find')} value={q} onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); }} />
         <div style={{ border: '1px solid var(--line)', borderRadius: 8, marginTop: 4, maxHeight: 260, overflow: 'auto', background: 'var(--card, #fff)' }}>

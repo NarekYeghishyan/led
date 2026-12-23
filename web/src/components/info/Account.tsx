@@ -336,9 +336,8 @@ function ProfileForm({ lang, u, ti, t, tt, onSaved }: { lang: Lang; u: Me; ti: n
       </label>
       {F('address', t('street'), u.address, { ac: 'street-address' })}
       <label className="w">{t('type')}<input value={tt(TYPES[ti])} disabled readOnly /><small className="ac-hint">{t('typeH')}</small></label>
-      {ti === 1 ? F('company', t('company'), u.company, { w: true, ac: 'organization' }) : null}
-      {ti === 2 ? <>
-        {F('lawName', t('company'), u.lawName || u.company, { w: true, ac: 'organization' })}{F('taxcode', t('tax'), u.taxcode)}{F('bankinfo', t('bank'), u.bankinfo)}
+      {ti ? <>
+        {ti === 1 ? F('company', t('company'), u.company || u.lawName, { w: true, ac: 'organization' }) : F('lawName', t('company'), u.lawName || u.company, { w: true, ac: 'organization' })}{F('taxcode', t('tax'), u.taxcode)}{F('bankinfo', t('bank'), u.bankinfo)}
         {F('lawAddress', t('lawAdr'), u.lawAddress, { w: true })}{F('factualAddress', t('factAdr'), u.factualAddress, { w: true })}
       </> : null}
       <Err e={err} lang={lang} />

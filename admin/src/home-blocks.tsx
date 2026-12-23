@@ -101,7 +101,7 @@ export function HomeBlocksPage() {
       <p className="muted small">{tx('note')}{meta.updatedAt ? ` · ${tx('last')}: ${new Date(meta.updatedAt).toLocaleString(locale)}${meta.updatedBy ? ` (${meta.updatedBy})` : ''}` : ''}</p>
       {err && <div className="error">{err}</div>}
       {msg && <div className="success">{msg}</div>}
-      <div className="grid2">
+      <div className="grid2 hm">
         <section className="card cu-form">
           <h2>{tx('slides')}</h2>
           {modeSel(h.slides.mode, (m) => setH({ ...h, slides: { ...h.slides, mode: m } }))}
