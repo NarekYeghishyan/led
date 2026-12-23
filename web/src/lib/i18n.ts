@@ -72,6 +72,7 @@ const T = {
   filters: ['Ֆիլտրեր', 'Фильтры', 'Filters'],
   reset: ['Մաքրել', 'Сбросить', 'Reset'],
   saleOnly: ['Զեղչեր և հատուկ գներ', 'Скидки и спеццены', 'Discounts and special prices'],
+  dealDay: ['Օրվա ապրանք', 'Товар дня', 'Deal of the day'],
   specialPrice: ['Հատուկ գին', 'Специальная цена', 'Special price'],
   price: ['Գին, ֏', 'Цена, ֏', 'Price, ֏'],
   priceFrom: ['սկսած', 'от', 'from'],

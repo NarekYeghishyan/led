@@ -23,6 +23,8 @@ export interface ProductCard {
   oldPrice?: number | null;
   /** the admin's special price is in force (API since 2026-12-17) */
   special?: boolean;
+  /** product of the day: end of the deal, ISO time (only while it is in force) */
+  deal?: string;
 }
 export interface Crumb { slug: string; path: string; name: string[] }
 /** Spec filter from the API: key, label [ru, hy, en], values with counts (counts ignore the key's own selection). */
@@ -68,6 +70,8 @@ export interface ProductDetail {
   /** "Feature" row: name parts no spec took, or the admin's text; null = no row (API since 2026-12-10) */
   other?: string | null;
   breadcrumb: Crumb[]; similar: ProductCard[]; specs: Spec[];
+  /** product of the day: end of the deal, ISO time */
+  deal?: string;
   /** spec groups in order, names [ru, hy, en] + icon (admin "Характеристики" → Группы; API since 2026-12-15) */
   groups?: SpecGroupDef[];
   /** admin web texts per language: desc, title (SEO), meta (SEO description) */

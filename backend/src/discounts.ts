@@ -4,9 +4,9 @@
  * products of these brands inside these categories — plus a list of product codes (Access codes, always added).
  * Period = whole days in Armenian time, both ends included; empty = no limit. When it ends the price goes back by itself.
  * In force today (recomputed every minute and on every change), stored on the product, read by price.ts:
- *   products.special_now  = the product's own special price while its period lasts, else null
+ *   products.special_now  = today's "product of the day" price (deal.ts), else the product's own special price while its period lasts, else null
  *   products.discount_pct = the product's own discount while its period lasts, else the biggest rule covering it, else 0
- * Priority on the site: special price > own discount > rule. Every rule change → change_log (entity 'discount').
+ * Priority on the site: product of the day > special price > own discount > rule. Every rule change → change_log (entity 'discount').
  */
 import {
   BadRequestException, Body, Controller, Delete, Get, Injectable, Logger, NotFoundException, OnApplicationBootstrap,
@@ -18,6 +18,7 @@ import { JwtGuard } from './auth';
 import { revalidateSite } from './revalidate';
 import { BASE_PRICE, PCT_ON, SELLABLE, SPECIAL_ON } from './price';
 import { brandOf } from './storefront';
+import { ensureDeal } from './deal';
 import { loadSpecEdits } from './spec-edits';
 
 type Req = { user?: { email?: string } };
@@ -90,15 +91,16 @@ export class DiscountsService implements OnApplicationBootstrap, OnApplicationSh
       `SELECT pct::float AS pct, site_category_ids, brands, product_codes FROM discounts WHERE active AND ${inPeriod('date_from', 'date_to')}`);
     const best = new Map<number, number>();
     (await this.match(rules)).forEach((ids, i) => { for (const id of ids) best.set(id, Math.max(best.get(id) || 0, rules[i].pct)); });
+    const deal = await ensureDeal(this.ds); // product of the day (deal.ts): its price goes into special_now
     const rows = await this.ds.query(`
       WITH r AS (SELECT * FROM unnest($1::int[], $2::numeric[]) AS u(id, pct)),
       v AS (SELECT q.id,
           COALESCE(CASE WHEN ${inPeriod('q.promo_from', 'q.promo_to')} THEN q.own_discount END, r.pct, 0) AS pct,
-          CASE WHEN ${inPeriod('q.promo_from', 'q.promo_to')} THEN q.special_price END AS special
+          CASE WHEN q.id = $3::int THEN $4::numeric WHEN ${inPeriod('q.promo_from', 'q.promo_to')} THEN q.special_price END AS special
         FROM products q LEFT JOIN r ON r.id = q.id)
       UPDATE products p SET discount_pct = v.pct, special_now = v.special
       FROM v WHERE v.id = p.id AND (p.discount_pct IS DISTINCT FROM v.pct OR p.special_now IS DISTINCT FROM v.special)
-      RETURNING p.id`, [[...best.keys()], [...best.values()]]);
+      RETURNING p.id`, [[...best.keys()], [...best.values()], deal?.productId ?? null, deal?.price ?? null]);
     const n = Array.isArray(rows[0]) ? rows[0].length : rows.length;
     if (n) { this.log.log(`price changed on ${n} products`); revalidateSite(['products']); }
     return n;

@@ -10,8 +10,9 @@
  *     orders as completed, so 'received' counts too.
  * Tier = the highest tier whose `min` ≤ spent. A super admin can give a customer a tier by hand (customers.loyalty_tier,
  * optional end date loyalty_until): it is a floor — the customer gets the higher of the hand tier and the earned one.
- * Order (orders.ts): logged-in customer (not an admin "viewing as") → each line = min(site price, base price − tier %, rounded
- * to 100 ֏). Discounts don't stack: a product already cheaper by a sale keeps the sale price. Stored on the order
+ * Order (orders.ts): logged-in customer (not an admin "viewing as") → each line = site price − tier %, rounded to 100 ֏.
+ * A product on sale (discount from "Скидки", special price, crossed-out price) gets NO tier discount, even a bigger one
+ * (owner, 2026-12-23). Stored on the order
  * (loyalty_tier / loyalty_pct / loyalty_saved) so later setting changes don't touch old orders.
  */
 import { BadRequestException, Body, Controller, Get, Header, Injectable, NotFoundException, Param, Post, Put, Req, UseGuards } from '@nestjs/common';

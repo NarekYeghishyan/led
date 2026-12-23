@@ -6,7 +6,7 @@ import { swapPage } from './i18n';
  * Real ids: "p<Access code>". Step 6 moves this to real product ids + price/stock re-check from the API.
  */
 export type StoreKey = 'cart' | 'fav' | 'cmp';
-export interface StoreItem { id: string; t: string; img?: string; imgs?: string[]; spec?: string; p: number; q?: number; code?: number; url?: string }
+export interface StoreItem { id: string; t: string; img?: string; imgs?: string[]; spec?: string; p: number; q?: number; code?: number; url?: string; /** on sale now: no customer-status discount; undefined = not re-checked yet */ sale?: boolean }
 const K: Record<StoreKey, string> = { cart: 'led-cart', fav: 'led-fav', cmp: 'led-cmp' };
 
 export function get(k: StoreKey): StoreItem[] {
@@ -43,7 +43,7 @@ export function saveWish(body: { add?: number[]; remove?: number[] }) {
     .catch(() => {});
 }
 
-type Card = { code: number; slug: string; name: string; price: number; image: string | null; images?: string[]; section: string | null };
+type Card = { code: number; slug: string; name: string; price: number; oldPrice?: number | null; image: string | null; images?: string[]; section: string | null };
 
 /**
  * Once per page load: re-check cart / favourites / compare against the API (current price, name, photo; sold-out or hidden
@@ -81,7 +81,7 @@ export async function syncStore(url: (slug: string) => string) {
   const fresh = (x: StoreItem): StoreItem => {
     const c = cards.get(codeOf(x.id)!);
     if (!c) return x;
-    return { ...x, code: c.code, t: c.name, p: c.price, url: url(c.slug), img: c.image || x.img || `/img/placeholder/${c.section || 'default'}.svg`, imgs: c.images || x.imgs };
+    return { ...x, code: c.code, t: c.name, p: c.price, sale: !!c.oldPrice, url: url(c.slug), img: c.image || x.img || `/img/placeholder/${c.section || 'default'}.svg`, imgs: c.images || x.imgs };
   };
   for (const k of ['cart', 'fav', 'cmp'] as StoreKey[]) {
     const before = lists[k];

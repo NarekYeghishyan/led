@@ -7,6 +7,9 @@
  * real orders (step 10): checkout = /checkout, 1-click = components/orders/Orders.tsx.
  */
 import { UsdNote } from '@/components/UsdNote';
+import { MyPrice } from '@/components/MyPrice';
+import { StatusLine } from '../info/Loyalty';
+import { useQuote } from '@/lib/loyalty';
 import { mainPhone, show, tel } from '@/lib/contacts';
 import { useEffect, useRef, useState } from 'react';
 import { href, money, pick, specValue, swapPage, t, type Lang, type TKey } from '@/lib/i18n';
@@ -62,6 +65,7 @@ export function CartPage({ lang }: { lang: Lang }) {
   const v = useStore('cart');
   const fav = ids('fav', useStore('fav'));
   const [ship, setShip] = useState<Ship>('pick');
+  const quote = useQuote(v && v.map((x) => ({ code: codeOf(x.id), q: x.q || 1 })));
   if (!v) return <Head lang={lang} icon="cart" title={t(lang, 'cartH')} />;
   if (!v.length) return <><Head lang={lang} icon="cart" title={t(lang, 'cartH')} /><Empty lang={lang} icon="cart" h="emptyCart" p="emptyCartP" /></>;
   const n = v.reduce((s, x) => s + (x.q || 1), 0);
@@ -79,7 +83,7 @@ export function CartPage({ lang }: { lang: Lang }) {
   };
   return (
     <>
-      <Head lang={lang} icon="cart" title={t(lang, 'cartH')} sub={`${t(lang, 'itemsN', { n })} · ${money(goods)}`}
+      <Head lang={lang} icon="cart" title={t(lang, 'cartH')} sub={`${t(lang, 'itemsN', { n })} · ${money(quote?.total ?? goods)}`}
         tools={<div className="sp-steps"><span className="on"><i>1</i>{t(lang, 'cartH')}</span><b /><span><i>2</i>{t(lang, 'step2')}</span><b /><span><i>3</i>{t(lang, 'step3')}</span></div>} />
       <div className="sp-cart">
         <div>
@@ -104,7 +108,7 @@ export function CartPage({ lang }: { lang: Lang }) {
                     <button aria-label="−" onClick={() => qty(x.id, -1)}>−</button><span>{x.q || 1}</span><button aria-label="+" onClick={() => qty(x.id, 1)}>+</button>
                   </div>
                 </div>
-                <div className="sp-sum"><b>{money(x.p * (x.q || 1))}</b>{(x.q || 1) > 1 ? <small>{money(x.p)} {t(lang, 'each')}</small> : null}</div>
+                <div className="sp-sum"><b>{money(x.p * (x.q || 1))}</b>{(x.q || 1) > 1 ? <small>{money(x.p)} {t(lang, 'each')}</small> : null}<MyPrice lang={lang} rows={[{ p: x.p, sale: x.sale !== false, q: x.q }]} /></div>
               </div>
             ))}
           </div>
@@ -124,9 +128,10 @@ export function CartPage({ lang }: { lang: Lang }) {
         <aside className="sp-card sp-side">
           <h3>{t(lang, 'sumH')}</h3>
           <div className="sp-ln"><span>{t(lang, 'goodsN', { n })}</span><b>{money(goods)}</b></div>
+          <StatusLine lang={lang} quote={quote} guest={false} />
           <div className="sp-ln"><span>{t(lang, 'shipH')}</span><b>{ship === 'pick' ? t(lang, 'free') : t(lang, 'byManager')}</b></div>
-          <div className="sp-tot"><span>{t(lang, 'total')}</span><b>{money(goods)}</b></div>
-          <UsdNote lang={lang} amd={goods} />
+          <div className="sp-tot"><span>{t(lang, 'total')}</span><b>{money(quote?.total ?? goods)}</b></div>
+          <UsdNote lang={lang} amd={quote?.total ?? goods} />
           <button className="sp-b p big" onClick={go}>{t(lang, 'checkout')}</button>
           <button className="sp-b big" onClick={() => openOneClick(v, true)}>{t(lang, 'oneClick')}</button>
           <a className="sp-tel" href={tel(mainPhone())}><Icon name="call" />{show(mainPhone())}</a>
@@ -171,7 +176,7 @@ export function FavPage({ lang }: { lang: Lang }) {
             <h4>{x.t}</h4>
             {x.spec ? <div className="sp">{x.spec}</div> : null}
             <div className="pr">
-              <div><b>{money(x.p)}</b><UsdNote lang={lang} /></div>
+              <div><b>{money(x.p)}</b><MyPrice lang={lang} p={x.p} sale={x.sale !== false} /><UsdNote lang={lang} /></div>
               <button className={`add${cart.has(x.id) ? ' in' : ''}`} aria-label={t(lang, 'cartH')} title={t(lang, cart.has(x.id) ? 'inCart' : 'cartH')}
                 onClick={() => { if (cart.has(x.id)) location.href = href(lang, '/cart'); else { add('cart', x); toast(t(lang, 'addedCart'), t(lang, 'go'), href(lang, '/cart')); } }}>
                 <Icon name={cart.has(x.id) ? 'sp-check' : 'cart'} />
@@ -238,7 +243,7 @@ export function ComparePage({ lang }: { lang: Lang }) {
                     <a className="im" href={url(lang, x)}><img src={img(x)} alt={x.t} /></a>
                     <h4><a href={url(lang, x)}>{x.t}</a></h4>
                     <div className="row">
-                      <div><b>{money(x.p)}</b><UsdNote lang={lang} /></div>
+                      <div><b>{money(x.p)}</b><MyPrice lang={lang} p={x.p} sale={x.sale !== false} /><UsdNote lang={lang} /></div>
                       <button className={`add${cart.has(x.id) ? ' in' : ''}`} aria-label={t(lang, 'cartH')}
                         onClick={() => { if (cart.has(x.id)) location.href = href(lang, '/cart'); else { add('cart', x); toast(t(lang, 'addedCart'), t(lang, 'go'), href(lang, '/cart')); } }}>
                         <Icon name={cart.has(x.id) ? 'sp-check' : 'cart'} />

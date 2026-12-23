@@ -8,6 +8,8 @@
  * Removed from the template: demo parts, "cash price −3 %".
  */
 import { UsdNote } from '@/components/UsdNote';
+import { StatusLine } from '../info/Loyalty';
+import { useQuote } from '@/lib/loyalty';
 import { useEffect, useMemo, useState } from 'react';
 import { href, money, type Lang } from '@/lib/i18n';
 import { add, toast } from '@/lib/store';
@@ -68,6 +70,8 @@ export function Assembly({ lang, parts }: { lang: Lang; parts: Record<ListKey, P
     }
     return { sel: sl, qty: qt, chosen: ch, goods: g, need: needWatts(sl, qt), iss: check(sl, qt) };
   }, [st, parts]);
+
+  const quote = useQuote(chosen.map(([, x, q]) => ({ code: x.code, q }))); // logged-in customer with a status
 
   const inCase = sel.case?.p !== undefined; // case with a built-in PSU
   const must = (k: RowKey, r: boolean) => (k === 'psu' && inCase ? false : r || (k === 'gpu' && sel.cpu?.g === false));
@@ -134,8 +138,9 @@ export function Assembly({ lang, parts }: { lang: Lang; parts: Record<ListKey, P
             ? <ul>{chosen.map(([k, x, q]) => <li key={k}><span>{tx(k)}{q > 1 ? ` ×${q}` : ''}</span><b>{money(x.price * q)}</b></li>)}</ul>
             : <p className="asm-note">{tx('empty')}</p>}
           {chosen.length > 1 ? <div className={`asm-ok${bad ? ' bad' : iss.length ? ' ask' : ''}`}>{bad ? `⚠ ${tx('compBad')}` : iss.length ? `ℹ ${tx('compAsk')}` : `✓ ${tx('compOk')}`}</div> : null}
-          <div className="asm-tot"><span>{tx('total')}</span><b>{money(goods)}</b></div>
-          {goods ? <UsdNote lang={lang} amd={goods} /> : null}
+          {goods ? <StatusLine lang={lang} quote={quote} guest={false} /> : null}
+          <div className="asm-tot"><span>{tx('total')}</span><b>{money(goods ? quote?.total ?? goods : 0)}</b></div>
+          {goods ? <UsdNote lang={lang} amd={quote?.total ?? goods} /> : null}
           <p className="asm-note">{tx('note')}</p>
           {missing.length ? <p className="asm-need">{tx('miss')} {missing.map((r) => tx(r[0])).join(', ')}</p> : null}
           {!missing.length && bad ? <label className="asm-ovr"><input type="checkbox" checked={ovr} onChange={(e) => setOvr(e.target.checked)} /> <span>{tx('ovr')}</span></label> : null}

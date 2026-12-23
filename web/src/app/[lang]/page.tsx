@@ -65,7 +65,7 @@ export default async function Home({ params }: P) {
   const tx = (v: { hy?: string; ru?: string; en?: string } | undefined) => v?.[lang] || v?.hy || v?.ru || v?.en || '';
   const slideOf = (p: Card, tag: string): Slide => {
     const { title, spec } = splitName(p.name);
-    return { tag, title, spec, price: p.price, img: img(p), url: url(p), item: { id: `p${p.code}`, code: p.code, t: p.name, img: img(p), spec, p: p.price, url: url(p) } };
+    return { tag, title, spec, price: p.price, img: img(p), url: url(p), item: { id: `p${p.code}`, code: p.code, t: p.name, img: img(p), spec, p: p.price, sale: !!p.oldPrice, url: url(p) } };
   };
   // slider: the admin's hand-picked in-stock products, else the first product with a photo in each section (max 5)
   const sectionName = (p: Card) => { const c = cats.find((x) => x.s === p.section); return c ? pick(c.n, lang) : ''; };

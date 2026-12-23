@@ -5,6 +5,8 @@
  * - No fake data: no reviews, ratings, options or bundles until the store has them (docs/PROJECT_PLAN.md section 11).
  */
 import { UsdNote } from '@/components/UsdNote';
+import { DealTimer } from '@/components/DealTimer';
+import { MyPrice } from '@/components/MyPrice';
 import { intl, mainPhone, show, tel } from '@/lib/contacts';
 import type { Metadata } from 'next';
 import { brandSlug } from '@/lib/brands';
@@ -92,13 +94,13 @@ export default async function ProductPage({ params }: P) {
     { '@context': 'https://schema.org', '@type': 'Product', name: p.name, sku: String(p.code),
       ...(p.barcode ? { gtin: p.barcode } : {}), ...(p.brand ? { brand: { '@type': 'Brand', name: p.brand } } : {}),
       image: (p.images.length ? p.images : [placeholder]).map(abs), ...(desc ? { description: desc.slice(0, 5000) } : {}),
-      offers: { '@type': 'Offer', url: SITE + url, priceCurrency: 'AMD', price: String(p.price), availability: 'https://schema.org/InStock',
+      offers: { '@type': 'Offer', url: SITE + url, priceCurrency: 'AMD', price: String(p.price), ...(p.deal ? { priceValidUntil: p.deal } : {}), availability: 'https://schema.org/InStock',
         itemCondition: 'https://schema.org/NewCondition', seller: { '@type': 'Organization', name: 'LED Computers' },
         ...(p.warranty ? { warranty: { '@type': 'WarrantyPromise', durationOfWarranty: { '@type': 'QuantitativeValue', value: p.warranty, unitCode: 'MON' } } } : {}) } },
     { '@context': 'https://schema.org', '@type': 'BreadcrumbList',
       itemListElement: [...crumbs, { name: title, url }].map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, item: SITE + c.url })) },
   ];
-  const item = { id: `p${p.code}`, code: p.code, t: p.name, img: p.images[0] || placeholder, spec, p: p.price, url };
+  const item = { id: `p${p.code}`, code: p.code, t: p.name, img: p.images[0] || placeholder, spec, p: p.price, sale: !!p.oldPrice, url };
 
   return (
     <main className="wrap pdpage">
@@ -123,10 +125,12 @@ export default async function ProductPage({ params }: P) {
           <a href="#specs" className="allspec"><span>{t(lang, 'specsH')}</span><Icon name="arrow" /></a>
         </div>
 
-        <aside className="buy">
+        <aside className={`buy${p.deal ? ' dlx' : ''}`}>
           <div>
-            {p.special && p.oldPrice ? <span className="spec-pr">{t(lang, 'specialPrice')}</span> : null}
+            {p.deal ? <div className="dlx-box"><b>{t(lang, 'dealDay')}</b><DealTimer lang={lang} until={p.deal} big /></div>
+              : p.special && p.oldPrice ? <span className="spec-pr">{t(lang, 'specialPrice')}</span> : null}
             <div className="now"><b>{money(p.price)}</b>{p.oldPrice ? <><s>{money(p.oldPrice)}</s><em>−{Math.round((1 - p.price / p.oldPrice) * 100)}%</em></> : null}</div>
+            <MyPrice lang={lang} p={p.price} sale={!!p.oldPrice} note big />
             <UsdNote lang={lang} amd={p.price} />
             {credit.on && p.price >= credit.min ? (
               <details className="mo">

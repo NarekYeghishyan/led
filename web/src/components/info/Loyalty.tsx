@@ -12,10 +12,10 @@ const LI: Record<Lang, number> = { hy: 0, ru: 1, en: 2 };
 const T = {
   title: ['Իմ կարգավիճակը', 'Мой статус', 'My status'],
   none: ['Առանց կարգավիճակի', 'Без статуса', 'No status'],
-  disc: ['զեղչ բոլոր պատվերներին', 'скидка на все заказы', 'off every order'],
-  auto: ['Զեղչը կիրառվում է ինքնաշխատ, երբ պատվիրում եք մուտք գործած։ Ակցիաների հետ չի գումարվում՝ ստանում եք լավագույն գինը։',
-    'Скидка применяется сама, когда вы заказываете, войдя в кабинет. С акциями не суммируется — вы получаете лучшую цену.',
-    'Applied automatically when you order while logged in. Never stacks with sales — you get the best price.'],
+  disc: ['զեղչ պատվերներին', 'скидка на заказы', 'off your orders'],
+  auto: ['Զեղչը կիրառվում է ինքնաշխատ, երբ պատվիրում եք մուտք գործած։ Զեղչված և հատուկ գնով ապրանքների վրա չի գործում։',
+    'Скидка применяется сама, когда вы заказываете, войдя в кабинет. На товары со скидкой и спецценой не действует.',
+    'Applied automatically when you order while logged in. Does not apply to items on sale or with a special price.'],
   spent: ['Գնումներ վերջին', 'Покупки за последние', 'Purchases in the last'], mo: ['ամսում', 'мес.', 'months'],
   left: ['Մինչև', 'До статуса', 'To'], need: ['մնաց', 'осталось', 'left'],
   top: ['Դուք ունեք ամենաբարձր կարգավիճակը 🎉', 'У вас максимальный статус 🎉', 'You have the top status 🎉'],
@@ -23,6 +23,7 @@ const T = {
   how: ['Ինչպես է աշխատում', 'Как это работает', 'How it works'],
   from: ['գնումներ', 'покупки от', 'purchases from'],
   holder: ['ԱՆՈՒՆ', 'КЛИЕНТ', 'CUSTOMER'],
+  sale: ['Կարգավիճակի զեղչը չի գործում զեղչված ապրանքների վրա', 'Скидка по статусу не действует на товары со скидкой', 'The status discount does not apply to items on sale'],
   line: ['Կարգավիճակ', 'Статус', 'Status'],
   teaser: ['Մուտք գործեք և ստացեք մինչև {p}% զեղչ՝ որպես մշտական հաճախորդ', 'Войдите — постоянным клиентам скидка до {p}%', 'Log in — regular customers get up to {p}% off'],
   login: ['Մուտք', 'Войти', 'Log in'],
@@ -92,8 +93,10 @@ export function StatusLine({ lang, quote, guest }: { lang: Lang; quote: Quote | 
   const t = tr(lang);
   const [set, setSet] = useState<LoyaltySettings | null>(null);
   useEffect(() => { if (guest) loyaltySettings().then(setSet); }, [guest]);
-  if (quote?.status && quote.saved > 0) {
-    return <div className="sp-ln lyl"><span><i className={`lc-${quote.status.look}`} />{t('line')} {l3(quote.status.name, lang)} −{quote.status.pct}%</span><b>−{money(quote.saved)}</b></div>;
+  if (quote?.status) {
+    const sale = quote.lines.some((x) => x.sale) ? <p className="myp-n">{t('sale')}</p> : null;
+    if (!(quote.saved > 0)) return sale;
+    return <><div className="sp-ln lyl"><span><i className={`lc-${quote.status.look}`} />{t('line')} {l3(quote.status.name, lang)} −{quote.status.pct}%</span><b>−{money(quote.saved)}</b></div>{sale}</>;
   }
   if (guest && set?.on && set.tiers.length) {
     const p = Math.max(...set.tiers.map((x) => x.pct));

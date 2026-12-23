@@ -42,8 +42,8 @@ const oneOf = <T extends string>(v: unknown, list: readonly T[], def: T): T => (
 const fmt = (n: number) => `${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} ֏`;
 
 type Line = { code: number; name: string; price: number; qty: number; was?: number };
-/** Customer-status price of one line: min(site price, base − pct rounded to 100 ֏) — sales and status never stack. */
-const statusPrice = (price: number, base: number, pct: number) => (pct > 0 && base > 0 ? Math.min(price, Math.round((base * (100 - pct)) / 10000) * 100) : price);
+/** Customer-status price of one line: price − pct rounded to 100 ֏; a product on sale keeps its sale price (owner, 2026-12-23). Same in web/src/lib/loyalty.ts. */
+const statusPrice = (price: number, sale: boolean, pct: number) => (pct > 0 && !sale ? Math.min(price, Math.round((price * (100 - pct)) / 10000) * 100) : price);
 
 @Controller('shop/orders')
 export class OrdersPublicController {
@@ -64,8 +64,8 @@ export class OrdersPublicController {
     const st = await this.loyalty.discountFor(customerId).catch(() => null);
     const pct = st?.pct || 0;
     const lines: Line[] = rows.map((r) => {
-      const price = statusPrice(r.price, r.base, pct);
-      return { code: r.code, name: r.name, price, qty: want.get(r.code)!, ...(price < r.price ? { was: r.price } : {}) };
+      const price = statusPrice(r.price, r.sale, pct);
+      return { code: r.code, name: r.name, price, qty: want.get(r.code)!, ...(price < r.price ? { was: r.price } : {}), ...(r.sale ? { sale: true } : {}) };
     });
     const total = lines.reduce((s, x) => s + x.price * x.qty, 0);
     const saved = lines.reduce((s, x) => s + ((x.was ?? x.price) - x.price) * x.qty, 0);

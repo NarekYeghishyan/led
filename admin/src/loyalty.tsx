@@ -20,8 +20,8 @@ interface Status { on: boolean; spent: number; months: number; since: string; or
 
 const TX = {
   title: ['Статусы клиентов', 'Customer status'],
-  intro: ['Чем больше клиент покупает за период, тем выше его статус и скидка. Статус — виртуальная карта в личном кабинете; скидка применяется сама при заказе, когда клиент вошёл на сайт. Со скидками и спецценами не суммируется: клиент получает лучшую из двух цен.',
-    'The more a customer buys in the period, the higher their status and discount. The status is a virtual card in the account; the discount applies by itself to orders of a logged-in customer. It never stacks with sales: the customer gets the better of the two prices.'],
+  intro: ['Чем больше клиент покупает за период, тем выше его статус и скидка. Статус — виртуальная карта в личном кабинете; скидка применяется сама при заказе, когда клиент вошёл на сайт. На товары со скидкой или спецценой скидка по статусу не действует.',
+    'The more a customer buys in the period, the higher their status and discount. The status is a virtual card in the account; the discount applies by itself to orders of a logged-in customer. Products on sale or with a special price get no status discount.'],
   rules: ['Правила', 'Rules'], on: ['Программа включена', 'Programme is on'],
   months: ['Период подсчёта, месяцев', 'Counting period, months'],
   monthsN: ['Скользящий: последние N месяцев от сегодняшнего дня. Старые покупки «выходят» из суммы, статус может понизиться.', 'Rolling: the last N months from today. Old purchases drop out, the status can go down.'],
