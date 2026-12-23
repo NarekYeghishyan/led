@@ -78,6 +78,23 @@ export async function sessionOf(jwt: JwtService, ds: DataSource, req: Request) {
   return p;
 }
 
+/** The order's phone is a real number and not the account's one (the order was placed with another phone). */
+export const otherPhone = (order: unknown, account: unknown) => { const k = parsePhone(order)?.key; return !!k && k !== parsePhone(account)?.key; };
+
+/**
+ * Who may open one site order outside the admin (tracking, online payment): the customer it belongs to when logged in, whatever phone is
+ * written in it, or anyone who knows the order's phone or the phone of the account it belongs to (an order linked by hand often has another
+ * phone). `own` = by login; `pay` = may also pay (an admin "viewing as" the customer only looks). null → answer "not found".
+ */
+export async function orderAccess(jwt: JwtService, ds: DataSource, req: Request,
+  o: { customerId: number | null; phone: string | null; accountPhone: string | null }, phone: unknown): Promise<{ own: boolean; pay: boolean } | null> {
+  const s = o.customerId ? await sessionOf(jwt, ds, req) : null;
+  const own = !!s && s.sub === o.customerId;
+  const key = parsePhone(phone)?.key;
+  const byPhone = !!key && [o.phone, o.accountPhone].some((x) => parsePhone(x)?.key === key);
+  return own || byPhone ? { own, pay: byPhone || !s?.imp } : null;
+}
+
 const ME_COLS = `c.id, c.name, c.phone, c.email, c.login, c.city, c.country, c.address, c.postal_code AS "postalCode", c.type,
   c.company, c.law_name AS "lawName", c.law_address AS "lawAddress", c.factual_address AS "factualAddress", c.taxcode, c.bankinfo,
   c.addresses, c.source, c.registered_at AS "registeredAt", c.created_at AS "createdAt"`;
@@ -330,16 +347,17 @@ export class ShopController {
    * Order history. Items carry `code` (product page link; null = not in our product list), `onSale`, and `warranty`:
    * { months, until?, active? } from the term saved on the item when it was bought (warranty.ts). It starts on the day the order was completed
    * (site orders; no `until` before that) or on the order date (old led.am orders: they were never marked completed).
+   * `otherPhone` = the order was placed with another phone than the account's (contactPhone is shown next to it).
    */
   @Get('me/orders')
   @UseGuards(CustomerGuard)
   async orders(@Req() req: CustomerReq) {
     type Item = { months?: number | null; warranty?: { months: number; until?: string; active?: boolean } | null };
-    const orders: { status: string; warrantyFrom?: string | null; items: Item[] }[] = await this.ds.query(`
+    const orders: { status: string; warrantyFrom?: string | null; contactPhone: string | null; accountPhone?: string | null; otherPhone?: boolean; items: Item[] }[] = await this.ds.query(`
       SELECT o.id, o.legacy_id AS "legacyId", o.source, o.ordered_at AS "orderedAt", o.contact_person AS "contactPerson",
              o.contact_phone AS "contactPhone", o.city, o.address, o.total::float AS total, o.shipping,
              o.shipping_cost::float AS "shippingCost", o.currency, o.payment_type AS "paymentType", o.shop_address AS "shopAddress",
-             o.status, o.paid, o.number, o.kind, o.delivery,
+             o.status, o.paid, o.number, o.kind, o.delivery, (SELECT c.phone FROM customers c WHERE c.id = o.customer_id) AS "accountPhone",
              to_char((CASE WHEN o.source = 'site' THEN (SELECT MAX(e.at) FROM customer_order_events e WHERE e.order_id = o.id AND e.status = 'done' AND o.status = 'done')
                ELSE o.ordered_at END) AT TIME ZONE 'Asia/Yerevan', 'YYYY-MM-DD') AS "warrantyFrom",
              COALESCE((SELECT json_agg(json_build_object('article', i.article, 'name', COALESCE(i.name, p.name), 'price', i.price::float,
@@ -356,6 +374,8 @@ export class ShopController {
         delete i.months;
       }
       delete o.warrantyFrom;
+      o.otherPhone = otherPhone(o.contactPhone, o.accountPhone);
+      delete o.accountPhone;
     }
     return orders;
   }

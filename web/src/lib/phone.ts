@@ -15,6 +15,8 @@ export const loadPhoneLib = () => (lib ? Promise.resolve(lib) : (loading ??= Pro
 export const phoneLib = () => lib;
 
 export const DEFAULT_CC = 'AM';
+/** a stored number as text, without the library: "+37491123456" → "+374 91 123456"; other countries as stored */
+export const phoneText = (v: string | null | undefined) => (v || '').replace(/^\+374(\d{2})(\d{6})$/, '+374 $1 $2');
 const DEFAULT_CODE = '374';
 /** shown first in the country list */
 export const TOP = ['AM', 'RU', 'GE', 'US', 'FR', 'DE', 'UA', 'IR', 'AE', 'GB'];

@@ -83,10 +83,10 @@ export function DashboardPage() {
   if (d) {
     const o = d.orders, c = d.catalog, st = d.setup;
     if (o.new) items.push({ n: o.new, label: tx.newOrders, to: '/orders?status=new', tone: 'bad', icon: '🛒', sub: o.newOld ? `${o.newOld} ${tx.newOld}` : undefined });
-    if (d.pay.review) items.push({ n: d.pay.review, label: tx.payReview, to: '/orders', tone: 'bad', icon: '💳' });
+    if (d.pay.review) items.push({ n: d.pay.review, label: tx.payReview, to: '/orders?status=all', tone: 'bad', icon: '💳' });
     if (d.customers.adminFailed24 >= 3) items.push({ n: d.customers.adminFailed24, label: tx.adminFailed, to: '/staff', tone: 'bad', icon: '🔐' });
     if (o.confirmed) items.push({ n: o.confirmed, label: tx.confirmed, to: '/orders?status=confirmed', tone: 'warn', icon: '📦' });
-    if (d.pay.authorized) items.push({ n: d.pay.authorized, label: tx.payAuth, to: '/orders', tone: 'warn', icon: '🔒' });
+    if (d.pay.authorized) items.push({ n: d.pay.authorized, label: tx.payAuth, to: '/orders?status=all', tone: 'warn', icon: '🔒' });
     if (o.shipped) items.push({ n: o.shipped, label: tx.shipped, to: '/orders?status=shipped', tone: 'info', icon: '🚚' });
     if (c.photoReview) items.push({ n: c.photoReview, label: tx.photoReview, to: '/photo-batch?v=review', tone: 'info', icon: '🖼️' });
     if (c.catReview) items.push({ n: c.catReview, label: tx.catReview, to: '/product-categories', tone: 'info', icon: '🗂️' });
@@ -149,7 +149,7 @@ export function DashboardPage() {
             <Bars series={d.series} lang={lang} tx={tx} />
           </section>
           <section className="card db-work">
-            <div className="db-h"><h2>{tx.inWork}</h2><Link to="/orders" className="small">{tx.allOrders}</Link></div>
+            <div className="db-h"><h2>{tx.inWork}</h2><Link to="/orders?status=all" className="small">{tx.allOrders}</Link></div>
             {!d.recent.length && <p className="muted">{tx.noneInWork}</p>}
             <ul className="db-ol">
               {d.recent.map((o) => (

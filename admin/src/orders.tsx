@@ -1,6 +1,6 @@
 /**
  * Admin "Заказы" (/admin/orders, plan step 10; backend orders.ts): orders placed on the storefront (checkout and 1-click).
- * List with status tabs and search (number, name, phone, e-mail, company); card with contact, delivery, payment, items
+ * List with status tabs (opens on "new"; ?status=all = every status) and search (number, name, phone, e-mail, company); card with contact, delivery, payment, items
  * (link to the product card, current stock), history; status change with a note for the history, internal staff note.
  * Tab "Старые заказы led.am" (?src=legacy): orders imported from the old site, read-only (no status change).
  * A guest order can be put into a customer's account (order-link.tsx, super admin).
@@ -22,6 +22,7 @@ interface Payment { id: number; gwOrder: string; trtype: string; amount: number;
 interface Order extends Row, Omit<LinkOrder, 'id' | 'number' | 'customerId'> {
   lang: string; updatedAt: string | null; customerName: string | null; email: string | null; customerType: string | null; tax: string | null;
   region: string | null; city: string | null; address: string | null; day: string | null; slot: string | null; comment: string | null; callMe: boolean;
+  accountPhone?: string; // the profile's phone, only when it is not the one in the order
   staffNote: string | null; shop: string | null; paid: boolean; loyaltyTier?: string | null; loyaltyPct?: number | null; loyaltySaved?: number | null;
   items: { code: number; article: string | null; name: string; price: number; qty: number; total: number; productId: number | null; stock: number | null }[];
   history: { status: St; at: string; note: string | null; by: string | null }[];
@@ -41,8 +42,12 @@ const TX = {
   old_ship: ['Доставка', 'Delivery'], old_pick: ['Без доставки', 'No delivery'], readonly: ['Старый заказ led.am — только просмотр.', 'Old led.am order — view only.'],
   all: ['Все', 'All'], search: ['Номер, имя, телефон, e-mail, компания', 'Number, name, phone, e-mail, company'],
   num: ['Номер', 'Number'], date: ['Дата', 'Date'], client: ['Покупатель', 'Customer'], items: ['Шт.', 'Qty'], sum: ['Сумма', 'Total'],
-  dl: ['Получение', 'Delivery'], pay: ['Оплата', 'Payment'], status: ['Статус', 'Status'], none: ['Заказов нет', 'No orders'],
-  back: ['← Все заказы', '← All orders'], contact: ['Контакт', 'Contact'], company: ['Компания', 'Company'], tax: ['ИНН', 'Tax code'],
+  dl: ['Получение', 'Delivery'], pay: ['Оплата', 'Payment'], status: ['Статус', 'Status'], none: ['Заказов нет', 'No orders'], noneNew: ['Новых заказов нет', 'No new orders'],
+  back: ['← Заказы', '← Orders'], contact: ['Контакт', 'Contact'], company: ['Компания', 'Company'], tax: ['ИНН', 'Tax code'],
+  callHere: ['Указан в заказе — по этому заказу звоните сюда.', 'Given in the order — call this number about it.'],
+  accPhone: ['Телефон профиля другой:', 'The profile has another phone:'],
+  accPhoneH: ['Покупатель видит заказ в личном кабинете. Без входа статус открывается по номеру заказа и любому из двух телефонов.',
+    'The customer sees the order in their account. Without logging in, the status opens with the order number and either of the two phones.'],
   account: ['Аккаунт', 'Account'], guest: ['гость (без входа)', 'guest (not logged in)'],
   address: ['Адрес', 'Address'], when: ['День и время', 'Day and time'],
   comment: ['Комментарий покупателя', 'Customer comment'], callMe: ['Просит перезвонить', 'Asks for a call back'], lang: ['Язык сайта', 'Site language'],
@@ -93,12 +98,13 @@ function useTx() {
 export function OrdersPage() {
   const tx = useTx();
   const [sp, setSp] = useSearchParams();
-  const status = sp.get('status') || '', q = sp.get('q') || '', page = Number(sp.get('page')) || 1, src = sp.get('src') === 'legacy' ? 'legacy' : '';
+  const q = sp.get('q') || '', page = Number(sp.get('page')) || 1, src = sp.get('src') === 'legacy' ? 'legacy' : '';
+  const status = sp.get('status') || (src || q ? 'all' : 'new'); // the page opens on the new orders
   const [data, setData] = useState<{ items: Row[]; total: number; per: number; counts: Record<string, number>; legacyN: number } | null>(null);
   const [err, setErr] = useState('');
   const [qq, setQq] = useState(q);
   useEffect(() => {
-    const load = () => api<typeof data>(`/admin/orders?src=${src}&status=${status}&q=${encodeURIComponent(q)}&page=${page}`).then(setData).catch((e) => setErr(e.message));
+    const load = () => api<typeof data>(`/admin/orders?src=${src}&status=${status === 'all' ? '' : status}&q=${encodeURIComponent(q)}&page=${page}`).then(setData).catch((e) => setErr(e.message));
     load();
     const id = setInterval(load, 60_000); // new orders show up without reloading
     return () => clearInterval(id);
@@ -115,11 +121,12 @@ export function OrdersPage() {
       <p className="muted small">{tx(src ? 'noteOld' : 'note')}</p>
       <div className="filters">
         <div className="seg">
-          <button type="button" className={!status ? 'on' : ''} onClick={() => go({ status: '', page: '' })}>{tx('all')} {all ? `(${all})` : ''}</button>
+          <button type="button" className={status === 'all' ? 'on' : ''} onClick={() => go({ status: 'all', page: '' })}>{tx('all')} {all ? `(${all})` : ''}</button>
           {(src ? OLD_STS : STS).map((s) => <button type="button" key={s} className={status === s ? 'on' : ''} onClick={() => go({ status: s, page: '' })}>
             {tx(`s_${s}`)} {data?.counts[s] ? `(${data.counts[s]})` : ''}</button>)}
         </div>
-        <form onSubmit={(e) => { e.preventDefault(); go({ q: qq.trim(), page: '' }); }}>
+        {/* a search started on the "new" tab looks through all orders, or an older one would seem to be missing */}
+        <form onSubmit={(e) => { e.preventDefault(); go({ q: qq.trim(), page: '', ...(status === 'new' && qq.trim() ? { status: 'all' } : {}) }); }}>
           <input type="search" placeholder={tx('search')} value={qq} onChange={(e) => setQq(e.target.value)} style={{ minWidth: 280 }} />
         </form>
       </div>
@@ -141,7 +148,7 @@ export function OrdersPage() {
                 <td data-label={tx('status')}><span className={`tag ${tone(o.status)}`}>{tx(`s_${o.status}`)}</span></td>
               </tr>
             ))}
-            {data && !data.items.length && <tr><td colSpan={8} className="empty">{tx('none')}</td></tr>}
+            {data && !data.items.length && <tr><td colSpan={8} className="empty">{tx(status === 'new' ? 'noneNew' : 'none')}</td></tr>}
           </tbody>
         </table>
       </div>
@@ -196,9 +203,9 @@ export function OrderPage() {
           <h3 style={{ marginTop: 0 }}>{tx('contact')}</h3>
           <dl style={dl}>
             {row('client', o.customerId && isAdmin() ? <Link to={`/customers/${o.customerId}`}>{o.name || `#${o.customerId}`}</Link> : o.name || '—')}
-            {row('contact', <><a href={`tel:${o.phone}`}>{o.phone}</a>{o.email ? <> · <a href={`mailto:${o.email}`}>{o.email}</a></> : null}</>)}
+            {row('contact', <><a href={`tel:${o.phone}`}>{o.phone}</a>{o.email ? <> · <a href={`mailto:${o.email}`}>{o.email}</a></> : null}{o.accountPhone ? <span className="muted small" style={{ display: 'block' }}>{tx('callHere')}</span> : null}</>)}
             {row('company', o.company)}{row('tax', o.tax)}
-            {row('account', o.customerId ? !isAdmin() ? (o.customerName || `#${o.customerId}`) : <><Link to={`/customers/${o.customerId}`}>{o.customerName || `#${o.customerId}`}</Link><LinkedInfo order={o} onDone={setO} /></> : <span className="muted">{tx('guest')}</span>)}
+            {row('account', o.customerId ? !isAdmin() ? (o.customerName || `#${o.customerId}`) : <><Link to={`/customers/${o.customerId}`}>{o.customerName || `#${o.customerId}`}</Link>{o.accountPhone ? <span className="muted small" style={{ display: 'block' }}>{tx('accPhone')} <a href={`tel:${o.accountPhone}`}>{o.accountPhone}</a>{o.source === 'site' ? `. ${tx('accPhoneH')}` : ''}</span> : null}<LinkedInfo order={o} onDone={setO} /></> : <span className="muted">{tx('guest')}</span>)}
             {row('callMe', o.callMe ? '✓' : '')}
             {row('lang', o.lang?.toUpperCase())}
           </dl>

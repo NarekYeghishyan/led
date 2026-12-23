@@ -116,3 +116,29 @@ body.oc-lock{overflow:hidden}
 .co-chk{margin-bottom:14px}
 .co-chk a,.oc small a{text-decoration:none;text-underline-offset:3px}
 .co-chk a:hover,.oc small a:hover{text-decoration:underline}
+/* tracking when logged in: the account's orders; .tr-tel = the phone of an order placed with another number */
+.tr-app>.ip-card+.ip-card,.tr-res+.ip-card{margin-top:18px}
+.tr-app>.tr-res:first-child>.ip-card:first-child{margin-top:0}
+.tr-app{scroll-margin-top:calc(var(--hdr,120px) + 16px)}
+.tr-my{display:grid;gap:8px;margin-top:14px}
+.tr-mo{display:grid;grid-template-columns:minmax(0,1fr) auto auto minmax(96px,auto);gap:14px;align-items:center;width:100%;box-sizing:border-box;padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:#fff;font:inherit;font-size:14.5px;color:inherit;text-align:left;cursor:pointer;transition:border-color .2s,box-shadow .2s,background .2s}
+.tr-mo:hover{border-color:#BFD5F5;box-shadow:0 10px 22px rgba(20,104,220,.08)}
+.tr-mo.on{border-color:var(--blue-600);background:var(--blue-50)}
+.tr-mo .nm small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.tr-mo .tr-st{padding:4px 11px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.tr-mo .sm{text-align:right;white-space:nowrap}
+.tr-mo .ln{display:contents}.tr-mo .nm{order:1}.tr-mo .tr-tel,.tr-mo i{order:2}.tr-mo .tr-st{order:3}.tr-mo .sm{order:4}
+.tr-mo.on .tr-tel,.tr-mo.on .tr-st.s1{background:#fff}
+.tr-tel{display:inline-flex;align-items:center;gap:6px;width:max-content;max-width:100%;box-sizing:border-box;padding:3px 10px;border-radius:999px;background:#EEF2F7;color:#33415A;font-size:12.5px;font-weight:600;white-space:nowrap}
+.tr-tel svg.i.i{width:13px;height:13px;flex:none}
+.ac-oh .tr-tel{margin-top:5px}
+.tr-info small{grid-column:1/-1;margin-top:-3px;font-size:12.5px;color:var(--muted)}
+.tr-more{margin-top:12px;padding:0;border:0;background:none;font:inherit;font-size:14px;font-weight:600;color:var(--blue-600);cursor:pointer}
+.tr-oth{display:flex;align-items:center;gap:10px;width:100%;padding:0;border:0;background:none;font:inherit;font-size:15px;font-weight:600;color:inherit;text-align:left;cursor:pointer}
+.tr-oth svg{width:18px;height:18px;flex:none;color:var(--blue-600)}.tr-oth .chv{margin-left:auto;color:var(--muted);transition:transform .25s}.tr-oth.on .chv{transform:rotate(180deg)}
+.tr-oth.on+.tr-q{margin-top:16px}
+@media (max-width:760px){.tr-mo{grid-template-columns:minmax(0,1fr);gap:8px;padding:12px}
+ .tr-mo .ln{display:flex;justify-content:space-between;align-items:center;gap:10px}.tr-mo .nm{flex:none}.tr-mo .tr-st{min-width:0;white-space:normal;text-align:center}}
+.tr-pay .btn{border:0;font:inherit;font-weight:600;cursor:pointer}
+/* four Armenian step names don't fit here: only the current one, the history below has the rest */
+@media (max-width:380px){.tr-steps div:not(.cur) b{display:none}}

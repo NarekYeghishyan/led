@@ -27,6 +27,7 @@
 import {
   BadRequestException, Body, Controller, Get, Header, HttpCode, HttpStatus, Injectable, Logger, NotFoundException, Param, Post, Query, Req, Res, UseGuards,
 } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import type { Request, Response } from 'express';
@@ -34,8 +35,7 @@ import { createHmac, createPrivateKey, createPublicKey, sign as rsaSign, verify 
 import { readFileSync } from 'fs';
 import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
 import { type AdminClaims, JwtGuard, requireAdmin } from './auth';
-import { fail, ip, limit } from './shop';
-import { parsePhone } from './phone';
+import { fail, ip, limit, orderAccess } from './shop';
 import { sendMail } from './mailer';
 import { TelegramService } from './telegram';
 
@@ -361,18 +361,18 @@ const prefix = (lang?: string | null) => (lang === 'ru' ? '/ru' : lang === 'en' 
 
 @Controller('shop/pay')
 export class PaymentsPublicController {
-  constructor(@InjectDataSource() private ds: DataSource, private pay: PaymentService) {}
+  constructor(@InjectDataSource() private ds: DataSource, private pay: PaymentService, private jwt: JwtService) {}
 
   @Get('config')
   @Header('Cache-Control', 'public, max-age=60')
   config() { return { online: this.pay.enabled() }; }
 
-  /** POST { n, k } or { n, phone }, + browser → { url, fields }: a new payment attempt for an unpaid online order. */
+  /** POST { n, k } or { n, phone } (a logged-in customer's own order: { n }), + browser → { url, fields }: a new payment attempt for an unpaid online order. */
   @Post('start')
   @Header('Cache-Control', 'no-store')
   async start(@Body() b: { n?: string; k?: string; phone?: string; browser?: unknown }, @Req() req: Request) {
     limit(`paystart:${ip(req)}`, 20, 3600_000);
-    const o = await this.find(b?.n, b?.k, b?.phone);
+    const o = await this.find(b?.n, b?.k, { phone: b?.phone, req });
     return this.pay.start(o.id, req, b?.browser);
   }
 
@@ -388,13 +388,13 @@ export class PaymentsPublicController {
       canPay: o.pay === 'online' && ['pending', 'failed'].includes(o.payStatus) && ['new', 'confirmed'].includes(o.status) && this.pay.enabled() };
   }
 
-  private async find(n: unknown, k: unknown, phone?: unknown) {
+  private async find(n: unknown, k: unknown, who?: { phone: unknown; req: Request }) {
     const num = String(n || '').trim().toUpperCase().replace(/^(LED-?)?/, 'LED-');
     if (!/^LED-\d{4,9}$/.test(num)) throw new NotFoundException({ statusCode: 404, code: 'not_found', message: 'Order not found' });
-    const [o] = await this.ds.query(`SELECT id, number, status, payment_type AS pay, pay_status AS "payStatus", total::float AS total, contact_phone AS phone
-      FROM customer_orders WHERE source = 'site' AND number = $1`, [num]);
-    const pk = phone ? parsePhone(phone)?.key : '';
-    if (!o || !(PaymentService.keyOk(num, k) || (pk && parsePhone(o.phone)?.key === pk))) throw new NotFoundException({ statusCode: 404, code: 'not_found', message: 'Order not found' });
+    const [o] = await this.ds.query(`SELECT o.id, o.number, o.status, o.payment_type AS pay, o.pay_status AS "payStatus", o.total::float AS total,
+      o.contact_phone AS phone, o.customer_id AS "customerId", c.phone AS "accountPhone"
+      FROM customer_orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE o.source = 'site' AND o.number = $1`, [num]);
+    if (!o || !(PaymentService.keyOk(num, k) || (who && (await orderAccess(this.jwt, this.ds, who.req, o, who.phone))?.pay))) throw new NotFoundException({ statusCode: 404, code: 'not_found', message: 'Order not found' });
     return o as { id: number; number: string; status: string; pay: string; payStatus: string; total: number };
   }
 

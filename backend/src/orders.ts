@@ -3,8 +3,9 @@
  *   POST /api/shop/orders               checkout or 1-click; guests allowed, linked to the customer when logged in.
  *                                       Prices, names and stock are taken from the DB (StorefrontController.orderLines),
  *                                       never from the browser; only in-stock products; qty 1–99, max 50 lines.
- *   GET  /api/shop/orders/track?n=&phone=  status of one site order; the phone must match the order's (last 8 digits),
- *                                       and only status, dates, delivery kind and items are returned (no name/address).
+ *   GET  /api/shop/orders/track?n=&phone=  status of one site order. The customer it belongs to needs no phone (login session); others need the
+ *                                       order's phone or the account's one (orderAccess in shop.ts). Only status, dates, delivery kind and
+ *                                       items are returned (no name/address); the order's phone only to its customer.
  *   /api/admin/orders                   list (status / search / page), card, status change with note (JwtGuard; logged in
  *                                       change_log entity 'order' and in customer_order_events).
  *   /api/admin/orders/:id/customer      POST puts a guest order into a registered customer's account, DELETE takes it out again
@@ -24,7 +25,7 @@ import { DataSource } from 'typeorm';
 import { saveOrderWarranties } from './warranty';
 import type { Request } from 'express';
 import { JwtGuard, requireAdmin, type AdminClaims } from './auth';
-import { fail, ip, limit, sessionOf } from './shop';
+import { fail, ip, limit, orderAccess, otherPhone, sessionOf } from './shop';
 import { parsePhone, phoneKeySql } from './phone';
 import { StorefrontController } from './storefront';
 import { sendMail } from './mailer';
@@ -185,20 +186,25 @@ export class OrdersPublicController {
   @Get('track')
   @Header('Cache-Control', 'no-store')
   async track(@Query('n') n: string, @Query('phone') phone: string, @Req() req: Request) {
-    limit(`track:${ip(req)}`, 30, 15 * 60_000);
     const num = String(n || '').trim().toUpperCase().replace(/^(LED-?)?/, 'LED-');
-    const ph = parsePhone(phone); const p8 = ph?.key || '';
-    if (!/^LED-\d{4,9}$/.test(num) || !p8) throw fail(HttpStatus.BAD_REQUEST, 'bad_query', 'Order number and phone are required');
+    const bad = () => fail(HttpStatus.BAD_REQUEST, 'bad_query', 'Order number and phone are required');
+    if (!/^LED-\d{4,9}$/.test(num)) throw bad();
     const [o] = await this.ds.query(`
       SELECT o.id, o.number, o.status, o.ordered_at AS "orderedAt", o.updated_at AS "updatedAt", o.kind, o.delivery, o.payment_type AS pay, o.pay_status AS "payStatus",
-             o.delivery_day AS "day", o.delivery_slot AS slot, o.total::float AS total, o.contact_phone AS phone,
+             o.delivery_day AS "day", o.delivery_slot AS slot, o.total::float AS total, o.contact_phone AS phone, o.customer_id AS "customerId", c.phone AS "accountPhone",
              COALESCE((SELECT json_agg(json_build_object('code', i.product_external_id, 'name', i.name, 'price', i.price::float, 'qty', i.qty) ORDER BY i.id)
                FROM customer_order_items i WHERE i.order_id = o.id), '[]') AS items,
              COALESCE((SELECT json_agg(json_build_object('status', e.status, 'at', e.at) ORDER BY e.at) FROM customer_order_events e WHERE e.order_id = o.id), '[]') AS history
-      FROM customer_orders o WHERE o.source = 'site' AND o.number = $1`, [num]);
-    if (!o || parsePhone(o.phone)?.key !== p8) throw new NotFoundException({ statusCode: 404, code: 'not_found', message: 'Order not found' });
-    delete o.phone; delete o.id;
-    o.canPay = o.pay === 'online' && ['pending', 'failed'].includes(o.payStatus) && ['new', 'confirmed'].includes(o.status) && !!egwConfig();
+      FROM customer_orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE o.source = 'site' AND o.number = $1`, [num]);
+    const who = o ? await orderAccess(this.jwt, this.ds, req, o, phone) : null;
+    if (!who?.own) { // number + phone can be guessed, so these tries are counted; a customer's own orders are not
+      limit(`track:${ip(req)}`, 30, 15 * 60_000);
+      if (!parsePhone(phone)) throw bad();
+    }
+    if (!who) throw new NotFoundException({ statusCode: 404, code: 'not_found', message: 'Order not found' });
+    if (who.own) o.otherPhone = otherPhone(o.phone, o.accountPhone); else delete o.phone;
+    delete o.id; delete o.customerId; delete o.accountPhone;
+    o.canPay = who.pay && o.pay === 'online' && ['pending', 'failed'].includes(o.payStatus) && ['new', 'confirmed'].includes(o.status) && !!egwConfig();
     return o;
   }
 }
@@ -221,7 +227,7 @@ export class OrdersAdminController {
       args.push(`%${s.toLowerCase()}%`);
       const d = s.replace(/\D/g, '');
       where.push(`(lower(coalesce(o.number, o.legacy_id::text)) LIKE $${args.length} OR lower(coalesce(o.contact_person,'')) LIKE $${args.length} OR lower(coalesce(o.contact_email,'')) LIKE $${args.length}
-        OR lower(coalesce(o.company,'')) LIKE $${args.length}${d.length >= 4 ? ` OR regexp_replace(coalesce(o.contact_phone,''), '\\D', '', 'g') LIKE '%${d}%'` : ''})`);
+        OR lower(coalesce(o.company,'')) LIKE $${args.length}${d.length >= 4 ? ` OR regexp_replace(coalesce(o.contact_phone,''), '\\D', '', 'g') LIKE '%${d}%'${worker ? '' : ` OR EXISTS (SELECT 1 FROM customers c WHERE c.id = o.customer_id AND regexp_replace(coalesce(c.phone,''), '\\D', '', 'g') LIKE '%${d}%')`}` : ''})`);
     }
     const page = Math.max(1, parseInt(String(q.page), 10) || 1), per = 50;
     const W = where.join(' AND ');
@@ -241,7 +247,7 @@ export class OrdersAdminController {
     const sources = req?.user && req.user.role !== 'admin' ? `('site')` : `('site', 'legacy')`; // store workers: site orders only
     const [o] = await this.ds.query(`
       SELECT o.id, COALESCE(o.number, 'led.am #' || o.legacy_id) AS number, o.source, o.shipping, o.status, o.kind, o.lang, o.shop_address AS shop, o.paid, o.ordered_at AS "orderedAt", o.updated_at AS "updatedAt", o.customer_id AS "customerId",
-             COALESCE(NULLIF(c.name, ''), NULLIF(c.company, '')) AS "customerName", o.linked_by AS "linkedBy", o.linked_at AS "linkedAt", o.contact_person AS name, o.contact_phone AS phone, o.contact_email AS email, o.customer_type AS "customerType",
+             COALESCE(NULLIF(c.name, ''), NULLIF(c.company, '')) AS "customerName", c.phone AS "accountPhone", o.linked_by AS "linkedBy", o.linked_at AS "linkedAt", o.contact_person AS name, o.contact_phone AS phone, o.contact_email AS email, o.customer_type AS "customerType",
              o.company, o.tax_code AS tax, o.delivery, o.region, o.city, o.address, o.delivery_day AS "day", o.delivery_slot AS slot,
              o.payment_type AS pay, o.pay_status AS "payStatus", o.comment, o.call_me AS "callMe", o.staff_note AS "staffNote", o.total::float AS total,
              o.loyalty_tier AS "loyaltyTier", o.loyalty_pct::float AS "loyaltyPct", o.loyalty_saved::float AS "loyaltySaved",
@@ -259,6 +265,8 @@ export class OrdersAdminController {
       FROM customer_orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE o.id = $1 AND o.source IN ${sources}`, [parseInt(id, 10) || 0]);
     if (!o) throw new NotFoundException();
     o.payOn = !!egwConfig();
+    // the account's phone, only when it is not the one in the order (super admin only)
+    if (req?.user?.role !== 'admin' || !o.accountPhone || !otherPhone(o.phone, o.accountPhone)) delete o.accountPhone;
     // guest order (super admin only): registered customers with the same phone or e-mail, and the other guest orders of the same person.
     // Only a hint: nothing is linked until the admin does it (linkCustomer)
     if (!o.customerId && o.source === 'site' && req?.user?.role === 'admin') {

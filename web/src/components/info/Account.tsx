@@ -6,13 +6,14 @@
  * "log out on all devices". Admin "view as customer" shows a yellow banner with Exit (→ /admin/customers).
  */
 import { AccountLoyalty } from './Loyalty';
-import { phoneValid } from '@/lib/phone';
+import { phoneText, phoneValid } from '@/lib/phone';
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { href, warrantyText, type Lang } from '@/lib/i18n';
 import { api, ApiError, cache, errHtml, logout, regionName, REGIONS, type Address, type Me } from '@/lib/auth';
 import { get, type StoreKey } from '@/lib/store';
 import { Icon } from '../Icon';
+import { OrderPhone } from '../orders/OrderPhone';
 
 const LI: Record<Lang, number> = { ru: 0, hy: 1, en: 2 };
 /** [ru, hy, en] — same strings as the template */
@@ -59,6 +60,7 @@ const SECS: [Sec, string][] = [['ov', 'grid'], ['orders', 'ix-box'], ['profile',
 
 type ApiOrder = { id: number; legacyId: number | null; orderedAt: string | null; total: number | null; shipping: boolean | null; shippingCost: number | null;
   currency: string | null; paymentType: string | null; shopAddress: string | null; city: string | null; address: string | null; status: string; paid: boolean | null; number?: string | null; kind?: string | null; delivery?: string | null;
+  contactPhone?: string | null; otherPhone?: boolean;
   items: { article: string | null; name: string | null; price: number | null; qty: number | null; total: number | null;
     code?: number | null; onSale?: boolean; warranty?: { months: number; until?: string; active?: boolean } | null }[] };
 
@@ -175,7 +177,7 @@ export function Account({ lang }: { lang: Lang }) {
     return (
       <div key={o.id} className={`ac-ord${isOpen ? ' open' : ''}`}>
         <button className="ac-oh" type="button" onClick={() => setOpen((v) => { const n = new Set(v); if (n.has(o.id)) n.delete(o.id); else n.add(o.id); return n; })}>
-          <div><b>{t('order')} № {o.number || o.legacyId || `S-${o.id}`}</b><small>{dfmt(o.orderedAt)}</small></div>
+          <div><b>{t('order')} № {o.number || o.legacyId || `S-${o.id}`}</b><small>{dfmt(o.orderedAt)}</small>{o.otherPhone ? <OrderPhone lang={lang} phone={o.contactPhone} /> : null}</div>
           <div className="sm"><small>{items.reduce((a, x) => a + x.q, 0)} {t('items')}</small></div>
           <span className={`ac-st s${s}`}>{tt(ST[s])}</span><b>{fmt(tot, o.currency)}</b>
           <svg className="chv" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="m6 9 6 6 6-6" /></svg>
@@ -191,7 +193,7 @@ export function Account({ lang }: { lang: Lang }) {
           {o.number ? <a className="ac-trk" href={`${href(lang, '/track-order')}?n=${o.number}`}>→ {tt(TRK)}</a> : null}
           <div className="ac-tl">{ST.slice(0, 3).map((x, i) => <span key={i} className={i <= s ? 'on' : undefined}>{tt(x)}</span>)}</div>
           <small style={{ color: 'var(--muted)' }}>
-            {o.paymentType ? `${t('pay')}: ${PAY[o.paymentType] ? tt(PAY[o.paymentType]) : o.paymentType}${o.paid ? ` (${t('paid')})` : ''} · ` : ''}{t('dlv')}: {dl}
+            {o.paymentType ? `${t('pay')}: ${PAY[o.paymentType] ? tt(PAY[o.paymentType]) : o.paymentType}${o.paid ? ` (${t('paid')})` : ''} · ` : ''}{t('dlv')}: {dl}{o.contactPhone ? ` · ${t('phone')}: ${phoneText(o.contactPhone)}` : ''}
           </small>
         </div>
       </div>

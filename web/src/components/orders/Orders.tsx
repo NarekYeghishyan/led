@@ -8,12 +8,14 @@
  * browser posts the signed form to the bank's card page (goPay) — the card is never typed on our site. The bank sends the visitor
  * back to /checkout/result?n=&k= (PayResult); sessionStorage `led-pay` brings a visitor who pressed "back" on the bank's page there too.
  * Numbers of the visitor's own orders are kept in localStorage `led-my-orders` ([{ n, phone }], last 10) for quick tracking.
+ * Tracking when logged in: the account's orders are listed with their status and open without a phone, also orders placed with another
+ * phone than the account's (that phone is shown next to the number); number + phone stays for any other order.
  */
 import { UsdNote } from '@/components/UsdNote';
 import CloseIcon from '@/components/CloseIcon';
-import { phoneValid } from '@/lib/phone';
+import { phoneText, phoneValid } from '@/lib/phone';
 import { TelInput } from '@/components/PhoneMask';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { href, money, t, type Lang } from '@/lib/i18n';
 import { get, set, codeOf, type StoreItem } from '@/lib/store';
@@ -21,6 +23,7 @@ import { api, ApiError, REGIONS } from '@/lib/auth';
 import { pageUrl } from '@/lib/pages';
 import { cashOk } from '@/lib/pay';
 import { Icon } from '../Icon';
+import { OrderPhone } from './OrderPhone';
 import { useQuote } from '@/lib/loyalty';
 import { StatusLine } from '../info/Loyalty';
 import { loggedIn } from '@/lib/auth';
@@ -110,7 +113,12 @@ const T = {
   close: ['Փակել', 'Закрыть', 'Close'], badPhone: ['Մուտքագրեք ճիշտ հեռախոսահամար', 'Введите правильный номер телефона', 'Enter a valid phone number'],
   // tracking
   tn: ['Պատվերի համար', 'Номер заказа', 'Order number'], tgo: ['Հետևել', 'Отследить', 'Track'],
-  thint: ['Համարը կա պատվերից հետո բացված էջում և նամակում։ Հեռախոսը՝ այն, որը նշել եք պատվերում։', 'Номер — на странице после заказа и в письме. Телефон — тот, что указан в заказе.', 'The number is on the page after ordering and in the e-mail. The phone is the one given in the order.'],
+  thint: ['Համարը կա պատվերից հետո բացված էջում և նամակում։ Հեռախոսը՝ այն, որը նշել եք պատվերում, կամ ձեր հաշվի համարը։', 'Номер — на странице после заказа и в письме. Телефон — указанный в заказе или в вашем аккаунте.', 'The number is on the page after ordering and in the e-mail. The phone is the one given in the order or in your account.'],
+  tmyP: ['Սեղմեք պատվերի վրա՝ կարգավիճակը տեսնելու համար։', 'Нажмите на заказ, чтобы увидеть его статус.', 'Tap an order to see its status.'],
+  tmyO: ['Եթե պատվերում այլ հեռախոս է նշված, այն գրված է համարի կողքին։', 'Если в заказе указан другой телефон, он написан рядом с номером.', 'If an order has another phone, it is shown next to the number.'],
+  tall: ['Ցույց տալ բոլորը', 'Показать все', 'Show all'], toth: ['Գտնել այլ պատվեր՝ համարով և հեռախոսով', 'Найти другой заказ по номеру и телефону', 'Find another order by number and phone'],
+  tph: ['Հեռախոսը պատվերում', 'Телефон в заказе', 'Phone in the order'],
+  tphO: ['Սա ձեր հաշվի համարը չէ․ այս պատվերի հարցով մենեջերը կզանգի այս համարին։', 'Это не номер вашего аккаунта: по этому заказу менеджер позвонит сюда.', 'This is not your account number: the manager calls it about this order.'],
   tmine: ['Իմ վերջին պատվերները՝', 'Мои последние заказы:', 'My recent orders:'],
   tnf: ['Պատվերը չի գտնվել։ Ստուգեք համարը և հեռախոսը կամ զանգահարեք՝ 010 502-802։', 'Заказ не найден. Проверьте номер и телефон или позвоните: 010 502-802.', 'Order not found. Check the number and phone or call 010 502-802.'],
   order: ['Պատվեր', 'Заказ', 'Order'], hist: ['Պատմություն', 'История', 'History'], det: ['Մանրամասներ', 'Детали', 'Details'],
@@ -616,8 +624,13 @@ export function PayResult({ lang }: { lang: Lang }) {
 // ---------------------------------------------------------------- tracking
 
 type Tracked = { number: string; status: string; orderedAt: string; updatedAt: string; kind: string; delivery: string | null; pay: string | null;
-  payStatus: string | null; canPay: boolean;
+  payStatus: string | null; canPay: boolean; phone?: string | null; otherPhone?: boolean; // phone: only for the customer's own order
   day: string | null; slot: string | null; total: number; items: { code: number; name: string; price: number; qty: number }[]; history: { status: string; at: string }[] };
+
+/** the logged-in customer's order in the list (GET /me/orders) */
+type MyOrder = { number: string | null; status: string; orderedAt: string; total: number | null; contactPhone: string | null; otherPhone?: boolean };
+const stCls = (s: string) => (s === 'cancelled' ? 4 : s === 'done' ? 2 : s === 'new' ? 0 : 1);
+const MY_N = 5;
 
 export function TrackOrder({ lang }: { lang: Lang }) {
   const L = tr(lang);
@@ -629,16 +642,21 @@ export function TrackOrder({ lang }: { lang: Lang }) {
   const [bad, setBad] = useState<Set<string>>(new Set());
   const [paying, setPaying] = useState(false);
   const [payErr, setPayErr] = useState('');
+  const [acc, setAcc] = useState<MyOrder[]>([]); // empty for guests
+  const [all, setAll] = useState(false);
+  const [form, setForm] = useState(false);
+  const top = useRef<HTMLDivElement>(null);
   const payNow = async () => {
     if (!o || paying) return;
     setPaying(true); setPayErr('');
     try { goPay(await api<PayForm>('/pay/start', { method: 'POST', body: { n: o.number, phone: ph, browser: browserInfo() } })); }
     catch (e) { setPayErr(e instanceof ApiError && e.code === 'paid' ? L('payDone') : e instanceof ApiError && e.code === 'pay_off' ? L('payNa') : L('err')); setPaying(false); }
   };
-  const find = async (num: string, phone: string) => {
+  /** own = an order of the logged-in customer: the session is enough, no phone */
+  const find = async (num: string, phone: string, own = false) => {
     const b = new Set<string>();
     if (!/\d{4,}/.test(num)) b.add('n');
-    if (!phoneOk(phone)) b.add('ph');
+    if (!own && !phoneOk(phone)) b.add('ph');
     setBad(b);
     if (b.size) return;
     setState('load'); setO(null);
@@ -657,26 +675,70 @@ export function TrackOrder({ lang }: { lang: Lang }) {
     const known = l.find((x) => x.n === qn.toUpperCase());
     const phone = known?.phone || me?.phone || '';
     setN(qn); setPh(phone);
-    if (qn && phone) find(qn, phone);
+    let live = true;
+    (async () => {
+      let my: MyOrder[] = [];
+      if (me) try { my = (await api<MyOrder[]>('/me/orders')).filter((x) => x.number); } catch { /* the session is over: number + phone still works */ }
+      if (!live) return;
+      setAcc(my);
+      const i = my.findIndex((x) => x.number === numOf(qn));
+      if (i >= MY_N) setAll(true);
+      if (i >= 0) find(qn, '', true);
+      else if (qn && phone) find(qn, phone);
+    })();
+    return () => { live = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const numOf = (s: string) => `LED-${digits(s)}`;
+  const isMine = (s: string) => acc.some((x) => x.number === numOf(s));
+  const pick = async (x: MyOrder) => {
+    setN(x.number!); setForm(false);
+    await find(x.number!, '', true);
+    top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const sIdx = o ? (o.status === 'cancelled' ? -1 : STEPS.indexOf(o.status)) : 0;
-  const sCls = o ? (o.status === 'cancelled' ? 4 : o.status === 'done' ? 2 : o.status === 'new' ? 0 : 1) : 0;
+  const sCls = o ? stCls(o.status) : 0;
   const dl = o ? (o.kind === 'oneclick' ? L('oc') : o.delivery === 'cour' ? L('cour') : o.delivery === 'reg' ? L('reg') : L('pick')) : '';
   const payL = o?.pay && (PAYS as readonly string[]).includes(o.pay) ? `${L(o.pay as 'cash')}${o.payStatus && PST[o.payStatus] ? ` · ${PST[o.payStatus][LI[lang]]}` : ''}` : '';
-  return (
-    <div className="tr-app">
+  const failed = state === 'nf' || state === 'err';
+  const other = mine.filter((x) => !isMine(x.n)); // orders placed in this browser that are not in the account
+  const search = (
       <div className="ip-card tr-qc">
-        <form className="tr-q" noValidate data-own-check onSubmit={(e) => { e.preventDefault(); find(n, ph); }}>
+        {acc.length ? <button type="button" className={`tr-oth${form || failed ? ' on' : ''}`} aria-expanded={form || failed} onClick={() => { setState(''); setForm(!(form || failed)); }}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.8-3.8" /></svg>{L('toth')}<svg className="chv" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="m6 9 6 6 6-6" /></svg></button> : null}
+        {acc.length && !form && !failed ? null : <>
+        <form className="tr-q" noValidate data-own-check onSubmit={(e) => { e.preventDefault(); find(n, ph, isMine(n)); }}>
           <label>{L('tn')}<input value={n} placeholder="LED-105001" className={bad.has('n') ? 'bad' : undefined} onChange={(e) => setN(e.target.value)} /></label>
           <label>{L('phone')}<TelInput value={ph} className={bad.has('ph') ? 'bad' : undefined} onValue={setPh} /></label>
           <button className="btn p" type="submit" disabled={state === 'load'}>{L('tgo')}</button>
         </form>
         <p className="tr-hint">{L('thint')}</p>
-        {mine.length ? <div className="tr-mine"><small style={{ color: 'var(--muted)', alignSelf: 'center' }}>{L('tmine')}</small>
-          {mine.map((x) => <button key={x.n} type="button" onClick={() => { setN(x.n); setPh(x.phone); find(x.n, x.phone); }}>{x.n}</button>)}</div> : null}
-        {state === 'nf' || state === 'err' ? <div className="tr-nf"><Icon name="ix-box" /><span>{state === 'nf' ? L('tnf') : L('err')}</span></div> : null}
+        {other.length ? <div className="tr-mine"><small style={{ color: 'var(--muted)', alignSelf: 'center' }}>{L('tmine')}</small>
+          {other.map((x) => <button key={x.n} type="button" onClick={() => { setN(x.n); setPh(x.phone); find(x.n, x.phone); }}>{x.n}</button>)}</div> : null}
+        {failed ? <div className="tr-nf"><Icon name="ix-box" /><span>{state === 'nf' ? L('tnf') : L('err')}</span></div> : null}
+        </>}
       </div>
+  );
+  const list = acc.length ? (
+      <div className="ip-card">
+        <h2><span className="ic"><Icon name="ix-box" /></span>{L('toAcc')}</h2>
+        <p className="tr-hint">{L('tmyP')}{acc.some((x) => x.otherPhone) ? ` ${L('tmyO')}` : ''}</p>
+        <div className="tr-my">
+          {(all ? acc : acc.slice(0, MY_N)).map((x) => (
+            <button key={x.number} type="button" className={`tr-mo${o?.number === x.number ? ' on' : ''}`} aria-pressed={o?.number === x.number} disabled={state === 'load'} onClick={() => pick(x)}>
+              {/* one row on wide screens (.ln = display:contents), two lines on phones */}
+              <span className="ln"><span className="nm"><b>{x.number}</b><small>{dateL(lang, x.orderedAt)}</small></span>
+                <span className={`tr-st s${stCls(x.status)}`}>{S[x.status]?.[LI[lang]] || x.status}</span></span>
+              <span className="ln">{x.otherPhone ? <OrderPhone lang={lang} phone={x.contactPhone} /> : <i />}<b className="sm">{money(x.total || 0)}</b></span>
+            </button>
+          ))}
+        </div>
+        {!all && acc.length > MY_N ? <button type="button" className="tr-more" onClick={() => setAll(true)}>{L('tall')} ({acc.length})</button> : null}
+      </div>
+  ) : null;
+  return (
+    <div className="tr-app" ref={top}>
+      {list ? null : search}
       {o ? (
         <div className="tr-res">
           <div className="ip-card">
@@ -705,6 +767,7 @@ export function TrackOrder({ lang }: { lang: Lang }) {
                   <span>{L('dl')}</span><b>{dl}</b>
                   {o.day ? <><span>{L('when')}</span><b>{dateL(lang, o.day)}{o.slot ? `, ${o.slot}` : ''}</b></> : null}
                   {payL ? <><span>{L('pay')}</span><b>{payL}</b></> : null}
+                  {o.phone ? <><span>{L('tph')}</span><b>{phoneText(o.phone)}</b>{o.otherPhone ? <small>{L('tphO')}</small> : null}</> : null}
                 </div>
                 {o.canPay ? <div className="tr-pay"><button type="button" className="btn p" disabled={paying} onClick={payNow}><Icon name="sp-shield" />{paying ? L('payRedir') : L('payNow')}</button>
                   {payErr ? <small className="co-err" role="alert">{payErr}</small> : null}</div> : null}
@@ -720,6 +783,8 @@ export function TrackOrder({ lang }: { lang: Lang }) {
           </div>
         </div>
       ) : null}
+      {list}
+      {list ? search : null}
     </div>
   );
 }
