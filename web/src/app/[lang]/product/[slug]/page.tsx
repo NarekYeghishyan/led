@@ -4,7 +4,6 @@
  * - SEO: canonical, hreflang, Product + BreadcrumbList JSON-LD. Layout and classes = Design/site/product.html (styles/product.css).
  * - No fake data: no reviews, ratings, options or bundles until the store has them (docs/PROJECT_PLAN.md section 11).
  */
-import { UsdNote } from '@/components/UsdNote';
 import { DealTimer } from '@/components/DealTimer';
 import { MyPrice } from '@/components/MyPrice';
 import { intl, mainPhone, show, tel } from '@/lib/contacts';
@@ -13,13 +12,12 @@ import { brandSlug } from '@/lib/brands';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { cache } from 'react';
 import { getContacts, getCredit, getProduct, NotFound, resolvePath, webText } from '@/lib/api';
-import { cashOk } from '@/lib/pay';
 import { href, money, pick, specValue, t, warrantyText, type Lang, type TKey } from '@/lib/i18n';
 import { ProductCard, splitName } from '@/components/ProductCard';
 import { Gallery } from '@/components/product/Gallery';
 import { BuyActions } from '@/components/product/BuyBox';
+import { DramNote, MonthlyLine, PayWays } from '@/components/product/MyLines';
 import { Icon } from '@/components/Icon';
-import { monthly } from '@/lib/credit';
 import { pageUrl } from '@/lib/pages';
 import '@/styles/product.css';
 
@@ -131,13 +129,10 @@ export default async function ProductPage({ params }: P) {
               : p.special && p.oldPrice ? <span className="spec-pr">{t(lang, 'specialPrice')}</span> : null}
             <div className="now"><b>{money(p.price)}</b>{p.oldPrice ? <><s>{money(p.oldPrice)}</s><em>−{Math.round((1 - p.price / p.oldPrice) * 100)}%</em></> : null}</div>
             <MyPrice lang={lang} p={p.price} sale={!!p.oldPrice} note big />
-            <UsdNote lang={lang} amd={p.price} />
-            {credit.on && p.price >= credit.min ? (
-              <details className="mo">
-                <summary><b>{t(lang, 'moFrom', { sum: money(monthly(p.price, credit, credit.months)) })}</b><i aria-hidden="true">i</i></summary>
-                <p>{credit.tip[lang] || t(lang, 'moTip')} {t(lang, 'moCalc', { n: credit.months })} <a href={pageUrl(lang, 'credit')}>{t(lang, 'crGo')}</a></p>
-              </details>
-            ) : null}
+            <DramNote lang={lang} price={p.price} sale={!!p.oldPrice} />
+            <MonthlyLine lang={lang} price={p.price} sale={!!p.oldPrice} credit={credit}>
+              <p>{credit.tip[lang] || t(lang, 'moTip')} {t(lang, 'moCalc', { n: credit.months })} <a href={pageUrl(lang, 'credit')}>{t(lang, 'crGo')}</a></p>
+            </MonthlyLine>
             <div className="avail"><i></i><b>{t(lang, 'inStockLong')}</b>
               <span>{p.stock.state === 'low' ? ` · ${t(lang, 'lastN', { n: p.stock.qty })}` : ` ${t(lang, 'inStockN', { n: p.stock.qty })}`}</span></div>
             <BuyActions lang={lang} item={item} max={p.stock.qty} phone={'+' + intl(mainPhone())} />
@@ -146,7 +141,7 @@ export default async function ProductPage({ params }: P) {
             <li><i className="dvi dv-tr"><Icon name="truck" /><em /></i><span><b>{t(lang, 'pkDelivery')}</b><span>{t(lang, 'pkDeliveryT')}</span></span></li>
             <li><i className="dvi dv-st"><Icon name="pin" /><em /></i><span><b>{t(lang, 'pkPickup')}</b><span>{t(lang, 'pkPickupT')}</span></span></li>
             <li><i className="dvi dv-sh"><Icon name="shield" /><em /></i><span><b>{t(lang, warranty ? 'warranty' : 'pkWarranty')}</b><span>{warranty || t(lang, 'pkWarrantyT')}</span></span></li>
-            <li><i className="dvi dv-cd"><Icon name="card" /><em /></i><span><b>{t(lang, 'pkPay')}</b><span>{t(lang, cashOk([p.price]) ? 'pkPayT' : 'pkPayNoCash')}</span></span></li>
+            <li><i className="dvi dv-cd"><Icon name="card" /><em /></i><span><b>{t(lang, 'pkPay')}</b><PayWays lang={lang} price={p.price} sale={!!p.oldPrice} /></span></li>
           </ul>
         </aside>
       </div>

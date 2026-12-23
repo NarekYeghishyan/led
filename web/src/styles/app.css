@@ -261,11 +261,15 @@ body:has(.sbar.show) .fab{bottom:92px}
 .info .ip-form.rg{grid-template-columns:repeat(3,minmax(0,1fr))}
 .info .ip-form.rg>h3,.info .ip-form.rg>.w,.info .ip-form.rg>.row{grid-column:1/-1}
 @media (max-width:900px){.info .ip-form.rg{grid-template-columns:minmax(0,1fr)}}
-/* "Log in · Forgot password?" links under auth forms */
-.rg-alt a{position:relative;font-weight:600;color:#1468DC;text-decoration:none;padding:2px 4px;margin:0 -2px;border-radius:6px;transition:color .2s,background .2s}
-.rg-alt a::after{content:"";position:absolute;left:4px;right:4px;bottom:0;height:2px;border-radius:2px;background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform .25s ease}
-.rg-alt a:hover{color:#0E4FB0;background:#EEF5FF}
-.rg-alt a:hover::after{transform:scaleX(1)}
+/* login form heading: icon and text on one line, same gap and blue icon as on the registration form (site.css has it only for .rg) */
+.ip-form.lg-in .rg-h{grid-column:1/-1;display:flex;align-items:center;gap:10px}.ip-form.lg-in .rg-h svg{flex:none;width:20px;height:20px;color:var(--blue-600)}
+/* text links of the auth forms ("Forgot password?", "← Back to login", "Change", "Send the code again", "Log in · Forgot password?"):
+   darker blue, light-blue wash and an underline growing from the left; the text itself never moves (padding = negative margin) */
+.rg-alt a,.fp-lnk,.lg-sw,.fp-p a,.fp-re{position:relative;text-decoration:none;padding:2px 4px;margin:0 -4px;border-radius:6px;transition:color .2s,background .2s}
+.rg-alt a{font-weight:600;color:#1468DC;margin:0 -2px}
+.rg-alt a::after,.fp-lnk::after,.lg-sw::after,.fp-p a::after,.fp-re::after{content:"";position:absolute;left:4px;right:4px;bottom:0;height:2px;border-radius:2px;background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform .25s ease}
+:is(.rg-alt a,.fp-lnk,.lg-sw,.fp-p a,.fp-re:not(:disabled)):is(:hover,:focus-visible){color:#0E4FB0;background:#EEF5FF}
+:is(.rg-alt a,.fp-lnk,.lg-sw,.fp-p a,.fp-re:not(:disabled)):is(:hover,:focus-visible)::after{transform:scaleX(1)}
 
 /* footer bottom line: payment chips + studio credit ("Website by" Creative Web logo, links to creativeweb.am) */
 .legal{align-items:center;gap:12px 24px}
@@ -427,7 +431,10 @@ footer{z-index:0}
 .lyc-step.got{opacity:1}.lyc-step.cur{border-color:var(--blue-600,#1468dc);box-shadow:0 0 0 3px rgba(20,104,220,.12)}
 .lyc-how{margin-top:14px;background:none;border:0;padding:0;color:var(--blue-600,#1468dc);font-weight:600;cursor:pointer;font-size:14px}
 .lyc-note{margin:8px 0 0;color:var(--muted);font-size:14px;max-width:720px}
-.lyl span{display:flex;align-items:center;gap:8px}.lyl b{color:#1f9d55}
+/* status discount in the totals of the cart, checkout, 1-click window and configurator; own layout: shop.css (.sp-ln) is only on some pages */
+.sp-ln.lyl{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0;font-size:14.5px;color:var(--muted)}
+.lyl span{display:flex;align-items:center;gap:8px;min-width:0}.sp-ln.lyl b{flex:none;white-space:nowrap;font-weight:600;color:#1f9d55}
+.oc-box .lyl{margin:12px 24px 0;padding:0}.oc-box .myp-n{margin:8px 24px 0}
 .lyl i,.lyt i{width:22px;height:14px;border-radius:3px;background:var(--lc-bg);flex:none;box-shadow:0 1px 3px rgba(0,0,0,.2)}
 s.lyw{color:var(--muted);font-weight:400;font-size:12px}
 .lyt{display:flex;align-items:center;gap:10px;margin:10px 0;padding:10px 12px;border-radius:12px;background:linear-gradient(135deg,#fff8e1,#fff);border:1px solid #f1dc9c;color:#5c4300;font-size:13.5px;text-decoration:none}

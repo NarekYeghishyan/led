@@ -42,6 +42,12 @@ export function useMyTier() {
   return tier;
 }
 
+/** What this customer pays for a product: the normal price for guests, the status price for a customer with a tier. */
+export function useMyPrice(price: number, sale: boolean) {
+  const tier = useMyTier();
+  return tier ? statusPrice(price, sale, tier.pct) : price;
+}
+
 /** Prices of these cart lines as the order would get them; null for guests / while loading / on error. */
 export function useQuote(items: { code: number | null; q: number }[] | null) {
   const [q, setQ] = useState<Quote | null>(null);
