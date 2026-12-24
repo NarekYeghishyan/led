@@ -19,13 +19,16 @@
  * PKCS#1 v1.5 SHA-1 signature of the same MAC source; answers verified with the bank's key. RSA set = HMAC key not needed.
  * EGW_REQ_MAC (comma list) overrides the request field order.
  *
+ * Idram (idram.ts) is a second provider on the same tables: pay = 'idram', order_payments.provider = 'idram'. start() gives its form,
+ * idramResult() answers Idram's server; one-stage, so onStatus() has nothing to charge or release there.
+ *
  * Config (api env): EGW_URL, EGW_MERCHANT, EGW_TERMINAL, EGW_KEY — all four set = online payment is offered at checkout. Optional:
  * EGW_KEY_TEXT (instead of EGW_KEY: a text key, e.g. ACBA's "merchantpass"), EGW_TRTYPE (0 default | 1 = one-stage purchase), EGW_CURRENCY (AMD), EGW_MERCH_NAME, EGW_MERCH_URL, EGW_COUNTRY, EGW_MERCH_GMT,
  * EGW_EMAIL (bank e-mails results there too), EGW_RESP_MAC (comma list: response P_SIGN fields, if the bank uses another order),
  * EGW_MINFO=0 (don't send browser / contact data for 3-D Secure in M_INFO).
  */
 import {
-  BadRequestException, Body, Controller, Get, Header, HttpCode, HttpStatus, Injectable, Logger, NotFoundException, Param, Post, Query, Req, Res, UseGuards,
+  All, BadRequestException, Body, Controller, Get, Header, HttpCode, HttpStatus, Injectable, Logger, NotFoundException, Param, Post, Query, Req, Res, UseGuards,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -38,6 +41,7 @@ import { type AdminClaims, JwtGuard, requireAdmin } from './auth';
 import { fail, ip, limit, orderAccess } from './shop';
 import { sendMail } from './mailer';
 import { TelegramService } from './telegram';
+import { idramAmount, idramCheck, idramConfig, idramFields, idramForm } from './idram';
 
 type F = Record<string, string>;
 export interface EgwConfig {
@@ -186,7 +190,15 @@ function mInfo(o: { email: string | null; phone: string | null; delivery: string
   return s.length <= 35000 ? s : '';
 }
 
-type Pay = { id: number; order_id: number; gw_order: string; trtype: string; amount: string; currency: string; status: string;
+/** Payment types paid on the site; the rest is paid on receipt / by invoice. */
+export const NET_PAY = ['online', 'idram'];
+/** Is this way of paying on the site switched on (its settings are in .env)? */
+export const payReady = (pay: string | null | undefined) => (pay === 'online' ? !!egwConfig() : pay === 'idram' ? !!idramConfig() : false);
+/** Can the visitor (still) pay this order on the site? */
+export const payable = (o: { pay: string | null; payStatus: string | null; status: string }) =>
+  payReady(o.pay) && ['pending', 'failed'].includes(o.payStatus || '') && ['new', 'confirmed'].includes(o.status);
+
+type Pay = { id: number; order_id: number; provider: string; gw_order: string; trtype: string; amount: string; currency: string; status: string;
   rrn: string | null; int_ref: string | null; auth_amount: string | null };
 
 @Injectable()
@@ -194,8 +206,6 @@ export class PaymentService {
   private log = new Logger('Payments');
   private busy = new Set<number>();
   constructor(@InjectDataSource() private ds: DataSource, private tg: TelegramService) {}
-
-  enabled() { return !!egwConfig(); }
 
   /** Key in the result / retry links: shows the visitor got the link from us, without asking for the phone. */
   static key(number: string) { return createHmac('sha256', String(process.env.JWT_SECRET)).update(`pay:${number}`).digest('hex').slice(0, 24); }
@@ -206,14 +216,14 @@ export class PaymentService {
       [paymentId, kind, ok, mac, JSON.stringify(data ?? null), by]);
   }
 
-  /** A new signed authorization request for an unpaid online order → { url, fields } for the browser to post. */
+  /** A new payment request (bank's card page or Idram) for an unpaid order → { url, fields } for the browser to post, k = result-page key. */
   async start(orderId: number, req: Request, browser?: unknown) {
-    const c = egwConfig();
-    if (!c) throw fail(HttpStatus.SERVICE_UNAVAILABLE, 'pay_off', 'Online payment is not available');
     const [o] = await this.ds.query(`SELECT id, number, total::float AS total, lang, status, payment_type AS pay, contact_email AS email,
       contact_phone AS phone, delivery, city, address FROM customer_orders WHERE id = $1 AND source = 'site'`, [orderId]);
     if (!o) throw new NotFoundException();
-    if (o.pay !== 'online') throw fail(HttpStatus.BAD_REQUEST, 'not_online', 'This order is not paid online');
+    if (!NET_PAY.includes(o.pay)) throw fail(HttpStatus.BAD_REQUEST, 'not_online', 'This order is not paid online');
+    const c = o.pay === 'online' ? egwConfig() : null, idram = o.pay === 'idram' ? idramConfig() : null;
+    if (!c && !idram) throw fail(HttpStatus.SERVICE_UNAVAILABLE, 'pay_off', 'Online payment is not available');
     if (!['new', 'confirmed'].includes(o.status)) throw fail(HttpStatus.BAD_REQUEST, 'closed', 'This order can no longer be paid');
     if (!(o.total > 0)) throw fail(HttpStatus.BAD_REQUEST, 'closed', 'Nothing to pay');
     const ps: { status: string }[] = await this.ds.query(`SELECT status FROM order_payments WHERE order_id = $1`, [o.id]);
@@ -224,21 +234,24 @@ export class PaymentService {
     let id = 0, f: F = {};
     for (let n = ps.length + 1; !id; n++) {
       if (n > 99) throw fail(HttpStatus.TOO_MANY_REQUESTS, 'too_many', 'Too many payment attempts for this order');
-      f = {
-        AMOUNT: o.total.toFixed(2), CURRENCY: c.currency, ORDER: `${digits}${String(n).padStart(2, '0')}`, DESC: ascii(`Order ${o.number}`, 50),
-        MERCH_NAME: c.merchName, MERCH_URL: c.merchUrl, MERCHANT: c.merchant, TERMINAL: c.terminal, EMAIL: c.email, TRTYPE: c.trtype,
-        COUNTRY: c.country, MERCH_GMT: c.gmt, TIMESTAMP: stamp(), NONCE: nonce(), BACKREF: `${c.site}/api/shop/pay/egw/back`,
+      const bill = `${digits}${String(n).padStart(2, '0')}`;
+      f = idram ? idramForm(idram, { bill, amount: o.total, number: o.number, lang: o.lang }) : {
+        AMOUNT: o.total.toFixed(2), CURRENCY: c!.currency, ORDER: bill, DESC: ascii(`Order ${o.number}`, 50),
+        MERCH_NAME: c!.merchName, MERCH_URL: c!.merchUrl, MERCHANT: c!.merchant, TERMINAL: c!.terminal, EMAIL: c!.email, TRTYPE: c!.trtype,
+        COUNTRY: c!.country, MERCH_GMT: c!.gmt, TIMESTAMP: stamp(), NONCE: nonce(), BACKREF: `${c!.site}/api/shop/pay/egw/back`,
       };
-      const [p] = await this.ds.query(`INSERT INTO order_payments (order_id, gw_order, trtype, amount, currency, lang) VALUES ($1, $2, $3, $4, $5, $6)
-        ON CONFLICT (gw_order) DO NOTHING RETURNING id`, [o.id, f.ORDER, c.trtype, o.total, c.currency, o.lang]);
+      const [p] = await this.ds.query(`INSERT INTO order_payments (order_id, gw_order, trtype, amount, currency, lang, provider) VALUES ($1, $2, $3, $4, $5, $6, $7)
+        ON CONFLICT (gw_order) DO NOTHING RETURNING id`, [o.id, bill, c ? c.trtype : '1', o.total, c ? c.currency : 'AMD', o.lang, c ? 'egw' : 'idram']);
       id = p?.id || 0;
     }
-    f.P_SIGN = signOf(c, f, c.reqMac.length ? c.reqMac : REQ_MAC);
-    for (const k of Object.keys(f)) if (f[k] === '') delete f[k]; // absent: '-' in the MAC, not posted
-    if (c.minfo) { const m = mInfo(o, req, browser); if (m) f.M_INFO = m; }
+    if (c) {
+      f.P_SIGN = signOf(c, f, c.reqMac.length ? c.reqMac : REQ_MAC);
+      for (const k of Object.keys(f)) if (f[k] === '') delete f[k]; // absent: '-' in the MAC, not posted
+      if (c.minfo) { const m = mInfo(o, req, browser); if (m) f.M_INFO = m; }
+    }
     await this.event(id, 'start', null, null, clean(f), ip(req));
     await this.refresh(o.id);
-    return { url: c.url, fields: f };
+    return { url: (c || idram)!.url, fields: f, k: PaymentService.key(o.number) };
   }
 
   /** Result from the gateway (browser post to BACKREF, or server notification). → the order, for the redirect. */
@@ -249,7 +262,7 @@ export class PaymentService {
     const mac = c ? macCheck(c, f) : 'none';
     const gwOrder = String(f.ORDER || '').trim();
     const { pay, changed } = await this.ds.transaction(async (m): Promise<{ pay?: Pay; changed?: string }> => {
-      const [pay]: Pay[] = /^\d{6,32}$/.test(gwOrder) ? await m.query(`SELECT * FROM order_payments WHERE gw_order = $1 FOR UPDATE`, [gwOrder]) : [];
+      const [pay]: Pay[] = /^\d{6,32}$/.test(gwOrder) ? await m.query(`SELECT * FROM order_payments WHERE gw_order = $1 AND provider = 'egw' FOR UPDATE`, [gwOrder]) : [];
       const action = String(f.ACTION ?? '').trim();
       await m.query(`INSERT INTO order_payment_events (payment_id, kind, ok, mac, data, by) VALUES ($1, $2, $3, $4, $5, $6)`,
         [pay?.id ?? null, via, action === '0', mac, JSON.stringify(clean(f)), from]);
@@ -279,6 +292,52 @@ export class PaymentService {
     return o as { number: string; lang: string | null } | undefined;
   }
 
+  /**
+   * Idram's server at RESULT_URL → true = answer "OK". Precheck (unsigned): may this bill be paid now? Confirmation: the money is taken —
+   * only a right checksum counts; a repeated confirmation is "OK" again; whatever doesn't fit the order goes to staff ("review").
+   */
+  async idramResult(f: F, from: string): Promise<boolean> {
+    const c = idramConfig();
+    const pre = f.EDP_PRECHECK === 'YES', bill = String(f.EDP_BILL_NO || '').trim();
+    const mac = c && !pre ? idramCheck(c, f) : 'none';
+    if (!c || !/^\d{6,32}$/.test(bill) || (!pre && mac !== 'ok')) {
+      this.log.warn(`Idram ${pre ? 'precheck' : `confirmation (checksum ${mac})`} refused for bill ${bill.slice(0, 32) || '—'} from ${from}`);
+      return false;
+    }
+    const account = f.EDP_REC_ACCOUNT === c.account, amt = idramAmount(f.EDP_AMOUNT);
+    const r = await this.ds.transaction(async (m): Promise<{ ok: boolean; pay?: Pay; changed?: string }> => {
+      const [pay]: Pay[] = await m.query(`SELECT * FROM order_payments WHERE gw_order = $1 AND provider = 'idram' FOR UPDATE`, [bill]);
+      if (!pay) return { ok: false };
+      const same = account && Math.abs(amt - Number(pay.amount)) < 0.005;
+      const { EDP_CHECKSUM: _sum, ...data } = f;
+      const log = (ok: boolean) => m.query(`INSERT INTO order_payment_events (payment_id, kind, ok, mac, data, by) VALUES ($1, $2, $3, $4, $5, $6)`,
+        [pay.id, pre ? 'precheck' : 'notify', ok, pre ? null : mac, JSON.stringify(data), from]);
+      if (pre) {
+        const [o] = await m.query(`SELECT status, payment_type AS pay, total::float AS total,
+          EXISTS (SELECT 1 FROM order_payments p WHERE p.order_id = o.id AND (p.status IN ('authorized', 'paid') OR (p.status = 'error' AND p.action = '0'))) AS done
+          FROM customer_orders o WHERE o.id = $1`, [pay.order_id]);
+        const ok = same && pay.status === 'started' && o.pay === 'idram' && ['new', 'confirmed'].includes(o.status) && !o.done && Math.abs(o.total - amt) < 0.005;
+        await log(ok);
+        return { ok };
+      }
+      if (pay.rrn) { // already confirmed: the same transaction again is fine, another one means the bill was paid twice
+        const again = pay.rrn === f.EDP_TRANS_ID;
+        await log(again);
+        if (!again) await m.query(`UPDATE order_payments SET error = $2, updated_at = now() WHERE id = $1`, [pay.id, `Paid twice? Second Idram transaction ${f.EDP_TRANS_ID} — check with Idram`]);
+        return { ok: again };
+      }
+      const st = same ? 'paid' : 'error';
+      const err = same ? null : `Idram took the money, but ${account ? `amount ${f.EDP_AMOUNT} is not ${Number(pay.amount)}` : 'the receiving account is another one'} — check with Idram`;
+      await log(same);
+      await m.query(`UPDATE order_payments SET status = $2, action = '0', rrn = $3, card = $4, auth_amount = $5, error = $6, updated_at = now() WHERE id = $1`,
+        [pay.id, st, f.EDP_TRANS_ID, f.EDP_PAYER_ACCOUNT, Number.isFinite(amt) ? amt : null, err]);
+      return { ok: true, pay, changed: st };
+    });
+    if (!r.ok) this.log.warn(`Idram ${pre ? 'precheck' : 'confirmation'} for bill ${bill} not accepted`);
+    if (r.pay) { await this.refresh(r.pay.order_id); void this.notify(r.pay.order_id, r.changed!); }
+    return r.ok;
+  }
+
   /** Sales completion (TRTYPE 21) or reversal (TRTYPE 24), server to gateway. → new status; throws with the bank's answer. */
   async op(paymentId: number, kind: 'complete' | 'reverse', by: string) {
     const c = egwConfig();
@@ -288,6 +347,7 @@ export class PaymentService {
     try {
       const [p]: Pay[] = await this.ds.query(`SELECT * FROM order_payments WHERE id = $1`, [paymentId]);
       if (!p) throw new NotFoundException();
+      if (p.provider !== 'egw') throw new BadRequestException('Idram payments are refunded by hand in the Idram merchant account');
       const can = kind === 'complete' ? p.status === 'authorized' : OK_ST.includes(p.status) || (p.status === 'error' && !!p.int_ref);
       if (!can) throw new BadRequestException(`Not possible: the payment is ${p.status}`);
       if (!p.rrn || !p.int_ref) throw new BadRequestException('The bank sent no RRN / INT_REF for this payment');
@@ -322,9 +382,13 @@ export class PaymentService {
   /** Order status change by staff: shipped / done → charge blocked money; cancelled → release the block. → message for the admin. */
   async onStatus(orderId: number, status: string, by: string) {
     const kind = status === 'shipped' || status === 'done' ? 'complete' : status === 'cancelled' ? 'reverse' : null;
-    if (!kind || !egwConfig()) return '';
-    const ps: { id: number }[] = await this.ds.query(`SELECT id FROM order_payments WHERE order_id = $1 AND status = 'authorized'`, [orderId]);
+    if (!kind) return '';
     const out: string[] = [];
+    if (kind === 'reverse' && (await this.ds.query(`SELECT 1 FROM order_payments WHERE order_id = $1 AND provider = 'idram' AND status = 'paid'`, [orderId])).length) {
+      out.push('Paid by Idram: return the money by hand in the Idram merchant account.');
+    }
+    if (!egwConfig()) return out.join(' ');
+    const ps: { id: number }[] = await this.ds.query(`SELECT id FROM order_payments WHERE order_id = $1 AND status = 'authorized'`, [orderId]);
     for (const p of ps) {
       try { await this.op(p.id, kind, by); out.push(kind === 'complete' ? 'Charged: the blocked amount is taken.' : 'The blocked amount is released to the customer.'); }
       catch (e) { out.push(String((e as Error).message)); }
@@ -365,9 +429,9 @@ export class PaymentsPublicController {
 
   @Get('config')
   @Header('Cache-Control', 'public, max-age=60')
-  config() { return { online: this.pay.enabled() }; }
+  config() { return { online: payReady('online'), idram: payReady('idram') }; }
 
-  /** POST { n, k } or { n, phone } (a logged-in customer's own order: { n }), + browser → { url, fields }: a new payment attempt for an unpaid online order. */
+  /** POST { n, k } or { n, phone } (a logged-in customer's own order: { n }), + browser → { url, fields, k }: a new payment attempt for an unpaid online order. */
   @Post('start')
   @Header('Cache-Control', 'no-store')
   async start(@Body() b: { n?: string; k?: string; phone?: string; browser?: unknown }, @Req() req: Request) {
@@ -385,7 +449,7 @@ export class PaymentsPublicController {
     const items = await this.ds.query(`SELECT product_external_id AS code, name, price::float AS price, qty FROM customer_order_items WHERE order_id = $1 ORDER BY id`, [o.id]);
     const [{ n: tries }] = await this.ds.query(`SELECT COUNT(*)::int AS n FROM order_payments WHERE order_id = $1`, [o.id]);
     return { number: o.number, status: o.status, pay: o.pay, payStatus: o.payStatus, total: o.total, items, tried: tries > 0,
-      canPay: o.pay === 'online' && ['pending', 'failed'].includes(o.payStatus) && ['new', 'confirmed'].includes(o.status) && this.pay.enabled() };
+      canPay: payable(o) };
   }
 
   private async find(n: unknown, k: unknown, who?: { phone: unknown; req: Request }) {
@@ -420,6 +484,22 @@ export class PaymentsPublicController {
     await this.pay.result(b, 'notify', ip(req));
     return 'OK';
   }
+
+  /** Idram's RESULT_URL (its server, before and after taking the money). Old led.am's address /payment/index.php?method=idram leads here too (nginx). */
+  @All('idram/result')
+  @HttpCode(200)
+  @Header('Content-Type', 'text/plain')
+  @Header('Cache-Control', 'no-store')
+  async idramResult(@Query() q: Record<string, unknown>, @Body() b: Record<string, unknown>, @Req() req: Request) {
+    limit(`idram:${ip(req)}`, 600, 15 * 60_000);
+    return (await this.pay.idramResult(idramFields(q, b), ip(req))) ? 'OK' : 'FAIL';
+  }
+
+  /** Idram's SUCCESS_URL / FAIL_URL (the visitor's browser): the result page knows the order from the browser itself, nothing in the request is believed. */
+  @All('idram/done')
+  idramDone(@Res() res: Response) { res.setHeader('Cache-Control', 'no-store'); res.redirect(303, '/checkout/result'); }
+  @All('idram/fail')
+  idramFail(@Res() res: Response) { res.setHeader('Cache-Control', 'no-store'); res.redirect(303, '/checkout/result?fail=1'); }
 }
 
 @Controller('admin/orders')

@@ -73,6 +73,9 @@ services:
       EGW_EMAIL: ${EGW_EMAIL:-}
       EGW_RESP_MAC: ${EGW_RESP_MAC:-}
       EGW_MINFO: ${EGW_MINFO:-}
+      # Idram wallet (backend/src/idram.ts); both set = offered at checkout
+      IDRAM_ID: ${IDRAM_ID:-}
+      IDRAM_KEY: ${IDRAM_KEY:-}
     volumes:
       - media:/data/media   # product photos, served at /api/media/
     ports:

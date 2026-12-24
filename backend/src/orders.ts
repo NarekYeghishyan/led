@@ -12,7 +12,7 @@
  *                                       (super admin only; only orders linked by hand can be taken out).
  * Staff alert: e-mail to ORDER_NOTIFY_EMAIL (comma list) once SMTP is set; the customer gets a confirmation e-mail when they
  * gave one. Statuses: new → confirmed → shipped → done | cancelled. New and confirmed orders hold their pieces (held.ts).
- * pay = 'online' (card on the bank's page, payments.ts): only while the gateway is configured; the answer then carries the signed
+ * pay = 'online' (card on the bank's page) or 'idram' (Idram wallet), both payments.ts: only while configured; the answer then carries the signed
  * form for the browser (`payment`) and the result-page key `k`. Staff moving such an order to shipped / done charges a blocked
  * payment, cancelling releases it (PaymentService.onStatus).
  */
@@ -32,7 +32,7 @@ import { parsePhone, phoneKeySql } from './phone';
 import { StorefrontController } from './storefront';
 import { sendMail } from './mailer';
 import { TelegramService } from './telegram';
-import { PaymentService, egwConfig } from './payments';
+import { NET_PAY, PaymentService, payable, payReady } from './payments';
 import { LoyaltyService } from './loyalty';
 
 export const ORDER_STATUSES = ['new', 'confirmed', 'shipped', 'done', 'cancelled'] as const;
@@ -138,7 +138,7 @@ export class OrdersPublicController {
       }
       pay = oneOf(b?.pay, PAY, 'cash');
       if (pay === 'bank' && who !== 'company') pay = 'cash';
-      if (pay === 'online' && !egwConfig()) throw fail(HttpStatus.BAD_REQUEST, 'pay_off', 'Online payment is not available');
+      if (NET_PAY.includes(pay) && !payReady(pay)) throw fail(HttpStatus.BAD_REQUEST, 'pay_off', 'Online payment is not available');
     }
     if (pay === 'cash' && lines.some((x) => x.price > CASH_MAX)) {
       if (kind === 'checkout') throw fail(HttpStatus.BAD_REQUEST, 'no_cash', 'Products over 300 000 AMD cannot be paid in cash');
@@ -158,7 +158,7 @@ export class OrdersPublicController {
           $19, $20, $21, $22, now(), $23, $24, $25, $26, $27) RETURNING id`,
         [customerId, name || null, ph!.e164, email || null, city || null, address || null, total, ship !== 'pick', pay,
           ship === 'pick' ? 'Կիևյան 11' : null, n, kind, lang, who, company || null, tax || null, ship, region || null, day, slot || null,
-          comment || null, callMe, ip(req), pay === 'online' ? 'pending' : null,
+          comment || null, callMe, ip(req), NET_PAY.includes(pay) ? 'pending' : null,
           status?.name.ru || status?.id || null, status?.pct ?? null, status ? saved : null]);
       for (const x of lines) {
         await m.query(`INSERT INTO customer_order_items (order_id, article, product_external_id, name, price, qty, total, currency)
@@ -174,10 +174,10 @@ export class OrdersPublicController {
     this.notify(number, { status: status ? `${status.name.ru || status.id} −${status.pct}% (−${fmt(saved)})` : '', kind, name, phone: ph!.e164, email, ship, address: [region, city, address].filter(Boolean).join(', '), pay, comment, lines, total, company, tax, lang })
       .catch(() => { /* mail problems never fail the order */ });
     void this.tg.orderCreated(orderId); // Telegram alert, never fails the order
-    // online: the signed form for the bank's card page; if the gateway fails now, the order stays and can be paid from the result page
-    const payment = pay === 'online' ? await this.pay.start(orderId, req, b?.browser).catch(() => null) : undefined;
+    // online / idram: the form for the bank's card page or Idram; if that fails now, the order stays and can be paid from the result page
+    const payment = NET_PAY.includes(pay) ? await this.pay.start(orderId, req, b?.browser).catch(() => null) : undefined;
     return { number, total, saved, status, items: lines.map((x) => ({ code: x.code, name: x.name, price: x.price, qty: x.qty, was: x.was })),
-      ...(pay === 'online' ? { k: PaymentService.key(number), payment } : {}) };
+      ...(NET_PAY.includes(pay) ? { k: PaymentService.key(number), payment } : {}) };
   }
 
   private async notify(number: string, o: { status: string; kind: string; name: string; phone: string; email: string; ship: string; address: string; pay: string;
@@ -216,7 +216,7 @@ export class OrdersPublicController {
     if (!who) throw new NotFoundException({ statusCode: 404, code: 'not_found', message: 'Order not found' });
     if (who.own) o.otherPhone = otherPhone(o.phone, o.accountPhone); else delete o.phone;
     delete o.id; delete o.customerId; delete o.accountPhone;
-    o.canPay = who.pay && o.pay === 'online' && ['pending', 'failed'].includes(o.payStatus) && ['new', 'confirmed'].includes(o.status) && !!egwConfig();
+    o.canPay = !!who.pay && payable(o);
     return o;
   }
 }
@@ -269,7 +269,7 @@ export class OrdersAdminController {
                FROM customer_order_items i LEFT JOIN products p ON p.external_id = i.product_external_id WHERE i.order_id = o.id), '[]') AS items,
              COALESCE((SELECT json_agg(json_build_object('status', e.status, 'at', e.at, 'note', e.note, 'by', e.by) ORDER BY e.at)
                FROM customer_order_events e WHERE e.order_id = o.id), '[]') AS history,
-             COALESCE((SELECT json_agg(json_build_object('id', p.id, 'gwOrder', p.gw_order, 'trtype', p.trtype, 'amount', p.amount::float,
+             COALESCE((SELECT json_agg(json_build_object('id', p.id, 'provider', p.provider, 'gwOrder', p.gw_order, 'trtype', p.trtype, 'amount', p.amount::float,
                'authAmount', p.auth_amount::float, 'currency', p.currency, 'status', p.status, 'action', p.action, 'rc', p.rc, 'approval', p.approval,
                'rrn', p.rrn, 'intRef', p.int_ref, 'card', p.card, 'error', p.error, 'at', p.created_at, 'updatedAt', p.updated_at,
                'events', COALESCE((SELECT json_agg(json_build_object('at', e.at, 'kind', e.kind, 'ok', e.ok, 'mac', e.mac, 'by', e.by, 'data', e.data) ORDER BY e.at, e.id)
@@ -277,7 +277,7 @@ export class OrdersAdminController {
                FROM order_payments p WHERE p.order_id = o.id), '[]') AS payments
       FROM customer_orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE o.id = $1 AND o.source IN ${sources}`, [parseInt(id, 10) || 0]);
     if (!o) throw new NotFoundException();
-    o.payOn = !!egwConfig();
+    o.payOn = payReady(o.pay);
     // the account's phone, only when it is not the one in the order (super admin only)
     if (req?.user?.role !== 'admin' || !o.accountPhone || !otherPhone(o.phone, o.accountPhone)) delete o.accountPhone;
     // guest order (super admin only): registered customers with the same phone or e-mail, and the other guest orders of the same person.

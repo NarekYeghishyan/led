@@ -20,11 +20,12 @@ const ST: Record<string, [string, string]> = {
   new: ['🟡', 'Новый'], confirmed: ['🔵', 'Подтверждён'], shipped: ['🚚', 'Отправлен / готов к выдаче'], done: ['✅', 'Выполнен'], cancelled: ['❌', 'Отменён'],
 };
 const SHIP: Record<string, string> = { pick: 'Самовывоз', cour: 'Курьер по Еревану', reg: 'Доставка по Армении' };
-const PAY: Record<string, string> = { cash: 'Наличные', card: 'Карта при получении', online: 'Картой онлайн', idram: 'Idram / TelCell', inst: 'Рассрочка', bank: 'Безнал (счёт)' };
+const PAY: Record<string, string> = { cash: 'Наличные', card: 'Карта при получении', online: 'Картой онлайн', idram: 'Idram', inst: 'Рассрочка', bank: 'Безнал (счёт)' };
 /** online payment state (payments.ts) */
 const PST: Record<string, string> = { pending: '⏳ ждёт оплаты', authorized: '🔒 сумма заблокирована, спишется при отправке', paid: '✅ оплачено',
   failed: '⚠️ оплата не прошла', review: '🔎 банк одобрил, но ответ не совпал с заказом — проверьте в админке', reversed: '↩️ оплата отменена / возвращена' };
-const PREPLY: Record<string, string> = { authorized: '🔒 оплачено картой онлайн — сумма заблокирована, спишется при отправке', paid: '✅ оплачено картой онлайн',
+const PREPLY: Record<string, string> = { idram_paid: '✅ оплачено через Idram', idram_error: '⚠️ Idram принял деньги, но ответ не совпал с заказом — проверьте в админке',
+  authorized: '🔒 оплачено картой онлайн — сумма заблокирована, спишется при отправке', paid: '✅ оплачено картой онлайн',
   declined: '⚠️ онлайн-оплата отклонена банком', error: '⚠️ ошибка онлайн-оплаты — проверьте в админке', reversed: '↩️ оплата отменена / деньги возвращены' };
 const esc = (s: unknown) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const fmt = (n: number) => `${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} ֏`;
@@ -128,8 +129,8 @@ export class TelegramService {
 
   /** Online payment changed (payments.ts) → the order's message shows it + a reply line. by = staff (charge / refund), none = the customer paid. */
   async paymentChanged(id: number, status: string, by?: string) {
-    const line = status === 'paid' && by ? '✅ деньги списаны' : PREPLY[status] || status;
-    await this.push(id, (o) => `💳 <b>${esc(o.number)}</b>: ${esc(line)}${by ? `\n👤 ${esc(by)}` : ''}`, by);
+    const line = (pay: string | null) => (status === 'paid' && by ? '✅ деньги списаны' : (pay === 'idram' && PREPLY[`idram_${status}`]) || PREPLY[status] || status);
+    await this.push(id, (o) => `💳 <b>${esc(o.number)}</b>: ${esc(line(o.pay))}${by ? `\n👤 ${esc(by)}` : ''}`, by);
   }
 
   private async push(id: number, reply: (o: NonNullable<Awaited<ReturnType<TelegramService['order']>>>) => string, by?: string) {

@@ -7,6 +7,8 @@
  * Online card payment (backend payments.ts, offered only while GET /api/shop/pay/config says so): the order is created first, then the
  * browser posts the signed form to the bank's card page (goPay) — the card is never typed on our site. The bank sends the visitor
  * back to /checkout/result?n=&k= (PayResult); sessionStorage `led-pay` brings a visitor who pressed "back" on the bank's page there too.
+ * Idram (pay = 'idram', backend idram.ts) goes the same way: created order → form posted to Idram → /checkout/result, there without n / k (Idram's
+ * return address is fixed), so the page takes the order from localStorage `led-pay-last`.
  * Numbers of the visitor's own orders are kept in localStorage `led-my-orders` ([{ n, phone }], last 10) for quick tracking.
  * Tracking when logged in: the account's orders are listed with their status and open without a phone, also orders placed with another
  * phone than the account's (that phone is shown next to the number); number + phone stays for any other order.
@@ -59,8 +61,19 @@ const T = {
   bank: ['Անկանխիկ փոխանցում', 'Безналичный расчёт', 'Bank transfer'], bankS: ['Հաշիվ-ապրանքագիր ԱԱՀ-ով', 'Счёт для юр. лиц с НДС', 'VAT invoice for companies'],
   online: ['Քարտով առցանց', 'Картой онлайн', 'Card online'],
   onlineS: ['ArCa, Visa, Mastercard · բանկի պաշտպանված էջում', 'ArCa, Visa, Mastercard · на защищённой странице банка', 'ArCa, Visa, Mastercard · on the bank’s secure page'],
+  idram: ['Idram', 'Idram', 'Idram'],
+  idramS: ['Idram դրամապանակով՝ հավելվածում կամ կայքում', 'Кошелёк Idram: в приложении или на сайте', 'Idram wallet, in the app or on the website'],
   payGo: ['Անցնել վճարման', 'Перейти к оплате', 'Go to payment'],
   payRedir: ['Անցնում ենք բանկի վճարման էջ…', 'Переходим на страницу оплаты банка…', 'Taking you to the bank’s payment page…'],
+  payRedirI: ['Անցնում ենք Idram…', 'Переходим в Idram…', 'Taking you to Idram…'],
+  payFailI: ['Գումարը չի գանձվել։ Պատվերը պահպանված է․ կարող եք կրկին փորձել կամ վճարել ստանալիս՝ մենեջերը կզանգի։',
+    'Деньги не списаны. Заказ сохранён: попробуйте ещё раз или оплатите при получении — менеджер позвонит.',
+    'No money was taken. Your order is saved: try again or pay on receipt — a manager will call you.'],
+  payWaitI: ['Եթե վճարումն ավարտել եք, կրկին մի՛ վճարեք․ Idram-ի պատասխանը կարող է ուշանալ, մենեջերը կստուգի և կզանգի։',
+    'Если вы завершили оплату, не платите повторно: ответ Idram может задержаться, менеджер проверит и позвонит.',
+    'If you completed the payment, do not pay again: the answer from Idram may be late, a manager will check and call you.'],
+  payRevI: ['Idram-ի պատասխանը պահանջում է ստուգում։ Կրկին մի՛ վճարեք․ մենեջերը կզանգի։', 'Ответ Idram требует проверки. Не платите повторно — менеджер позвонит.',
+    'The answer from Idram needs a check. Please do not pay again — a manager will call you.'],
   payOk: ['Վճարումն ընդունված է', 'Оплата прошла', 'Payment received'],
   payFail: ['Վճարումը չի կատարվել', 'Оплата не прошла', 'Payment did not go through'],
   payFailP: ['Գումարը չի գանձվել։ Պատվերը պահպանված է․ կարող եք կրկին փորձել, վճարել այլ քարտով կամ ստանալիս՝ մենեջերը կզանգի։',
@@ -131,7 +144,7 @@ const S: Record<string, L3> = {
   done: ['Ստացված', 'Получен', 'Completed'], cancelled: ['Չեղարկված', 'Отменён', 'Cancelled'],
 };
 const STEPS = ['new', 'confirmed', 'shipped', 'done'];
-const PAYS = ['online', 'cash', 'card', 'inst', 'bank'] as const;
+const PAYS = ['online', 'idram', 'cash', 'card', 'inst', 'bank'] as const;
 /** online payment state of an order (customer_orders.pay_status) */
 const PST: Record<string, L3> = {
   pending: ['Սպասում է վճարման', 'Ожидает оплаты', 'Awaiting payment'], authorized: ['Վճարված է', 'Оплачен', 'Paid'], paid: ['Վճարված է', 'Оплачен', 'Paid'],
@@ -171,13 +184,18 @@ const errText = (lang: Lang, e: unknown) => {
 };
 /** the API refused the order because of the stock: what is sold out / what is left */
 const stockAnswer = (e: unknown): StockAnswer | null => (e instanceof ApiError && (e.code === 'gone' || e.code === 'stock') ? (e.data as StockAnswer) || {} : null);
-type PayForm = { url: string; fields: Record<string, string> };
+/** paid on the site: the bank's card page or Idram */
+const isNet = (p: string) => p === 'online' || p === 'idram';
+type PayForm = { url: string; fields: Record<string, string>; k?: string };
 /** Browser data the bank's 3-D Secure check may use (payments.ts M_INFO). */
 const browserInfo = () => ({ lang: navigator.language, sw: screen.width, sh: screen.height, cd: screen.colorDepth, tz: new Date().getTimezoneOffset() });
 const resultUrl = (lang: Lang, n: string, k: string) => `${href(lang, '/checkout/result')}?n=${encodeURIComponent(n)}&k=${encodeURIComponent(k)}`;
-/** Posts the signed request to the bank's card page: the card is entered there, never on our site. */
+/** Posts the request to the bank's card page (the card is entered there, never on our site) or to Idram. */
 function goPay(p: PayForm, back?: { lang: Lang; n: string; k: string }) {
-  if (back) try { sessionStorage.setItem('led-pay', JSON.stringify(back)); } catch { /* private mode */ }
+  if (back) try {
+    sessionStorage.setItem('led-pay', JSON.stringify(back));
+    localStorage.setItem('led-pay-last', JSON.stringify({ ...back, at: Date.now() })); // Idram's app may come back in another tab
+  } catch { /* private mode */ }
   const f = document.createElement('form');
   f.method = 'POST'; f.action = p.url; f.style.display = 'none';
   for (const [k, v] of Object.entries(p.fields)) { const i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = v; f.appendChild(i); }
@@ -211,11 +229,11 @@ export function CheckoutPage({ lang }: { lang: Lang }) {
   const [done, setDone] = useState<{ number: string; total: number; items: { name: string; price: number; qty: number }[]; email: string } | null>(null);
   const [u, setU] = useState<{ fname?: string; login?: string } | null>(null);
   const [adrs, setAdrs] = useState<{ l: string; city: string; a: string }[]>([]);
-  const [online, setOnline] = useState<boolean | null>(null); // null = config not loaded yet
+  const [net, setNet] = useState<Record<string, boolean> | null>(null); // which ways of paying on the site are on; null = not loaded yet
   const [redir, setRedir] = useState(false);
 
   useEffect(() => {
-    fetch('/api/shop/pay/config').then((r) => r.json()).then((d) => setOnline(!!d?.online)).catch(() => setOnline(false));
+    fetch('/api/shop/pay/config').then((r) => r.json()).then((d) => setNet({ online: !!d?.online, idram: !!d?.idram })).catch(() => setNet({}));
     // back from the bank's page with the "back" button (also from the bfcache): the order exists, its cart is gone → its result page
     const toPay = (e?: PageTransitionEvent) => {
       if (e && !e.persisted) return;
@@ -228,7 +246,7 @@ export function CheckoutPage({ lang }: { lang: Lang }) {
     addEventListener('pageshow', toPay);
     return () => removeEventListener('pageshow', toPay);
   }, [lang]);
-  useEffect(() => { if (online === false) setCo((c) => (c.pay === 'online' ? { ...c, pay: 'cash' } : c)); }, [online]);
+  useEffect(() => { if (net) setCo((c) => (isNet(c.pay) && !net[c.pay] ? { ...c, pay: 'cash' } : c)); }, [net, co.pay]);
 
   useEffect(() => {
     const r = () => setCart(get('cart').filter((x) => codeOf(x.id) !== null));
@@ -285,7 +303,7 @@ export function CheckoutPage({ lang }: { lang: Lang }) {
     );
   }
   if (redir) {
-    return <div className="sp-card co-done" style={{ marginTop: 20 }}><div className="art"><Icon name="sp-shield" /></div><h1>{L('payRedir')}</h1></div>;
+    return <div className="sp-card co-done" style={{ marginTop: 20 }}><div className="art"><Icon name="sp-shield" /></div><h1>{L(co.pay === 'idram' ? 'payRedirI' : 'payRedir')}</h1></div>;
   }
   if (!cart) return <div style={{ minHeight: 400 }} />;
   if (!cart.length) {
@@ -324,16 +342,16 @@ export function CheckoutPage({ lang }: { lang: Lang }) {
       remember(r.number, co.phone);
       set('cart', []);
       try { sessionStorage.removeItem('led-co'); } catch { /* */ }
-      if (co.pay === 'online' && r.k) {
+      if (isNet(co.pay) && r.k) {
         if (r.payment) { setRedir(true); scrollTo({ top: 0 }); goPay(r.payment, { lang, n: r.number, k: r.k }); return; }
-        location.href = resultUrl(lang, r.number, r.k); // the bank couldn't be reached: the result page offers to try again
+        location.href = resultUrl(lang, r.number, r.k); // no payment form: the result page offers to try again
         return;
       }
       setDone({ ...r, email: co.email });
       scrollTo({ top: 0 });
     } catch (e2) {
       setErr(e2 instanceof ApiError && e2.code === 'pay_off' ? L('payNa') : errText(lang, e2));
-      if (e2 instanceof ApiError && e2.code === 'pay_off') setOnline(false);
+      if (e2 instanceof ApiError && e2.code === 'pay_off') setNet((v) => ({ ...v, [co.pay]: false }));
     } finally { setBusy(false); }
   };
 
@@ -405,8 +423,8 @@ export function CheckoutPage({ lang }: { lang: Lang }) {
 
           <div className="sp-card co-s"><h3><i>3</i>{L('c3')}</h3>
             <div className="co-pay">
-              {PAYS.filter((k) => (k !== 'bank' || co.who === 'company') && (k !== 'online' || online === true) && (k !== 'cash' || cash)).map((k) =>
-                opt('pay', k, co.pay === k, { online: 'sp-shield', cash: 'ix-wallet', card: 'card', inst: 'doc', bank: 'store' }[k], L(k), L(`${k}S` as keyof typeof T), () => upd({ pay: k })))}
+              {PAYS.filter((k) => (k !== 'bank' || co.who === 'company') && (!isNet(k) || !!net?.[k]) && (k !== 'cash' || cash)).map((k) =>
+                opt('pay', k, co.pay === k, { online: 'sp-shield', idram: 'phone', cash: 'ix-wallet', card: 'card', inst: 'doc', bank: 'store' }[k], L(k), L(`${k}S` as keyof typeof T), () => upd({ pay: k })))}
             </div>
           </div>
 
@@ -429,7 +447,7 @@ export function CheckoutPage({ lang }: { lang: Lang }) {
             <input type="checkbox" checked={co.agree} onChange={(e) => { upd({ agree: e.target.checked }); if (e.target.checked && err === L('agreeReq')) setErr(''); }} />
             <span>{L('agree')} <a href={pageUrl(lang, 'exchange')} target="_blank" rel="noopener">{L('terms')}</a></span>
           </label>
-          <button className="sp-b p big" type="submit" disabled={busy}>{busy ? L('sending') : co.pay === 'online' ? L('payGo') : L('place')}</button>
+          <button className="sp-b p big" type="submit" disabled={busy}>{busy ? L('sending') : isNet(co.pay) ? L('payGo') : L('place')}</button>
           <small className="co-err" role="alert">{err}</small>
           <div className="sp-safe"><Icon name="sp-shield" />LED Computers · 010 502-802</div>
         </aside>
@@ -541,32 +559,40 @@ export function OneClick({ lang }: { lang: Lang }) {
 type PayState = { number: string; status: string; pay: string; payStatus: string; total: number; canPay: boolean; tried: boolean;
   items: { code: number; name: string; price: number; qty: number }[] };
 
-/** /checkout/result?n=&k=: where the bank's page sends the visitor back. Waits up to ~20 s for the bank's answer while "pending". */
+/**
+ * /checkout/result?n=&k=: where the bank's page sends the visitor back. Waits up to ~20 s for the bank's answer while "pending".
+ * From Idram without n / k (the order = the last one this browser went to pay); fail=1 = Idram said the payment was not made: no waiting.
+ */
 export function PayResult({ lang }: { lang: Lang }) {
   const L = tr(lang);
   const [d, setD] = useState<PayState | null>(null);
   const [state, setState] = useState<'load' | 'wait' | 'nf' | ''>('load');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [nk, setNk] = useState({ n: '', k: '' });
+  const [nk, setNk] = useState({ n: '', k: '', fail: false });
   useEffect(() => {
     const q = new URLSearchParams(location.search);
-    const n = q.get('n') || '', k = q.get('k') || '';
-    setNk({ n, k });
+    const n = q.get('n') || '', k = q.get('k') || '', fail = q.get('fail') === '1';
+    if (!n && !k) {
+      let last: { lang?: Lang; n?: string; k?: string; at?: number } = {};
+      try { last = JSON.parse(localStorage.getItem('led-pay-last') || '{}') || {}; } catch { /* */ }
+      if (last.n && last.k && Date.now() - (last.at || 0) < 86400_000) { location.replace(`${resultUrl(last.lang || lang, last.n, last.k)}${fail ? '&fail=1' : ''}`); return; }
+    }
+    setNk({ n, k, fail });
     let tries = 0, stop = false, t: ReturnType<typeof setTimeout> | undefined;
     const load = async () => {
       try {
         const r = await api<PayState>(`/pay/status?n=${encodeURIComponent(n)}&k=${encodeURIComponent(k)}`);
         if (stop) return;
         setD(r);
-        if (r.payStatus === 'pending' && r.tried && ++tries < 8) { setState('wait'); t = setTimeout(load, 2500); return; }
+        if (r.payStatus === 'pending' && r.tried && !fail && ++tries < 8) { setState('wait'); t = setTimeout(load, 2500); return; }
         setState('');
         if (r.payStatus !== 'pending' && r.payStatus !== 'failed') try { sessionStorage.removeItem('led-pay'); } catch { /* */ }
       } catch { if (!stop) { setState('nf'); try { sessionStorage.removeItem('led-pay'); } catch { /* */ } } }
     };
     load();
     return () => { stop = true; clearTimeout(t); };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const again = async () => {
     if (busy) return;
@@ -587,13 +613,14 @@ export function PayResult({ lang }: { lang: Lang }) {
     return <>{crumbs}<div className="sp-card co-done"><div className="art pay-bad"><Icon name="ix-alert" /></div><p>{L('payNf')}</p>
       <div className="co-btns"><a className="sp-b p" href={href(lang, '/track-order')}>{L('track')}</a><a className="sp-b" href={`tel:${PHONE}`}>010 502-802</a></div></div></>;
   }
-  const ok = d.payStatus === 'paid' || d.payStatus === 'authorized';
+  const ok = d.payStatus === 'paid' || d.payStatus === 'authorized', idram = d.pay === 'idram';
+  const failed = d.payStatus === 'failed' || (d.payStatus === 'pending' && idram && nk.fail);
   const [ico, cls, h, p] = ok ? ['check', '', L('payOk'), '']
-    : d.payStatus === 'failed' ? ['ix-alert', 'pay-bad', L('payFail'), L('payFailP')]
-    : d.payStatus === 'review' ? ['clock', 'pay-wait', L('payRevH'), L('payRevP')]
+    : failed ? ['ix-alert', 'pay-bad', L('payFail'), L(idram ? 'payFailI' : 'payFailP')]
+    : d.payStatus === 'review' ? ['clock', 'pay-wait', L('payRevH'), L(idram ? 'payRevI' : 'payRevP')]
     : d.payStatus === 'reversed' ? ['ix-ref', 'pay-wait', L('payBackH'), L('payBackP')]
     : !d.tried ? ['sp-shield', 'pay-wait', PST.pending[LI[lang]], d.canPay ? '' : L('payNa')] // the bank's page never opened
-    : ['clock', 'pay-wait', L('payWaitH'), d.canPay ? L('payWaitP') : L('payNa')];
+    : ['clock', 'pay-wait', L('payWaitH'), d.canPay ? L(idram ? 'payWaitI' : 'payWaitP') : L('payNa')];
   return (
     <>
       {crumbs}
@@ -610,7 +637,7 @@ export function PayResult({ lang }: { lang: Lang }) {
           <div className="tt"><span>{L('total')}</span><b>{money(d.total)}</b></div>
         </div>
         <div className="co-btns">
-          {d.canPay ? <button type="button" className="sp-b p" disabled={busy} onClick={again}>{busy ? L('payRedir') : d.payStatus === 'failed' ? L('payAgain') : L('payNow')}</button> : null}
+          {d.canPay ? <button type="button" className="sp-b p" disabled={busy} onClick={again}>{busy ? L(idram ? 'payRedirI' : 'payRedir') : failed ? L('payAgain') : L('payNow')}</button> : null}
           <a className={`sp-b${d.canPay ? '' : ' p'}`} href={`${href(lang, '/track-order')}?n=${d.number}`}>{L('track')}</a>
           {ok ? <a className="sp-b" href={href(lang, '/catalog')}>{L('cont')}</a> : <a className="sp-b" href={`tel:${PHONE}`}>010 502-802</a>}
         </div>
@@ -648,7 +675,10 @@ export function TrackOrder({ lang }: { lang: Lang }) {
   const payNow = async () => {
     if (!o || paying) return;
     setPaying(true); setPayErr('');
-    try { goPay(await api<PayForm>('/pay/start', { method: 'POST', body: { n: o.number, phone: ph, browser: browserInfo() } })); }
+    try {
+      const p = await api<PayForm>('/pay/start', { method: 'POST', body: { n: o.number, phone: ph, browser: browserInfo() } });
+      goPay(p, p.k ? { lang, n: o.number, k: p.k } : undefined);
+    }
     catch (e) { setPayErr(e instanceof ApiError && e.code === 'paid' ? L('payDone') : e instanceof ApiError && e.code === 'pay_off' ? L('payNa') : L('err')); setPaying(false); }
   };
   /** own = an order of the logged-in customer: the session is enough, no phone */

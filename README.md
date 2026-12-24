@@ -272,3 +272,33 @@ cd /opt/led-computers && docker compose run --rm --no-deps -T -e PORT=3001 -e SI
   -c 'node /t/mock.js & node dist/main.js > /tmp/app.log 2>&1 & node /t/drive.js'
 ```
 It creates test orders in a private API instance (nothing public changes) and deletes them at the end.
+
+## Idram (wallet payment)
+
+The payment method of the old led.am, same merchant account. Protocol: `backend/src/idram.ts` (header comment); orders and payments:
+`payments.ts` (same tables as the card payment, `order_payments.provider = 'idram'`). **Off until `IDRAM_ID` and `IDRAM_KEY` are in
+`/opt/led-computers/.env`** (then `docker compose up -d api`). The values are in the old site: `idram_id` in its table `s1_config`, the
+secret key in its `Idram_Payment.class.php`. This repository is public: never write the key in it.
+
+1. Checkout with "Idram" creates the order (`pay_status = pending`), the browser posts a form to `https://banking.idram.am/Payment/GetPayment`.
+2. Idram's server asks our RESULT_URL if the bill may be paid (`EDP_PRECHECK=YES`); we answer `OK` only for an open, unpaid order with the
+   same amount. A cancelled order can't be paid any more.
+3. After taking the money it sends the payment to RESULT_URL with an MD5 checksum over our secret key → the order is **paid** (no block
+   and charge steps). Right checksum but another amount → `review`: staff check it.
+4. The visitor comes back to `/checkout/result`. Not paid → "try again" (new bill number: order digits + `01`, `02`…).
+
+Refunds are made by hand in the Idram merchant account (cancelling a paid order in the admin shows a reminder).
+
+**Idram keeps one set of addresses per account; only their staff can change them:**
+
+| Setting at Idram | Address on the new site |
+|---|---|
+| RESULT_URL | old one: `/payment/index.php?method=idram` — nginx sends it to the API, so it can stay. New one: `/api/shop/pay/idram/result` |
+| SUCCESS_URL | `https://led.am/api/shop/pay/idram/done` |
+| FAIL_URL | `https://led.am/api/shop/pay/idram/fail` |
+
+So on the test domain Idram does not work with the live account: its questions go to old led.am, which refuses unknown bills (no money
+is taken). To test there, ask Idram for a test account with the test domain's addresses. At go-live the nginx rule for
+`/payment/index.php` must also be on led.am, for `www` and plain http without a redirect (a redirect loses the POST data).
+
+Test without Idram: `tools/idram-test/drive.mjs` (47 checks) against a local API, never the live one.

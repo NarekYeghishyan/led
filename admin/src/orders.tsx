@@ -16,7 +16,7 @@ import { LinkCustomer, LinkedInfo, type LinkOrder } from './order-link';
 type St = 'new' | 'confirmed' | 'shipped' | 'done' | 'cancelled' | 'received' | 'process' | 'resolved';
 interface Row { id: number; number: string; source: 'site' | 'legacy'; status: St; kind: string; orderedAt: string; name: string | null; phone: string; company: string | null;
   total: number; shipping?: boolean; delivery: string | null; pay: string | null; payStatus: string | null; customerId: number | null; qty: number }
-interface Payment { id: number; gwOrder: string; trtype: string; amount: number; authAmount: number | null; currency: string; status: string; action: string | null;
+interface Payment { id: number; provider: 'egw' | 'idram'; gwOrder: string; trtype: string; amount: number; authAmount: number | null; currency: string; status: string; action: string | null;
   rc: string | null; approval: string | null; rrn: string | null; intRef: string | null; card: string | null; error: string | null; at: string; updatedAt: string;
   events: { at: string; kind: string; ok: boolean | null; mac: string | null; by: string | null; data: unknown }[] }
 interface Order extends Row, Omit<LinkOrder, 'id' | 'number' | 'customerId'> {
@@ -63,12 +63,20 @@ const TX = {
   d_pick: ['Самовывоз', 'Pick-up'], d_cour: ['Курьер по Еревану', 'Courier, Yerevan'], d_reg: ['Доставка по Армении', 'Delivery in Armenia'],
   p_cash: ['Наличные', 'Cash'], p_card: ['Карта при получении', 'Card on receipt'], p_inst: ['Рассрочка', 'Instalments'], p_bank: ['Безнал (счёт)', 'Bank transfer'],
   shipNote: ['Стоимость доставки не рассчитана — сообщите покупателю по телефону.', 'Delivery cost is not calculated — tell the customer by phone.'],
-  p_online: ['Картой онлайн', 'Card online'],
+  p_online: ['Картой онлайн', 'Card online'], p_idram: ['Idram', 'Idram'],
   ps_pending: ['ждёт оплаты', 'awaiting payment'], ps_authorized: ['заблокировано', 'blocked'], ps_paid: ['оплачен', 'paid'],
   ps_failed: ['не прошла', 'failed'], ps_review: ['проверить!', 'check!'], ps_reversed: ['возврат', 'reversed'],
   pp_started: ['начата', 'started'], pp_authorized: ['заблокировано', 'blocked'], pp_paid: ['оплачено', 'paid'], pp_declined: ['отклонено', 'declined'],
   pp_error: ['ошибка', 'error'], pp_reversed: ['отменено / возврат', 'reversed'],
-  payH: ['Онлайн-оплата картой', 'Online card payment'],
+  payH: ['Онлайн-оплата картой', 'Online card payment'], payHI: ['Оплата через Idram', 'Payment by Idram'],
+  iRefund: ['Возврат по Idram делается вручную в кабинете продавца Idram — с сайта вернуть деньги нельзя.', 'Idram refunds are made by hand in the Idram merchant account — the site cannot return the money.'],
+  hint_reviewI: ['Idram принял деньги, но сумма или счёт не совпали с заказом. Проверьте платёж в кабинете Idram.', 'Idram took the money, but the amount or the account does not match the order. Check the payment in the Idram merchant account.'],
+  hint_pendingI: ['Покупатель ещё не оплатил (или Idram не ответил). Он может оплатить со страницы заказа; можно позвонить и предложить оплату при получении.',
+    'Not paid yet (or no answer from Idram). The customer can pay from the order page; you may call and offer to pay on receipt.'],
+  hint_paidI: ['Деньги получены через Idram.', 'The money was received through Idram.'],
+  payOffI: ['Оплата через Idram сейчас выключена на сервере (нет IDRAM_ID / IDRAM_KEY в .env).', 'Idram payment is off on the server (no IDRAM_ID / IDRAM_KEY in .env).'],
+  payNoneI: ['Покупатель ещё не переходил к оплате в Idram.', 'The customer has not gone to Idram yet.'],
+  payLogI: ['Журнал обмена с Idram', 'Idram message log'], gwOrderI: ['Номер счёта (Idram)', 'Bill no. (Idram)'], rrnI: ['Транзакция Idram', 'Idram transaction'], cardI: ['Кошелёк покупателя', 'Payer wallet'],
   hint_pending: ['Покупатель ещё не оплатил (или банк не ответил). Он может оплатить со страницы заказа; можно позвонить и предложить оплату при получении.',
     'Not paid yet (or no answer from the bank). The customer can pay from the order page; you may call and offer to pay on receipt.'],
   hint_authorized: ['Деньги заблокированы на карте покупателя. Они спишутся сами, когда заказ станет «Отправлен» или «Выполнен»; при «Отменён» блокировка снимется. Блокировка действует ограниченное время (обычно до 7–30 дней — уточните в банке).',
@@ -192,6 +200,9 @@ export function OrderPage() {
     try { take(await api<Order>(`/admin/orders/${o.id}`)); } catch { /* keep the old view */ }
     setBusy(false);
   };
+  const byIdram = o.pay === 'idram';
+  /** payment texts: the Idram variant (…I) where there is one */
+  const px = (k: string) => tx(byIdram && `${k}I` in TX ? `${k}I` : k);
   const row = (k: string, v: React.ReactNode) => (v ? <><dt className="muted">{tx(k)}</dt><dd style={{ margin: 0 }}>{v}</dd></> : null);
   const dl = { display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: '6px 16px', margin: 0 } as const;
   return (
@@ -229,30 +240,31 @@ export function OrderPage() {
         </section>
       </div>
 
-      {o.pay === 'online' || o.payments?.length ? (
+      {o.pay === 'online' || (byIdram && o.payStatus) || o.payments?.length ? (
         <section className="card" style={{ padding: 16, marginTop: 16 }}>
-          <h3 style={{ marginTop: 0 }}>{tx('payH')} {o.payStatus ? <span className={`tag ${ptone(o.payStatus)}`}>{tx(`ps_${o.payStatus}`)}</span> : null}</h3>
-          {o.payStatus ? <p className="muted small" style={{ marginTop: 0 }}>{tx(`hint_${o.payStatus}`)}</p> : null}
-          {!o.payOn ? <p className="small" style={{ color: 'var(--bad)' }}>{tx('payOff')}</p> : null}
+          <h3 style={{ marginTop: 0 }}>{px('payH')} {o.payStatus ? <span className={`tag ${ptone(o.payStatus)}`}>{tx(`ps_${o.payStatus}`)}</span> : null}</h3>
+          {o.payStatus ? <p className="muted small" style={{ marginTop: 0 }}>{px(`hint_${o.payStatus}`)}</p> : null}
+          {!o.payOn ? <p className="small" style={{ color: 'var(--bad)' }}>{px('payOff')}</p> : null}
+          {byIdram && o.payments.some((p) => p.status === 'paid' || p.rrn) ? <p className="muted small">{tx('iRefund')}</p> : null}
           {o.payments.length ? (
             <div className="table-wrap responsive">
               <table>
-                <thead><tr><th>{tx('gwOrder')}</th><th>{tx('date')}</th><th>{tx('status')}</th><th className="num">{tx('sum')}</th><th>{tx('rrn')}</th>
-                  <th>{tx('approval')}</th><th>{tx('card')}</th><th /></tr></thead>
+                <thead><tr><th>{px('gwOrder')}</th><th>{tx('date')}</th><th>{tx('status')}</th><th className="num">{tx('sum')}</th><th>{px('rrn')}</th>
+                  {byIdram ? null : <th>{tx('approval')}</th>}<th>{px('card')}</th><th /></tr></thead>
                 <tbody>
                   {o.payments.map((p) => (
                     <tr key={p.id}>
-                      <td data-label={tx('gwOrder')} className="mono">{p.gwOrder}</td>
+                      <td data-label={px('gwOrder')} className="mono">{p.gwOrder}</td>
                       <td data-label={tx('date')} className="muted">{new Date(p.at).toLocaleString()}</td>
                       <td data-label={tx('status')}><span className={`tag ${ptone(p.status)}`}>{tx(`pp_${p.status}`)}</span>
                         {p.error ? <div className="small" style={{ color: 'var(--bad)', maxWidth: 360 }}>{p.error}</div> : null}</td>
                       <td data-label={tx('sum')} className="num">{money(p.authAmount ?? p.amount)}</td>
-                      <td data-label={tx('rrn')} className="mono">{p.rrn || '—'}</td>
-                      <td data-label={tx('approval')} className="mono">{p.approval || '—'}</td>
-                      <td data-label={tx('card')} className="mono">{p.card || '—'}</td>
+                      <td data-label={px('rrn')} className="mono">{p.rrn || '—'}</td>
+                      {byIdram ? null : <td data-label={tx('approval')} className="mono">{p.approval || '—'}</td>}
+                      <td data-label={px('card')} className="mono">{p.card || '—'}</td>
                       <td style={{ whiteSpace: 'nowrap' }}>
-                        {o.payOn && p.status === 'authorized' ? <button className="primary" disabled={busy} onClick={() => payOp(p, 'complete', 'chargeSure')}>{tx('charge')}</button> : null}{' '}
-                        {o.payOn && isAdmin() && (p.status === 'authorized' || p.status === 'paid' || (p.status === 'error' && p.intRef)) ?
+                        {o.payOn && p.provider !== 'idram' && p.status === 'authorized' ? <button className="primary" disabled={busy} onClick={() => payOp(p, 'complete', 'chargeSure')}>{tx('charge')}</button> : null}{' '}
+                        {o.payOn && p.provider !== 'idram' && isAdmin() && (p.status === 'authorized' || p.status === 'paid' || (p.status === 'error' && p.intRef)) ?
                           <button className="danger" disabled={busy} onClick={() => payOp(p, 'reverse', p.status === 'paid' ? 'refundSure' : 'releaseSure')}>
                             {tx(p.status === 'paid' ? 'refund' : 'release')}</button> : null}
                       </td>
@@ -261,13 +273,13 @@ export function OrderPage() {
                 </tbody>
               </table>
             </div>
-          ) : <p className="muted small">{tx('payNone')}</p>}
+          ) : <p className="muted small">{px('payNone')}</p>}
           {o.payments.some((p) => p.events.length) ? (
-            <details style={{ marginTop: 10 }}><summary className="small">{tx('payLog')}</summary>
+            <details style={{ marginTop: 10 }}><summary className="small">{px('payLog')}</summary>
               {o.payments.map((p) => p.events.map((e, i) => (
                 <div key={`${p.id}-${i}`} className="small" style={{ borderTop: '1px solid var(--line)', padding: '6px 0' }}>
                   <b>{p.gwOrder}</b> · {new Date(e.at).toLocaleString()} · {e.kind}{e.ok === true ? ' ✓' : e.ok === false ? ' ✗' : ''}
-                  {e.mac ? ` · P_SIGN ${e.mac}` : ''}{e.by ? ` · ${e.by}` : ''}
+                  {e.mac ? ` · ${p.provider === 'idram' ? 'EDP_CHECKSUM' : 'P_SIGN'} ${e.mac}` : ''}{e.by ? ` · ${e.by}` : ''}
                   <pre className="mono" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all', margin: '4px 0 0', fontSize: 12 }}>{JSON.stringify(e.data)}</pre>
                 </div>
               )))}

@@ -58,6 +58,7 @@ import { DealsMany1766400000000 } from './migrations/1766400000000-deals-many';
 import { OrderLink1766500000000 } from './migrations/1766500000000-order-link';
 import { PhoneUnique1766600000000 } from './migrations/1766600000000-phone-unique';
 import { Held1766700000000 } from './migrations/1766700000000-held';
+import { Idram1766800000000 } from './migrations/1766800000000-idram';
 import { DealController } from './deal-admin';
 import { OrderWarrantyService } from './warranty';
 import { Discounts1765500000000 } from './migrations/1765500000000-discounts';
@@ -84,7 +85,7 @@ class HealthController {
       type: 'postgres',
       url: process.env.DATABASE_URL,
       entities: ENTITIES,
-      migrations: [Init1763380000000, ChangeLog1763900000000, Mirror1764000000000, Customers1764100000000, ShopAccounts1764200000000, SiteCategories1764300000000, SiteIcons1764400000000, ProductSiteCategories1764500000000, PhotoJobs1764600000000, UrlRedirects1764700000000, Wishlist1764800000000, ProductWeb1764900000000, SiteBlocks1765000000000, CategoryFilters1765100000000, SiteOrders1765200000000, StaffTelegram1765300000000, Payments1765400000000, Discounts1765500000000, Promos1765600000000, Warranty1765700000000, ProductCompat1765800000000, Loyalty1765900000000, LoginLog1766000000000, NamesEn1766100000000, OrderWarranty1766200000000, Deals1766300000000, DealsMany1766400000000, OrderLink1766500000000, PhoneUnique1766600000000, Held1766700000000],
+      migrations: [Init1763380000000, ChangeLog1763900000000, Mirror1764000000000, Customers1764100000000, ShopAccounts1764200000000, SiteCategories1764300000000, SiteIcons1764400000000, ProductSiteCategories1764500000000, PhotoJobs1764600000000, UrlRedirects1764700000000, Wishlist1764800000000, ProductWeb1764900000000, SiteBlocks1765000000000, CategoryFilters1765100000000, SiteOrders1765200000000, StaffTelegram1765300000000, Payments1765400000000, Discounts1765500000000, Promos1765600000000, Warranty1765700000000, ProductCompat1765800000000, Loyalty1765900000000, LoginLog1766000000000, NamesEn1766100000000, OrderWarranty1766200000000, Deals1766300000000, DealsMany1766400000000, OrderLink1766500000000, PhoneUnique1766600000000, Held1766700000000, Idram1766800000000],
       migrationsRun: true,
       synchronize: false,
     }),

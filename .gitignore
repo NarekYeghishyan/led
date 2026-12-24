@@ -40,3 +40,6 @@ access.txt
 *.jks
 *.crt
 docs/e-Gateway_Merchant_CGI.pdf
+# old led.am payment scripts (they contain the Idram secret key) — never commit
+docs/Idram_Payment.class.php
+docs/index.php
