@@ -58,7 +58,7 @@ export interface Me {
   id: number; name: string | null; phone: string | null; email: string | null; login: string | null; city: string | null; address: string | null;
   type: 'consumer' | 'dealer' | 'corporate' | string; company: string | null; lawName: string | null; lawAddress: string | null;
   factualAddress: string | null; taxcode: string | null; bankinfo: string | null; addresses: Address[] | null; registeredAt: string | null;
-  createdAt: string | null; adminView?: string | null; orderCount?: number;
+  createdAt: string | null; adminView?: string | null; orderCount?: number; /** the store confirmed this dealer: dealer prices are on */ dealerOk?: boolean;
 }
 export interface Address { l: string; city: string; a: string; def?: number }
 

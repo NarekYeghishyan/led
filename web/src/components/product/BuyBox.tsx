@@ -1,10 +1,11 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { href, money, t, type Lang } from '@/lib/i18n';
+import { href, t, type Lang } from '@/lib/i18n';
 import { addToCart, has, toast, toggle, type StoreItem } from '@/lib/store';
 import { Icon } from '../Icon';
 import { MyPrice } from '../MyPrice';
+import { Price } from '../Price';
 import { openOneClick } from '../orders/Orders';
 
 /** Buy box actions: qty + add to cart (shared localStorage cart), order by phone, wishlist / compare. Sticky bottom bar after scrolling past. */
@@ -64,7 +65,7 @@ function StickyBar({ lang, item, onAdd }: { lang: Lang; item: StoreItem; onAdd: 
       <div className="wrap">
         {item.img ? <img src={item.img} alt={item.t} /> : null}
         <div className="t"><b>{item.t}</b><span>{t(lang, 'inStockLong')}</span></div>
-        <div className="p"><b>{money(item.p)}</b><MyPrice lang={lang} p={item.p} sale={item.sale} /></div>
+        <div className="p"><Price code={item.code} p={item.p} sale={item.sale} /><MyPrice lang={lang} code={item.code} p={item.p} sale={item.sale} /></div>
         <button className="addc" onClick={onAdd}><Icon name="cart" /><span>{t(lang, 'addCart')}</span></button>
       </div>
     </div>,

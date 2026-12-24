@@ -7,6 +7,8 @@
  */
 import { UsdNote } from '@/components/UsdNote';
 import { MyPrice } from '@/components/MyPrice';
+import { Price } from '@/components/Price';
+import { useMine, usualPrice } from '@/lib/loyalty';
 import { useEffect, useRef, useState } from 'react';
 import { href, money, t, type Lang } from '@/lib/i18n';
 import { add, addToCart, toast, type StoreItem } from '@/lib/store';
@@ -57,7 +59,7 @@ export function HeroSlider({ lang, slides }: { lang: Lang; slides: Slide[] }) {
           {slides.map((x, i) => (
             <div key={x.url} className={`sl-t${i === cur ? ' on' : ''}`}>
               <span className="sl-tag n">{x.tag}</span><h2><a href={x.url} tabIndex={i === cur ? undefined : -1}>{x.title}</a></h2>{x.spec ? <p className="sl-spec"><a href={x.url} tabIndex={-1}>{x.spec}</a></p> : null}
-              <div className="sl-price"><b>{money(x.price)}</b></div><MyPrice lang={lang} p={x.price} sale={x.item.sale} /><UsdNote lang={lang} />
+              <div className="sl-price"><Price code={x.item.code} p={x.price} sale={x.item.sale} /></div><MyPrice lang={lang} code={x.item.code} p={x.price} sale={x.item.sale} /><UsdNote lang={lang} />
             </div>
           ))}
         </div>
@@ -190,6 +192,7 @@ const TB: Record<string, [string, string, string]> = {
 const TBC = { office: ['#4F8EF7', '#A5C8FF'], gamer: ['#A855F7', '#22D3EE'], pro: ['#F97316', '#FACC15'] } as const;
 const TBI = ['cpu', 'monitor', 'server', 'doc'];
 export function TopBuilds({ lang, builds, cfgUrl }: { lang: Lang; builds: Build[]; cfgUrl: string }) {
+  const m = useMine();
   const L = { hy: 0, ru: 1, en: 2 }[lang];
   const tx = (k: string) => TB[k][L];
   const [cur, setCur] = useState(Math.min(1, builds.length - 1));
@@ -233,10 +236,10 @@ export function TopBuilds({ lang, builds, cfgUrl }: { lang: Lang; builds: Build[
           <ul className="tb-spec">{b.spec.map((s, i) => !s ? null : <li key={i}><Icon name={TBI[i]} /><span>{s}</span></li>)}</ul>
           <details className="tb-parts" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
             <summary>{tx('parts')} ({b.parts.length})</summary>
-            <ul>{b.parts.map((p) => <li key={p.code}><a href={href(lang, `/product/${p.slug}`)} title={p.name}><i>{TB['r_' + p.role]?.[L] || ''}</i>{partModel(p.name)}</a><b>{money(p.price)}</b></li>)}</ul>
+            <ul>{b.parts.map((p) => <li key={p.code}><a href={href(lang, `/product/${p.slug}`)} title={p.name}><i>{TB['r_' + p.role]?.[L] || ''}</i>{partModel(p.name)}</a><Price code={p.code} p={p.price} sale={p.sale} /></li>)}</ul>
           </details>
           <div className="tb-buy">
-            <div className="tb-pr"><b>{money(b.price)}</b><small>{tx('sum')}</small><MyPrice lang={lang} rows={b.parts.map((p) => ({ p: p.price, sale: p.sale }))} /><UsdNote lang={lang} /></div>
+            <div className="tb-pr"><b>{money(m?.dealer ? b.parts.reduce((s, p) => s + usualPrice(m, { p: p.price, sale: p.sale, code: p.code }), 0) : b.price)}</b><small>{tx('sum')}</small><MyPrice lang={lang} rows={b.parts.map((p) => ({ p: p.price, sale: p.sale, code: p.code }))} /><UsdNote lang={lang} /></div>
             <div className="tb-act">
               <a className="btn g tb-cart" href="#" title={tx('cart')} aria-label={tx('cart')} onClick={toCart}><Icon name="cart" /></a>
               <a className="btn p tb-cfg" href={cfgUrl} onClick={() => { try { localStorage.setItem('led-asm', JSON.stringify(Object.fromEntries(b.parts.map((p) => [p.role === 'cs' ? 'case' : p.role, { code: p.code, q: 1 }])))); } catch { /* full */ } }}>{tx('cfg')} <Icon name="arrow" /></a>

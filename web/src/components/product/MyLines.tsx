@@ -10,11 +10,11 @@ import { useMyPrice } from '@/lib/loyalty';
 import { cashOk } from '@/lib/pay';
 import { UsdNote } from '../UsdNote';
 
-type P = { lang: Lang; price: number; sale: boolean };
+type P = { lang: Lang; price: number; sale: boolean; code: number };
 
 /** "from 5 600 ֏/month"; the hint (children) opens on tap. Hidden below the minimum price from the admin "Рассрочка" page. */
-export function MonthlyLine({ lang, price, sale, credit, children }: P & { credit: Credit; children: ReactNode }) {
-  const mine = useMyPrice(price, sale);
+export function MonthlyLine({ lang, price, sale, code, credit, children }: P & { credit: Credit; children: ReactNode }) {
+  const mine = useMyPrice(price, sale, code);
   if (!credit.on || mine < credit.min) return null;
   return (
     <details className="mo">
@@ -25,13 +25,13 @@ export function MonthlyLine({ lang, price, sale, credit, children }: P & { credi
 }
 
 /** "Payment is in drams only: …" with the exact sum to pay (seen while the $ switch is on). */
-export function DramNote({ lang, price, sale }: P) {
-  const mine = useMyPrice(price, sale);
+export function DramNote({ lang, price, sale, code }: P) {
+  const mine = useMyPrice(price, sale, code);
   return <UsdNote lang={lang} amd={mine} />;
 }
 
 /** Ways to pay: no cash when the product costs more than CASH_MAX — the same rule and the same price as at checkout. */
-export function PayWays({ lang, price, sale }: P) {
-  const mine = useMyPrice(price, sale);
+export function PayWays({ lang, price, sale, code }: P) {
+  const mine = useMyPrice(price, sale, code);
   return <span>{t(lang, cashOk([mine]) ? 'pkPayT' : 'pkPayNoCash')}</span>;
 }

@@ -6,6 +6,7 @@
  */
 import { DealTimer } from '@/components/DealTimer';
 import { MyPrice } from '@/components/MyPrice';
+import { Price } from '@/components/Price';
 import { intl, mainPhone, show, tel } from '@/lib/contacts';
 import type { Metadata } from 'next';
 import { brandSlug } from '@/lib/brands';
@@ -127,10 +128,10 @@ export default async function ProductPage({ params }: P) {
           <div>
             {p.deal ? <div className="dlx-box"><b>{t(lang, 'dealDay')}</b><DealTimer lang={lang} until={p.deal} big /></div>
               : p.special && p.oldPrice ? <span className="spec-pr">{t(lang, 'specialPrice')}</span> : null}
-            <div className="now"><b>{money(p.price)}</b>{p.oldPrice ? <><s>{money(p.oldPrice)}</s><em>−{Math.round((1 - p.price / p.oldPrice) * 100)}%</em></> : null}</div>
-            <MyPrice lang={lang} p={p.price} sale={!!p.oldPrice} note big />
-            <DramNote lang={lang} price={p.price} sale={!!p.oldPrice} />
-            <MonthlyLine lang={lang} price={p.price} sale={!!p.oldPrice} credit={credit}>
+            <div className="now"><Price code={p.code} p={p.price} sale={!!p.oldPrice} />{p.oldPrice ? <><s>{money(p.oldPrice)}</s><em>−{Math.round((1 - p.price / p.oldPrice) * 100)}%</em></> : null}</div>
+            <MyPrice lang={lang} code={p.code} p={p.price} sale={!!p.oldPrice} note big />
+            <DramNote lang={lang} code={p.code} price={p.price} sale={!!p.oldPrice} />
+            <MonthlyLine lang={lang} code={p.code} price={p.price} sale={!!p.oldPrice} credit={credit}>
               <p>{credit.tip[lang] || t(lang, 'moTip')} {t(lang, 'moCalc', { n: credit.months })} <a href={pageUrl(lang, 'credit')}>{t(lang, 'crGo')}</a></p>
             </MonthlyLine>
             <div className="avail"><i></i><b>{t(lang, 'inStockLong')}</b>
@@ -141,7 +142,7 @@ export default async function ProductPage({ params }: P) {
             <li><i className="dvi dv-tr"><Icon name="truck" /><em /></i><span><b>{t(lang, 'pkDelivery')}</b><span>{t(lang, 'pkDeliveryT')}</span></span></li>
             <li><i className="dvi dv-st"><Icon name="pin" /><em /></i><span><b>{t(lang, 'pkPickup')}</b><span>{t(lang, 'pkPickupT')}</span></span></li>
             <li><i className="dvi dv-sh"><Icon name="shield" /><em /></i><span><b>{t(lang, warranty ? 'warranty' : 'pkWarranty')}</b><span>{warranty || t(lang, 'pkWarrantyT')}</span></span></li>
-            <li><i className="dvi dv-cd"><Icon name="card" /><em /></i><span><b>{t(lang, 'pkPay')}</b><PayWays lang={lang} price={p.price} sale={!!p.oldPrice} /></span></li>
+            <li><i className="dvi dv-cd"><Icon name="card" /><em /></i><span><b>{t(lang, 'pkPay')}</b><PayWays lang={lang} code={p.code} price={p.price} sale={!!p.oldPrice} /></span></li>
           </ul>
         </aside>
       </div>

@@ -24,7 +24,8 @@ const CUSTOMER_COLS = `c.id, c.legacy_id AS "legacyId", c.name, c.email, c.login
   c.city, c.country, c.type, c.company, c.law_name AS "lawName", c.law_address AS "lawAddress",
   c.factual_address AS "factualAddress", c.taxcode, c.bankinfo, c.password_scheme AS "passwordScheme", c.confirmed, c.blocked,
   c.blocked_reason AS "blockedReason", c.admin_note AS "adminNote", c.registered_at AS "registeredAt",
-  c.last_visit_at AS "lastVisitAt", c.last_login_at AS "lastLoginAt", c.edited_at AS "editedAt"`;
+  c.last_visit_at AS "lastVisitAt", c.last_login_at AS "lastLoginAt", c.edited_at AS "editedAt",
+  c.dealer_ok_at AS "dealerOkAt", c.dealer_ok_by AS "dealerOkBy"`;
 
 @Controller('admin/customers')
 @UseGuards(JwtGuard)
@@ -56,6 +57,7 @@ export class CustomersController {
     if (q.status === 'blocked') where.push('c.blocked');
     if (q.status === 'active') where.push('NOT c.blocked AND c.confirmed');
     if (q.status === 'unconfirmed') where.push('NOT c.confirmed');
+    if (q.status === 'dealer_wait') where.push(`c.type = 'dealer' AND c.dealer_ok_at IS NULL AND NOT c.blocked`);
     if (q.orders === '1') where.push('EXISTS (SELECT 1 FROM customer_orders o WHERE o.customer_id = c.id)');
     const w = where.join(' AND ');
     const [{ n }] = await this.ds.query(`SELECT COUNT(*)::int AS n FROM customers c WHERE ${w}`, args);
@@ -63,7 +65,7 @@ export class CustomersController {
     const dir = q.dir === 'asc' ? 'ASC' : 'DESC';
     const items = await this.ds.query(`
       SELECT c.id, c.legacy_id AS "legacyId", c.name, c.email, c.login, c.phone, c.city, c.type, COALESCE(NULLIF(c.company, ''), c.law_name) AS company,
-             c.confirmed, c.blocked, c.registered_at AS "registeredAt",
+             c.confirmed, c.blocked, c.registered_at AS "registeredAt", c.dealer_ok_at AS "dealerOkAt",
              COALESCE(o.n, 0)::int AS "orderCount", COALESCE(o.spent, 0)::float AS "totalSpent", o.last AS "lastOrderAt"
       FROM customers c
       LEFT JOIN (SELECT customer_id, COUNT(*) AS n, SUM(total) AS spent, MAX(ordered_at) AS last
@@ -197,10 +199,27 @@ export class CustomersController {
       sets.push(`${k} = $${args.length}`);
     }
     if (!sets.length) return this.one(id);
+    if ('type' in changes && cur.dealer_ok_at) { sets.push('dealer_ok_at = NULL', 'dealer_ok_by = NULL'); changes.dealer = ['подтверждён', null]; } // no longer a dealer
     if ('blocked' in changes && !changes.blocked[1]) sets.push('blocked_reason = NULL');
     await this.ds.query(`UPDATE customers SET ${sets.join(', ')}, edited_at = now(), updated_at = now() WHERE id = $1`, args).catch((e: unknown) => this.lostRace(e, newKey, id));
     await this.ds.query(`INSERT INTO change_log (entity, action, external_id, name, changes) VALUES ('customer', $1, $2, $3, $4)`,
       ['updated', id, cur.name, JSON.stringify({ ...changes, by: [null, req.user?.email ?? 'admin'] })]);
+    return this.one(id);
+  }
+
+  /** { ok } — confirm a dealer (the site then shows and sells at Access dealer price 1, dealer.ts) or take the confirmation back. */
+  @Post(':id/dealer')
+  async dealer(@Param('id', ParseIntPipe) id: number, @Body() body: { ok?: boolean }, @Req() req: { user: { email: string; name?: string | null } }) {
+    if (typeof body?.ok !== 'boolean') throw new BadRequestException('ok: true / false');
+    const [cur] = await this.ds.query(`SELECT name, type, dealer_ok_at FROM customers WHERE id = $1`, [id]);
+    if (!cur) throw new NotFoundException();
+    if (body.ok && cur.type !== 'dealer') throw new BadRequestException('The customer is not a dealer');
+    if (body.ok === !!cur.dealer_ok_at) return this.one(id);
+    const who = req.user?.email ?? 'admin';
+    await this.ds.query(`UPDATE customers SET dealer_ok_at = CASE WHEN $2 THEN now() END, dealer_ok_by = CASE WHEN $2 THEN $3 END, edited_at = now(), updated_at = now()
+      WHERE id = $1`, [id, body.ok, who]);
+    await this.ds.query(`INSERT INTO change_log (entity, action, external_id, name, changes) VALUES ('customer', 'updated', $1, $2, $3)`,
+      [id, cur.name, JSON.stringify({ dealer: body.ok ? [null, 'подтверждён'] : ['подтверждён', null], by: [null, who] })]);
     return this.one(id);
   }
 

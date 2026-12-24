@@ -6,6 +6,7 @@
  * "log out on all devices". Admin "view as customer" shows a yellow banner with Exit (→ /admin/customers).
  */
 import { AccountLoyalty } from './Loyalty';
+import { l3, useMyTier } from '@/lib/loyalty';
 import { phoneText, phoneValid } from '@/lib/phone';
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -51,6 +52,9 @@ const T = {
   regT: ['Вы успешно зарегистрированы!', 'Դուք հաջողությամբ գրանցվեցիք', 'You are registered!'],
   regP: ['Вы уже вошли в личный кабинет. В следующий раз входите по номеру телефона и паролю:', 'Դուք արդեն մուտք եք գործել Ձեր անձնական էջ։ Հաջորդ անգամ մուտք գործեք հեռախոսահամարով և գաղտնաբառով՝', 'You are already logged in. Next time, log in with your phone number and password:'],
   regF: ['Осталось заполнить имя и e-mail ниже: они помогут при заказе и восстановлении пароля.', 'Մնում է ստորև լրացնել անունը և էլ. հասցեն․ դրանք կօգնեն պատվերի և գաղտնաբառի վերականգնման ժամանակ։', 'Now add your name and email below: they help with orders and password recovery.'],
+  dlW: ['Аккаунт дилера ждёт подтверждения магазина. После подтверждения вы увидите дилерские цены.', 'Դիլերի հաշիվը սպասում է խանութի հաստատմանը։ Հաստատումից հետո կտեսնեք դիլերական գները։', 'Your dealer account is waiting for confirmation by the store. After that you will see dealer prices.'],
+  dlOk: ['Аккаунт дилера подтверждён: на сайте показаны ваши дилерские цены.', 'Դիլերի հաշիվը հաստատված է․ կայքում ցուցադրվում են Ձեր դիլերական գները։', 'Your dealer account is confirmed: the site shows your dealer prices.'],
+  regS: ['Ваш статус', 'Ձեր կարգավիճակը՝', 'Your status:'],
   shop: ['Перейти к покупкам', 'Անցնել գնումների', 'Start shopping'], close: ['Закрыть', 'Փակել', 'Close'],
 } satisfies Record<string, [string, string, string]>;
 const ST: [string, string, string][] = [['Принят', 'Ընդունված', 'Received'], ['В обработке', 'Մշակվում է', 'In progress'], ['Выполнен', 'Կատարված', 'Completed'], ['Отменён', 'Չեղարկված', 'Cancelled']];
@@ -81,6 +85,7 @@ export function Account({ lang }: { lang: Lang }) {
   const [adrEdit, setAdrEdit] = useState<number | null>(null);
   const [counts, setCounts] = useState({ fav: 0, cmp: 0, cart: 0 });
   const [navEl, setNavEl] = useState<HTMLElement | null>(null);
+  const tier = useMyTier();
   const [isNew, setIsNew] = useState(false); // just registered (InfoForms sets the mark): the success box is shown once
 
   useEffect(() => {
@@ -228,6 +233,8 @@ export function Account({ lang }: { lang: Lang }) {
           <div>
             <b>{t('regT')}</b>
             <p>{t('regP')} <strong>{phoneText(u.phone || '')}</strong></p>
+            {u.type === 'dealer' ? <p>{t(u.dealerOk ? 'dlOk' : 'dlW')}</p> : null}
+            {tier ? <p>{t('regS')} <strong>{l3(tier.name, lang)} −{tier.pct}%</strong></p> : null}
             {sec === 'profile' && (!u.name || !u.email) ? <p>{t('regF')}</p> : null}
             <a className="btn p" href={href(lang, '/catalog')}>{t('shop')}</a>
           </div>
@@ -239,6 +246,7 @@ export function Account({ lang }: { lang: Lang }) {
         <div className="ip-card">
           <h2><span className="ic"><Icon name="user" /></span>{t('hi')}{u.name ? `, ${u.name.split(' ')[0]}` : ''}!</h2>
           <p style={{ margin: 0, color: 'var(--muted)' }}>{since ? `${t('since')} ${since}` : ''}</p>
+          {u.type === 'dealer' ? <p className={`ac-dlr${u.dealerOk ? ' ok' : ''}`}>{t(u.dealerOk ? 'dlOk' : 'dlW')}</p> : null}
           {!u.name || !u.email ? <p className="ac-fill"><a href="#profile" onClick={(e) => { e.preventDefault(); go('profile'); }}>{t('fill')}</a></p> : null}
         </div>
         <AccountLoyalty lang={lang} dfmt={dfmt} />

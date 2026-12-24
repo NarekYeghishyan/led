@@ -37,13 +37,14 @@ export const settingsOf = async (ds: DataSource) => cleanDeal((await ds.query(`S
 /** The product's price without the deal: base, its own / a rule's discount or its own special price — whichever is lowest (LEAST skips nulls). */
 const OTHER_PRICE = `LEAST(${BASE_PRICE}, CASE WHEN p.discount_pct > 0 THEN ROUND(${BASE_PRICE} * (100 - p.discount_pct) / 10000) * 100 END,
   CASE WHEN p.special_price > 0 AND (p.promo_from IS NULL OR p.promo_from <= ${TODAY}) AND (p.promo_to IS NULL OR p.promo_to >= ${TODAY}) THEN p.special_price END)`;
-/** products p + d.price = dealer price 2 in ֏. */
-const FROM = `products p
+/** products p + d.price = Access dealer price 1 or 2 in ֏ (dollars × latest rate), rounded up to 100. */
+export const dealerFrom = (n: 1 | 2) => `products p
   JOIN mirror_rows m ON m.tbl = 'Товары' AND m.key = p.external_id::text AND m.deleted_at IS NULL
-  CROSS JOIN LATERAL (SELECT CASE WHEN jsonb_typeof(m.data->'Диллерская цена2') = 'number' THEN (m.data->>'Диллерская цена2')::numeric END AS d2) x
+  CROSS JOIN LATERAL (SELECT CASE WHEN jsonb_typeof(m.data->'Диллерская цена${n}') = 'number' THEN (m.data->>'Диллерская цена${n}')::numeric END AS d2) x
   CROSS JOIN LATERAL (SELECT CEIL(x.d2 * CASE p.currency_external_id WHEN 2 THEN 1 WHEN 1 THEN (
       SELECT (k.data->>'Курс')::numeric FROM mirror_rows k WHERE k.tbl = 'Курсы' AND k.deleted_at IS NULL AND k.data->>'КодВалюты' = '1' AND (k.data->>'Курс')::numeric > 0
       ORDER BY (k.data->>'Дата')::timestamp DESC, k.key::int DESC LIMIT 1) END / 100) * 100 AS price) d`;
+const FROM = dealerFrom(2);
 /** Product p is in one of the categories $n (subcategories included); empty list = all. */
 const IN_CATS = (n: number) => `(cardinality($${n}::int[]) = 0 OR EXISTS (SELECT 1 FROM product_site_categories y WHERE y.product_id = p.id AND y.site_category_id IN (
   WITH RECURSIVE t(id) AS (SELECT unnest($${n}::int[]) UNION SELECT c.id FROM site_categories c JOIN t ON c.parent_id = t.id) SELECT id FROM t)))`;

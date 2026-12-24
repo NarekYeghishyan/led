@@ -1,4 +1,5 @@
 'use client';
+import { Price } from './Price';
 import { useEffect, useRef, useState } from 'react';
 import { href, money, pick, swapPage, t, type Lang } from '@/lib/i18n';
 
@@ -102,7 +103,7 @@ export function SearchBox({ lang, initial = '' }: { lang: Lang; initial?: string
                 <a key={p.code} data-k={k++} href={href(lang, `/product/${p.slug}`)} onClick={() => rememberSearch(v)}>
                   <img src={p.image || `/img/placeholder/${p.section || 'default'}.svg`} alt={p.name} />
                   <span className="nm"><Hl text={p.name.replace(/\s*\(.*$/, '')} q={data.fix || v} /><small>{p.name.match(/\((.*)\)?$/)?.[1]?.replace(/\)$/, '') || ''}</small></span>
-                  <b>{money(p.price)}</b>
+                  <Price code={p.code} p={p.price} />
                 </a>
               ))}
               <a className="all" data-k={k++} href={url(v)} onClick={() => rememberSearch(v)}>{t(lang, 'allResults', { n: data.total })}</a>
