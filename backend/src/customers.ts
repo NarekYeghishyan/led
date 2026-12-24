@@ -9,7 +9,7 @@ import { COOKIE, COOKIE_PATH } from './shop';
 import { DataSource } from 'typeorm';
 import { JwtGuard } from './auth';
 import { hashCustomerPassword } from './legacy';
-import { loadLoyalty } from './loyalty';
+import { loadLoyalty, silverOf } from './loyalty';
 import { isPhoneTaken, parsePhone, phoneKeySql } from './phone';
 
 const SORTS: Record<string, string> = {
@@ -20,12 +20,14 @@ const EDITABLE = ['name', 'email', 'login', 'phone', 'address', 'postal_code', '
   'law_name', 'law_address', 'factual_address', 'taxcode', 'bankinfo', 'confirmed', 'blocked', 'blocked_reason', 'admin_note'];
 const BOOL = new Set(['confirmed', 'blocked']);
 
+/** Staff note of the Silver status a company gets with the confirmation; it tells that status from one set by hand. */
+const AUTO_SILVER = 'Автоматически: компания подтверждена';
 const CUSTOMER_COLS = `c.id, c.legacy_id AS "legacyId", c.name, c.email, c.login, c.phone, c.address, c.postal_code AS "postalCode",
   c.city, c.country, c.type, c.company, c.law_name AS "lawName", c.law_address AS "lawAddress",
   c.factual_address AS "factualAddress", c.taxcode, c.bankinfo, c.password_scheme AS "passwordScheme", c.confirmed, c.blocked,
   c.blocked_reason AS "blockedReason", c.admin_note AS "adminNote", c.registered_at AS "registeredAt",
   c.last_visit_at AS "lastVisitAt", c.last_login_at AS "lastLoginAt", c.edited_at AS "editedAt",
-  c.dealer_ok_at AS "dealerOkAt", c.dealer_ok_by AS "dealerOkBy"`;
+  c.source, c.org_ok_at AS "orgOkAt", c.org_ok_by AS "orgOkBy"`;
 
 @Controller('admin/customers')
 @UseGuards(JwtGuard)
@@ -57,7 +59,7 @@ export class CustomersController {
     if (q.status === 'blocked') where.push('c.blocked');
     if (q.status === 'active') where.push('NOT c.blocked AND c.confirmed');
     if (q.status === 'unconfirmed') where.push('NOT c.confirmed');
-    if (q.status === 'dealer_wait') where.push(`c.type = 'dealer' AND c.dealer_ok_at IS NULL AND NOT c.blocked`);
+    if (q.status === 'org_wait') where.push(`c.type IN ('dealer', 'corporate') AND c.source = 'site' AND c.org_ok_at IS NULL AND NOT c.blocked`);
     if (q.orders === '1') where.push('EXISTS (SELECT 1 FROM customer_orders o WHERE o.customer_id = c.id)');
     const w = where.join(' AND ');
     const [{ n }] = await this.ds.query(`SELECT COUNT(*)::int AS n FROM customers c WHERE ${w}`, args);
@@ -65,7 +67,7 @@ export class CustomersController {
     const dir = q.dir === 'asc' ? 'ASC' : 'DESC';
     const items = await this.ds.query(`
       SELECT c.id, c.legacy_id AS "legacyId", c.name, c.email, c.login, c.phone, c.city, c.type, COALESCE(NULLIF(c.company, ''), c.law_name) AS company,
-             c.confirmed, c.blocked, c.registered_at AS "registeredAt", c.dealer_ok_at AS "dealerOkAt",
+             c.confirmed, c.blocked, c.registered_at AS "registeredAt", c.source, c.org_ok_at AS "orgOkAt",
              COALESCE(o.n, 0)::int AS "orderCount", COALESCE(o.spent, 0)::float AS "totalSpent", o.last AS "lastOrderAt"
       FROM customers c
       LEFT JOIN (SELECT customer_id, COUNT(*) AS n, SUM(total) AS spent, MAX(ordered_at) AS last
@@ -127,6 +129,7 @@ export class CustomersController {
       password_hash: pw ? await hashCustomerPassword(pw) : null, password_scheme: pw ? 'bcrypt' : 'reset', confirmed: true, source: 'admin',
       loyalty_tier: tier,
     };
+    if (type !== 'consumer') { row.org_ok_at = new Date(); row.org_ok_by = req.user?.email ?? 'admin'; } // added by the admin = confirmed
     const cols = Object.keys(row);
     const [c] = await this.ds.query(`INSERT INTO customers (${cols.join(', ')}, registered_at)
       VALUES (${cols.map((_, i) => `$${i + 1}`).join(', ')}, now()) RETURNING id`, Object.values(row)).catch((e: unknown) => this.lostRace(e, ph?.key));
@@ -199,7 +202,10 @@ export class CustomersController {
       sets.push(`${k} = $${args.length}`);
     }
     if (!sets.length) return this.one(id);
-    if ('type' in changes && cur.dealer_ok_at) { sets.push('dealer_ok_at = NULL', 'dealer_ok_by = NULL'); changes.dealer = ['подтверждён', null]; } // no longer a dealer
+    if ('type' in changes && cur.org_ok_at) { // the confirmation was for the old type
+      sets.push('org_ok_at = NULL', 'org_ok_by = NULL'); changes.org_ok = ['подтверждён', null];
+      if (cur.loyalty_note === AUTO_SILVER) { sets.push('loyalty_tier = NULL', 'loyalty_until = NULL', 'loyalty_note = NULL'); changes.loyalty = [cur.loyalty_tier, null]; }
+    }
     if ('blocked' in changes && !changes.blocked[1]) sets.push('blocked_reason = NULL');
     await this.ds.query(`UPDATE customers SET ${sets.join(', ')}, edited_at = now(), updated_at = now() WHERE id = $1`, args).catch((e: unknown) => this.lostRace(e, newKey, id));
     await this.ds.query(`INSERT INTO change_log (entity, action, external_id, name, changes) VALUES ('customer', $1, $2, $3, $4)`,
@@ -207,19 +213,31 @@ export class CustomersController {
     return this.one(id);
   }
 
-  /** { ok } — confirm a dealer (the site then shows and sells at Access dealer price 1, dealer.ts) or take the confirmation back. */
-  @Post(':id/dealer')
-  async dealer(@Param('id', ParseIntPipe) id: number, @Body() body: { ok?: boolean }, @Req() req: { user: { email: string; name?: string | null } }) {
+  /**
+   * { ok } — confirm the registration of a dealer or a company, or take the confirmation back (owner, 24 Dec). Prices don't change for a dealer.
+   * A company gets the Silver status without an end date (a status set by hand stays); taking it back removes only the Silver given here.
+   */
+  @Post(':id/confirm')
+  async confirmOrg(@Param('id', ParseIntPipe) id: number, @Body() body: { ok?: boolean }, @Req() req: { user: { email: string } }) {
     if (typeof body?.ok !== 'boolean') throw new BadRequestException('ok: true / false');
-    const [cur] = await this.ds.query(`SELECT name, type, dealer_ok_at FROM customers WHERE id = $1`, [id]);
+    const [cur] = await this.ds.query(`SELECT name, type, org_ok_at, loyalty_tier, loyalty_note, loyalty_until < CURRENT_DATE AS ended FROM customers WHERE id = $1`, [id]);
     if (!cur) throw new NotFoundException();
-    if (body.ok && cur.type !== 'dealer') throw new BadRequestException('The customer is not a dealer');
-    if (body.ok === !!cur.dealer_ok_at) return this.one(id);
+    if (body.ok && !['dealer', 'corporate'].includes(cur.type)) throw new BadRequestException('The customer is not a dealer or a company');
+    if (body.ok === !!cur.org_ok_at) return this.one(id);
     const who = req.user?.email ?? 'admin';
-    await this.ds.query(`UPDATE customers SET dealer_ok_at = CASE WHEN $2 THEN now() END, dealer_ok_by = CASE WHEN $2 THEN $3 END, edited_at = now(), updated_at = now()
-      WHERE id = $1`, [id, body.ok, who]);
+    const changes: Record<string, unknown> = { org_ok: body.ok ? [null, 'подтверждён'] : ['подтверждён', null] };
+    let tier = '';
+    const args: unknown[] = [id, body.ok, who];
+    if (body.ok && cur.type === 'corporate' && (!cur.loyalty_tier || cur.ended)) {
+      const silver = silverOf(await loadLoyalty(this.ds));
+      if (silver) { args.push(silver.id, AUTO_SILVER); tier = ', loyalty_tier = $4, loyalty_until = NULL, loyalty_note = $5'; changes.loyalty = [cur.loyalty_tier, silver.id]; }
+    } else if (!body.ok && cur.loyalty_note === AUTO_SILVER) {
+      tier = ', loyalty_tier = NULL, loyalty_until = NULL, loyalty_note = NULL'; changes.loyalty = [cur.loyalty_tier, null];
+    }
+    await this.ds.query(`UPDATE customers SET org_ok_at = CASE WHEN $2 THEN now() END, org_ok_by = CASE WHEN $2 THEN $3 END${tier}, edited_at = now(), updated_at = now()
+      WHERE id = $1`, args);
     await this.ds.query(`INSERT INTO change_log (entity, action, external_id, name, changes) VALUES ('customer', 'updated', $1, $2, $3)`,
-      [id, cur.name, JSON.stringify({ dealer: body.ok ? [null, 'подтверждён'] : ['подтверждён', null], by: [null, who] })]);
+      [id, cur.name, JSON.stringify({ ...changes, by: [null, who] })]);
     return this.one(id);
   }
 

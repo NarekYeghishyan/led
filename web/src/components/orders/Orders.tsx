@@ -26,7 +26,7 @@ import { pageUrl } from '@/lib/pages';
 import { cashOk } from '@/lib/pay';
 import { Icon } from '../Icon';
 import { OrderPhone } from './OrderPhone';
-import { useMyItems, useQuote } from '@/lib/loyalty';
+import { useQuote } from '@/lib/loyalty';
 import { StatusLine } from '../info/Loyalty';
 import { loggedIn } from '@/lib/auth';
 
@@ -221,8 +221,7 @@ const CO0: Co = { who: 'person', name: '', phone: '', email: '', company: '', ta
 
 export function CheckoutPage({ lang }: { lang: Lang }) {
   const L = tr(lang);
-  const [cart0, setCart] = useState<StoreItem[] | null>(null);
-  const cart = useMyItems(cart0);
+  const [cart, setCart] = useState<StoreItem[] | null>(null);
   const [co, setCo] = useState<Co>(CO0);
   const [bad, setBad] = useState<Set<string>>(new Set());
   const [err, setErr] = useState('');
@@ -491,9 +490,8 @@ export function OneClick({ lang }: { lang: Lang }) {
     return () => { document.body.classList.remove('oc-lock'); removeEventListener('keydown', k); };
   }, [st]);
   const quote = useQuote(st ? st.items.map((x) => ({ code: codeOf(x.id), q: x.q || 1 })) : null);
-  const items = useMyItems(st?.items ?? null);
-  if (!st || !items) return null;
-  const tot = quote?.total ?? items.reduce((s, x) => s + x.p * (x.q || 1), 0);
+  if (!st) return null;
+  const tot = quote?.total ?? st.items.reduce((s, x) => s + x.p * (x.q || 1), 0);
   const q = (i: number, d: number) => setSt((s) => s && { ...s, items: s.items.map((x, j) => (j === i ? { ...x, q: Math.max(1, Math.min(maxOf(x), (x.q || 1) + d)) } : x)) });
   const go = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -529,7 +527,7 @@ export function OneClick({ lang }: { lang: Lang }) {
           <>
             <div className="oc-hd"><h3><span className="ic"><Icon name="call" /></span>{L('ocH')}</h3><p>{L('ocP')}</p></div>
             <div className="oc-its">
-              {items.map((x, i) => (
+              {st.items.map((x, i) => (
                 <div className="oc-it" key={x.id}><img src={x.img || '/img/placeholder/default.svg'} alt={x.t} />
                   <div><span className="nm">{x.t}</span><small>{money(x.p)}</small><br />
                     <span className="oc-q"><button type="button" aria-label="−" disabled={(x.q || 1) <= 1} onClick={() => q(i, -1)}>−</button><span>{x.q || 1}</span><button type="button" aria-label="+" disabled={(x.q || 1) >= maxOf(x)} onClick={() => q(i, 1)}>+</button></span>{x.max !== undefined && (x.q || 1) >= maxOf(x) ? <span className="oc-low">{t(lang, 'lastN', { n: maxOf(x) })}</span> : null}</div>

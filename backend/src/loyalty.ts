@@ -14,18 +14,66 @@
  * A product on sale (discount from "Скидки", special price, crossed-out price) gets NO tier discount, even a bigger one
  * (owner, 2026-12-23). Stored on the order
  * (loyalty_tier / loyalty_pct / loyalty_saved) so later setting changes don't touch old orders.
- * A company that registers on the site gets the Silver tier by hand-tier rules, without an end date (owner, 2026-12-24; shop.ts register).
- * Confirmed dealers: dealer.ts.
  */
 import { BadRequestException, Body, Controller, Get, Header, Injectable, NotFoundException, Param, Post, Put, Req, UseGuards } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { JwtGuard } from './auth';
 import { CustomerGuard } from './shop';
-import { dealerPricesOf } from './dealer';
-import { cleanLoyalty, loadLoyalty, type Loyalty, type Tier } from './loyalty-settings';
 
-export * from './loyalty-settings';
+type L3 = Record<'hy' | 'ru' | 'en', string>;
+export const LOOKS = ['bronze', 'silver', 'gold', 'platinum', 'black', 'blue'] as const;
+export interface Tier { id: string; name: L3; min: number; pct: number; look: (typeof LOOKS)[number]; perk: L3 }
+export interface Loyalty { on: boolean; months: number; legacy: boolean; tiers: Tier[] }
+
+const L = (hy: string, ru: string, en: string): L3 => ({ hy, ru, en });
+export const LOYALTY_DEFAULT: Loyalty = {
+  on: true, months: 12, legacy: true,
+  tiers: [
+    { id: 'bronze', name: L('Բրոնզ', 'Бронза', 'Bronze'), min: 500_000, pct: 5, look: 'bronze', perk: L('', '', '') },
+    { id: 'silver', name: L('Արծաթ', 'Серебро', 'Silver'), min: 1_000_000, pct: 8, look: 'silver', perk: L('', '', '') },
+    { id: 'gold', name: L('Ոսկի', 'Золото', 'Gold'), min: 2_000_000, pct: 10, look: 'gold', perk: L('', '', '') },
+  ],
+};
+
+const txt = (v: unknown, max: number): L3 => {
+  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  return { hy: String(o.hy ?? '').trim().slice(0, max), ru: String(o.ru ?? '').trim().slice(0, max), en: String(o.en ?? '').trim().slice(0, max) };
+};
+
+/** Whitelist + checks. Called with {} when nothing is saved yet → defaults. Throws on a broken ladder (admin sees the message). */
+export function cleanLoyalty(b: Record<string, unknown>, strict = false): Loyalty {
+  if (!b || !Object.keys(b).length) return LOYALTY_DEFAULT;
+  const n = (v: unknown, lo: number, hi: number) => { const x = Number(v); return Number.isFinite(x) && x >= lo && x <= hi ? x : NaN; };
+  const ids = new Set<string>();
+  const tiers: Tier[] = [];
+  for (const x of (Array.isArray(b.tiers) ? b.tiers : []).slice(0, 8) as Record<string, unknown>[]) {
+    let id = String(x?.id ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 30);
+    if (!id || ids.has(id)) id = `t${Date.now().toString(36)}${tiers.length}`;
+    const name = txt(x?.name, 30), min = Math.round(n(x?.min, 1, 10_000_000_000)), pct = Math.round(n(x?.pct, 0.5, 50) * 10) / 10;
+    if (!name.ru && !name.hy && !name.en) { if (strict) throw new BadRequestException('Каждому статусу нужно название'); continue; }
+    if (!Number.isFinite(min) || !Number.isFinite(pct)) { if (strict) throw new BadRequestException(`«${name.ru || name.hy || name.en}»: сумма от 1 ֏, скидка 0,5–50 %`); continue; }
+    ids.add(id);
+    tiers.push({ id, name, min, pct, look: (LOOKS as readonly string[]).includes(String(x?.look)) ? (x.look as Tier['look']) : 'blue', perk: txt(x?.perk, 120) });
+  }
+  tiers.sort((a, c) => a.min - c.min);
+  if (strict) {
+    for (let i = 1; i < tiers.length; i++) {
+      if (tiers[i].min === tiers[i - 1].min) throw new BadRequestException('У двух статусов одинаковая сумма');
+      if (tiers[i].pct <= tiers[i - 1].pct) throw new BadRequestException(`Скидка «${tiers[i].name.ru || tiers[i].name.en}» должна быть больше, чем у предыдущего статуса`);
+    }
+  }
+  const months = Math.round(n(b.months, 1, 60));
+  return { on: b.on !== false, months: Number.isFinite(months) ? months : 12, legacy: b.legacy !== false, tiers };
+}
+
+export async function loadLoyalty(ds: DataSource): Promise<Loyalty> {
+  const [r] = await ds.query(`SELECT data FROM site_blocks WHERE key = 'loyalty'`);
+  return cleanLoyalty(r?.data || {});
+}
+
+/** The Silver tier: by its id, else by its look (the admin may have renamed the tiers). A confirmed company gets it, customers.ts. */
+export const silverOf = (s: Loyalty) => s.tiers.find((t) => t.id === 'silver') || s.tiers.find((t) => t.look === 'silver') || null;
 
 /** WHERE part for the orders that count (alias o), $1 = months */
 const counted = (s: Loyalty) => `o.ordered_at >= now() - make_interval(months => $1::int) AND ((o.source = 'site' AND o.status = 'done')${
@@ -107,7 +155,7 @@ export class LoyaltyService {
 /** Site: GET /api/shop/me/loyalty — the logged-in customer's card. */
 @Controller('shop/me/loyalty')
 export class LoyaltyPublicController {
-  constructor(@InjectDataSource() private ds: DataSource, private svc: LoyaltyService) {}
+  constructor(private svc: LoyaltyService) {}
 
   @Get()
   @UseGuards(CustomerGuard)
@@ -115,8 +163,7 @@ export class LoyaltyPublicController {
   async mine(@Req() req: { customerId?: number }) {
     const st = await this.svc.status(req.customerId!);
     const { manual, ...pub } = st; // the staff note / hand flag stay internal
-    return { ...pub, manual: manual && st.tier?.id === manual.tier && st.earned !== manual.tier ? { until: manual.until } : null,
-      dealer: await dealerPricesOf(this.ds, req.customerId!) }; // { code: ֏ } for a confirmed dealer, else null
+    return { ...pub, manual: manual && st.tier?.id === manual.tier && st.earned !== manual.tier ? { until: manual.until } : null };
   }
 }
 

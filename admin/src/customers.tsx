@@ -8,7 +8,7 @@ import { useData, useT } from './pages';
 
 interface CustomerRow {
   id: number; legacyId: number | null; name: string; email: string | null; login: string | null; phone: string | null;
-  city: string | null; type: string; company: string | null; confirmed: boolean; blocked: boolean; registeredAt: string | null; dealerOkAt: string | null;
+  city: string | null; type: string; company: string | null; confirmed: boolean; blocked: boolean; registeredAt: string | null; source: string | null; orgOkAt: string | null;
   orderCount: number; totalSpent: number; lastOrderAt: string | null;
 }
 interface CustomerStats {
@@ -32,7 +32,7 @@ interface Customer {
   company: string | null; lawName: string | null; lawAddress: string | null; factualAddress: string | null;
   taxcode: string | null; bankinfo: string | null; passwordScheme: string; confirmed: boolean; blocked: boolean;
   blockedReason: string | null; adminNote: string | null; registeredAt: string | null; lastVisitAt: string | null;
-  lastLoginAt: string | null; editedAt: string | null; dealerOkAt: string | null; dealerOkBy: string | null;
+  lastLoginAt: string | null; editedAt: string | null; source: string | null; orgOkAt: string | null; orgOkBy: string | null;
   orders: Order[];
   favorites: { article: string | null; name: string | null; productId: number | null; productName: string | null }[];
   history: { id: string; at: string; action: string; changes: Record<string, [unknown, unknown]> }[];
@@ -166,36 +166,41 @@ function NewCustomer({ close }: { close: () => void }) {
   );
 }
 
-const DTX = {
-  h: ['Дилер', 'Dealer'], wait: ['ждёт подтверждения', 'waiting for confirmation'], ok: ['подтверждён', 'confirmed'],
-  waitP: ['Сейчас покупатель видит на сайте обычные цены. После подтверждения сайт покажет ему «Диллерскую цену 1» как обычную цену, и заказы будут по ней. Где её нет в Access, останется обычная цена.',
-    'The customer sees normal prices now. After you confirm, the site shows them Access dealer price 1 as the usual price and orders use it. Products without it keep the normal price.'],
-  okP: ['Покупатель видит на сайте «Диллерскую цену 1» как обычную цену, и заказы идут по ней. Где её нет в Access или обычная цена ниже — обычная цена.',
-    'The customer sees Access dealer price 1 as the usual price and orders use it. Products without it, or with a lower normal price, keep the normal price.'],
-  yes: ['✓ Подтвердить дилера', '✓ Confirm dealer'], no: ['Отменить подтверждение', 'Cancel the confirmation'],
-  noAsk: ['Отменить подтверждение? Покупатель снова увидит обычные цены.', 'Cancel the confirmation? The customer will see normal prices again.'],
-  filter: ['Дилеры: ждут подтверждения', 'Dealers: waiting for confirmation'], blocked: ['Покупатель заблокирован, цены не действуют.', 'The customer is blocked, the prices are off.'],
+const OTX = {
+  dealer: ['Дилер', 'Dealer'], corporate: ['Компания', 'Company'], wait: ['ждёт подтверждения', 'waiting for confirmation'], ok: ['подтверждён', 'confirmed'], none: ['не подтверждён', 'not confirmed'],
+  dealerW: ['Проверьте данные и подтвердите регистрацию. Цены для дилера обычные, до и после подтверждения.', 'Check the details and confirm the registration. A dealer sees normal prices before and after it.'],
+  corporateW: ['Проверьте данные и подтвердите регистрацию. После подтверждения компания сразу получит статус «Серебро» без срока, до этого цены обычные.',
+    'Check the details and confirm the registration. The company then gets the Silver status without an end date; until then prices are normal.'],
+  dealerO: ['Регистрация подтверждена.', 'The registration is confirmed.'], corporateO: ['Регистрация подтверждена. Статус со скидкой смотрите в блоке «Статус клиента».', 'The registration is confirmed. See the customer status block for the discount.'],
+  old: ['Аккаунт со старого led.am: подтверждать не обязательно.', 'An account from old led.am: confirming it is optional.'],
+  yes: ['✓ Подтвердить', '✓ Confirm'], no: ['Отменить подтверждение', 'Cancel the confirmation'],
+  dealerQ: ['Отменить подтверждение дилера?', 'Cancel the confirmation of this dealer?'],
+  corporateQ: ['Отменить подтверждение? Статус «Серебро», полученный при подтверждении, будет снят.', 'Cancel the confirmation? The Silver status given with it will be removed.'],
+  filter: ['Дилеры и компании: ждут подтверждения', 'Dealers and companies: waiting for confirmation'],
 } as const;
+const isOrg = (c: { type: string }): c is { type: 'dealer' | 'corporate' } => c.type === 'dealer' || c.type === 'corporate';
+/** 'wait' only for registrations on the site; old led.am accounts are simply not confirmed. */
+const orgState = (c: { source: string | null; orgOkAt: string | null }) => (c.orgOkAt ? 'ok' : c.source === 'site' ? 'wait' : 'none');
 
-/** Customer card: confirm a dealer (backend dealer.ts) — only then the site shows them dealer price 1. */
-function DealerBox({ c, onSaved }: { c: Customer; onSaved: (c: Customer) => void }) {
+/** Customer card: confirm the registration of a dealer or a company (POST /admin/customers/:id/confirm); a company gets Silver with it. */
+function OrgBox({ c, onSaved }: { c: Customer; onSaved: (c: Customer) => void }) {
   const { fmt } = useT();
   const { lang } = useI18n();
-  const tx = (k: keyof typeof DTX) => DTX[k][lang === 'ru' ? 0 : 1];
+  const tx = (k: keyof typeof OTX) => OTX[k][lang === 'ru' ? 0 : 1];
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const ok = !!c.dealerOkAt;
+  const kind = c.type === 'dealer' ? 'dealer' : 'corporate', st = orgState(c), ok = st === 'ok';
   async function send(v: boolean) {
-    if (!v && !confirm(tx('noAsk'))) return;
+    if (!v && !confirm(tx(`${kind}Q`))) return;
     setBusy(true); setErr('');
-    try { onSaved(await api<Customer>(`/admin/customers/${c.id}/dealer`, { method: 'POST', body: JSON.stringify({ ok: v }) })); }
+    try { onSaved(await api<Customer>(`/admin/customers/${c.id}/confirm`, { method: 'POST', body: JSON.stringify({ ok: v }) })); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   }
   return (
-    <section className={`card cu-dealer${ok ? ' ok' : ''}`}>
+    <section className={`card cu-org ${st}`}>
       <div>
-        <h2>{tx('h')} <span className={`tag${ok ? ' ok' : ''}`}>{tx(ok ? 'ok' : 'wait')}</span></h2>
-        <p className="muted small">{tx(ok ? 'okP' : 'waitP')}{ok && <><br />{fmt.date(c.dealerOkAt)} · {c.dealerOkBy}</>}{c.blocked && <><br />{tx('blocked')}</>}</p>
+        <h2>{tx(kind)} <span className={`tag${ok ? ' ok' : ''}`}>{tx(st)}</span></h2>
+        <p className="muted small">{st === 'none' && c.source === 'legacy' ? <>{tx('old')} </> : null}{tx(`${kind}${ok ? 'O' : 'W'}`)}{ok && <><br />{fmt.date(c.orgOkAt)} · {c.orgOkBy}</>}</p>
         {err && <div className="error">{err}</div>}
       </div>
       <button type="button" className={ok ? 'secondary' : ''} disabled={busy} onClick={() => send(!ok)}>{tx(ok ? 'no' : 'yes')}</button>
@@ -256,7 +261,7 @@ export function CustomersPage() {
           <option value="active">{t('cu.st.active')}</option>
           <option value="blocked">{t('cu.st.blocked')}</option>
           <option value="unconfirmed">{t('cu.st.unconfirmed')}</option>
-          <option value="dealer_wait">{DTX.filter[lang === 'ru' ? 0 : 1]}</option>
+          <option value="org_wait">{OTX.filter[lang === 'ru' ? 0 : 1]}</option>
         </select>
         <label className="check">
           <input type="checkbox" checked={params.get('orders') === '1'} onChange={(e) => set({ orders: e.target.checked ? '1' : '' })} />
@@ -293,7 +298,7 @@ export function CustomersPage() {
                 <td data-label={t('cu.col.contacts')}>
                   <div>{c.email || '—'}</div><div className="muted small">{[c.phone, c.city].filter(Boolean).join(' · ')}</div>
                 </td>
-                <td data-label={t('cu.col.type')}>{t(typeKey(c.type))}{c.type === 'dealer' && <><br /><span className={`tag${c.dealerOkAt ? ' ok' : ''}`} style={{ marginLeft: 0 }}>{DTX[c.dealerOkAt ? 'ok' : 'wait'][lang === 'ru' ? 0 : 1]}</span></>}</td>
+                <td data-label={t('cu.col.type')}>{t(typeKey(c.type))}{isOrg(c) && orgState(c) !== 'none' && <><br /><span className={`tag${c.orgOkAt ? ' ok' : ''}`} style={{ marginLeft: 0 }}>{OTX[orgState(c)][lang === 'ru' ? 0 : 1]}</span></>}</td>
                 <td data-label={t('cu.col.registered')} className="muted">{c.registeredAt ? new Date(c.registeredAt).toLocaleDateString() : '—'}</td>
                 <td data-label={t('cu.col.orders')} className="num">{c.orderCount || '—'}</td>
                 <td data-label={t('cu.col.spent')} className="num">{c.totalSpent ? fmt.num(c.totalSpent, 0) : '—'}</td>
@@ -446,7 +451,7 @@ export function CustomerPage() {
       {error && <div className="error">{error}</div>}
       {msg && <div className="success">{msg}</div>}
 
-      {c.type === 'dealer' && <DealerBox c={c} onSaved={fill} />}
+      {isOrg(c) && <OrgBox c={c} onSaved={fill} />}
       <CustomerLoyalty id={c.id} />
 
       <div className="grid2" style={{ marginTop: 16 }}>

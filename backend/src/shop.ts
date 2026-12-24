@@ -5,8 +5,6 @@
  * holding a JWT with kind = 'customer' — JwtGuard refuses such tokens, so they never open /api/admin.
  */
 import { isPhoneTaken, parsePhone, phoneKeySql } from './phone';
-import { DEALER_OK } from './dealer';
-import { loadLoyalty, silverOf } from './loyalty-settings';
 import {
   CanActivate, Controller, ExecutionContext, Get, HttpException, HttpStatus, Injectable, Patch, Post, Req, Res, UseGuards, Body,
 } from '@nestjs/common';
@@ -100,7 +98,7 @@ export async function orderAccess(jwt: JwtService, ds: DataSource, req: Request,
 const ME_COLS = `c.id, c.name, c.phone, c.email, c.login, c.city, c.country, c.address, c.postal_code AS "postalCode", c.type,
   c.company, c.law_name AS "lawName", c.law_address AS "lawAddress", c.factual_address AS "factualAddress", c.taxcode, c.bankinfo,
   c.addresses, c.source, c.registered_at AS "registeredAt", c.created_at AS "createdAt",
-  ${DEALER_OK} AS "dealerOk"`;
+  CASE WHEN c.type IN ('dealer', 'corporate') THEN CASE WHEN c.org_ok_at IS NOT NULL THEN 'ok' WHEN c.source = 'site' THEN 'wait' END END AS "orgOk"`;
 
 /** Profile fields a customer may change: body key → column. Type and block status are admin-only. */
 const SELF_EDIT: Record<string, string> = {
@@ -110,8 +108,8 @@ const SELF_EDIT: Record<string, string> = {
 };
 
 /** Registration: customer type → the fields it must fill in, body key → column (dealers the same ones as companies + the city, owner 23 Dec;
- *  a dealer's name stays in `company`, as in the old led.am accounts). A company gets the Silver status at once, without an end date; a dealer
- *  gets dealer prices only after an admin confirms the account, dealer.ts (owner, 24 Dec). */
+ *  a dealer's name stays in `company`, as in the old led.am accounts). The type itself gives no price and no status: an admin confirms the
+ *  account on the customer card, and a company then gets the Silver status (customers.ts, owner 24 Dec). */
 const ORG_FIELDS = { taxcode: 'taxcode', bankinfo: 'bankinfo', lawAddress: 'law_address', factualAddress: 'factual_address' };
 const REG_FIELDS: Record<string, Record<string, string>> = {
   consumer: {}, dealer: { lawName: 'company', ...ORG_FIELDS }, corporate: { lawName: 'law_name', ...ORG_FIELDS },
@@ -174,15 +172,13 @@ export class ShopController {
     const [taken] = await this.ds.query(`SELECT id FROM customers c WHERE ${PHONE_KEY} = $1 LIMIT 1`, [p8]);
     const phoneTaken = () => fail(HttpStatus.CONFLICT, 'phone_taken', 'This phone number is already registered');
     if (taken) throw phoneTaken();
-    const silver = type === 'corporate' ? silverOf(await loadLoyalty(this.ds)) : null;
-    const cols: (readonly [string, string])[] = silver ? [...org, ['loyalty_tier', silver.id], ['loyalty_note', 'Автоматически: регистрация компании на сайте']] : org;
     const [c] = await this.ds.query(`
-      INSERT INTO customers (name, phone, city, country, type, password_hash, password_scheme, confirmed, source, registered_at${cols.map(([col]) => `, ${col}`).join('')})
-      VALUES ('', $1, $2, 'Armenia', $4, $3, 'bcrypt', true, 'site', now()${cols.map((_, i) => `, $${i + 5}`).join('')}) RETURNING id`,
-      [ph!.e164, city, await hashCustomerPassword(password), type, ...cols.map(([, v]) => v)]).catch((e: unknown) => { throw isPhoneTaken(e) ? phoneTaken() : e; });
+      INSERT INTO customers (name, phone, city, country, type, password_hash, password_scheme, confirmed, source, registered_at${org.map(([col]) => `, ${col}`).join('')})
+      VALUES ('', $1, $2, 'Armenia', $4, $3, 'bcrypt', true, 'site', now()${org.map((_, i) => `, $${i + 5}`).join('')}) RETURNING id`,
+      [ph!.e164, city, await hashCustomerPassword(password), type, ...org.map(([, v]) => v)]).catch((e: unknown) => { throw isPhoneTaken(e) ? phoneTaken() : e; });
     await this.ds.query(`INSERT INTO change_log (entity, action, external_id, name, changes) VALUES ('customer', 'created', $1, $2, $3)`,
       [c.id, ph!.e164, JSON.stringify({ phone: [null, ph!.e164], city: [null, city], type: [null, type],
-        ...Object.fromEntries(org.map(([col, v]) => [col, [null, v]])), ...(silver ? { loyalty: [null, silver.id] } : {}), by: [null, 'customer (site)'] })]);
+        ...Object.fromEntries(org.map(([col, v]) => [col, [null, v]])), by: [null, 'customer (site)'] })]);
     return this.startSession(req, res, c.id, b?.remember !== false, 'register');
   }
 

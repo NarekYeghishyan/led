@@ -371,16 +371,16 @@ export class AdminAlertsService implements OnApplicationBootstrap, OnApplication
   private async registrations(s: Settings) {
     const [{ max }] = await this.ds.query(`SELECT COALESCE(MAX(id), 0)::bigint AS max FROM customers`);
     if (this.st.regId === undefined) { this.st.regId = Number(max); return; } // first run: old ones are not reported
-    const rows: { id: number; type: string; name: string | null; tax: string | null; tier: boolean }[] = await this.ds.query(`
-      SELECT id, type, loyalty_tier IS NOT NULL AS tier, COALESCE(NULLIF(company, ''), NULLIF(law_name, '')) AS name, NULLIF(taxcode, '') AS tax FROM customers
+    const rows: { id: number; type: string; name: string | null; tax: string | null }[] = await this.ds.query(`
+      SELECT id, type, COALESCE(NULLIF(company, ''), NULLIF(law_name, '')) AS name, NULLIF(taxcode, '') AS tax FROM customers
       WHERE id > $1 AND id <= $2 AND source = 'site' AND type IN ('dealer', 'corporate') AND registered_at > now() - interval '3 days' ORDER BY id`, [this.st.regId, max]);
     if (rows.length) {
       const L = [rows.length === 1 ? '🏢 <b>Новая регистрация на сайте</b>' : `🏢 <b>Новые регистрации на сайте: ${rows.length}</b>`, ''];
       for (const r of rows.slice(0, 25)) L.push(`• ${r.type === 'dealer' ? 'Дилер' : 'Компания'}: <a href="${site()}/admin/customers/${r.id}">${esc((r.name || `#${r.id}`).slice(0, 100))}</a>${r.tax ? ` · ИНН ${esc(r.tax)}` : ''}`);
       if (rows.length > 25) L.push(`… и ещё ${rows.length - 25}`);
       L.push('', 'Тип клиент указал сам, телефон — в карточке клиента.');
-      if (rows.some((r) => r.type === 'dealer')) L.push('Дилер видит обычные цены, пока вы не нажмёте «Подтвердить дилера» в его карточке.');
-      if (rows.some((r) => r.type === 'corporate' && r.tier)) L.push('Компания уже получила статус «Серебро» без срока.');
+      L.push('Регистрация ждёт вашего подтверждения: кнопка «Подтвердить» в карточке клиента.');
+      if (rows.some((r) => r.type === 'corporate')) L.push('Компания получит статус «Серебро» после подтверждения.');
       if (!(await this.send('org_registered', L.join('\n'), s)) && this.on(s, 'org_registered')) return; // not delivered → try again next minute
     }
     this.st.regId = Number(max);

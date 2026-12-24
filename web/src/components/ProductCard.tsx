@@ -4,7 +4,6 @@ import { Icon } from './Icon';
 import { UsdNote } from './UsdNote';
 import { DealTimer } from './DealTimer';
 import { MyPrice } from './MyPrice';
-import { Price } from './Price';
 import { CardButtons } from './CardButtons';
 
 /** "Ноутбук Dell XPS 13 … (3K IPS Touch, Core 5 320, 8GB, 512GB SSD)" → title + "3K IPS Touch · Core 5 320 · 8GB · 512GB SSD". */
@@ -47,7 +46,7 @@ export function ProductCard({ p, lang }: { p: P; lang: Lang }) {
       <h4><a href={url}>{title}</a></h4>
       {spec ? <div className="spec">{spec}</div> : p.brand ? <div className="spec">{p.brand}</div> : null}
       <div className="pr">
-        <div><Price code={p.code} p={p.price} sale={!!p.oldPrice} />{p.oldPrice ? <s>{money(p.oldPrice)}</s> : null}<MyPrice lang={lang} code={p.code} p={p.price} sale={!!p.oldPrice} /><UsdNote lang={lang} /></div>
+        <div><b>{money(p.price)}</b>{p.oldPrice ? <s>{money(p.oldPrice)}</s> : null}<MyPrice lang={lang} p={p.price} sale={!!p.oldPrice} /><UsdNote lang={lang} /></div>
         <CardButtons lang={lang} item={{ id: `p${p.code}`, code: p.code, t: p.name, img, spec, p: p.price, max: p.stock.qty, sale: !!p.oldPrice, url }} part="cart" />
       </div>
       <div className="more-info">

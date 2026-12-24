@@ -799,6 +799,5 @@ body.cur-usd .oc-tot+.usd-note{padding:0 24px}
 /* account menu on phones / tablets: the tabs take the whole row, so Favourites goes to the row of small buttons */
 .ac-nav.ac-nav .ac-tabs{flex:0 0 calc(100% + 20px);box-sizing:border-box}
 
-/* confirmed dealer: the dealer price is the usual price; the crossed-out price, −% and labels next to it belong to the normal price */
-.pr :has(>b.dlr)>s,.now:has(>b.dlr)>:is(s,em),.prod:has(.pr b.dlr)>.badge,.buy:has(.now>b.dlr) .spec-pr{display:none}
-.ac-dlr{margin:12px 0 0;padding:10px 14px;border-radius:12px;background:#FFF7E6;color:#8A5A00;font-size:14px;line-height:1.5}.ac-dlr.ok{background:#EFFAF3;color:#14693B}
+/* account: registration of a dealer / company waits for the store or is confirmed */
+.ac-org{margin:12px 0 0;padding:10px 14px;border-radius:12px;background:#FFF7E6;color:#8A5A00;font-size:14px;line-height:1.5}.ac-org.ok{background:#EFFAF3;color:#14693B}

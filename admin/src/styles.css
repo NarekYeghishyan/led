@@ -985,10 +985,11 @@ a.db-k:hover { text-decoration: none; border-color: var(--accent); }
 .hm > .cu-form { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 1100px) { .hm, .hm .grid2 { grid-template-columns: minmax(0, 1fr); } }
 
-/* customer card: dealer confirmation */
-.cu-dealer { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 16px 0; border-left: 4px solid #e8a13a; }
-.cu-dealer.ok { border-left-color: #2f9e62; }
-.cu-dealer h2 { margin: 0 0 6px; }
-.cu-dealer p { margin: 0; max-width: 760px; }
-.cu-dealer > button { flex: none; }
-@media (max-width: 700px) { .cu-dealer { flex-direction: column; align-items: stretch; } }
+/* customer card: confirmation of a dealer / company */
+.cu-org { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 16px 0; border-left: 4px solid var(--line); }
+.cu-org.wait { border-left-color: #e8a13a; }
+.cu-org.ok { border-left-color: #2f9e62; }
+.cu-org h2 { margin: 0 0 6px; }
+.cu-org p { margin: 0; max-width: 760px; }
+.cu-org > button { flex: none; }
+@media (max-width: 700px) { .cu-org { flex-direction: column; align-items: stretch; } }

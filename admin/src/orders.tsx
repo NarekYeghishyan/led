@@ -23,7 +23,7 @@ interface Order extends Row, Omit<LinkOrder, 'id' | 'number' | 'customerId'> {
   lang: string; updatedAt: string | null; customerName: string | null; email: string | null; customerType: string | null; tax: string | null;
   region: string | null; city: string | null; address: string | null; day: string | null; slot: string | null; comment: string | null; callMe: boolean;
   accountPhone?: string; // the profile's phone, only when it is not the one in the order
-  staffNote: string | null; shop: string | null; paid: boolean; loyaltyTier?: string | null; loyaltyPct?: number | null; loyaltySaved?: number | null; dealer?: boolean;
+  staffNote: string | null; shop: string | null; paid: boolean; loyaltyTier?: string | null; loyaltyPct?: number | null; loyaltySaved?: number | null;
   items: { code: number; article: string | null; name: string; price: number; qty: number; total: number; productId: number | null; stock: number | null; /** pieces other open orders hold; null = this order holds nothing */ other: number | null }[];
   history: { status: St; at: string; note: string | null; by: string | null }[];
   payments: Payment[]; payOn: boolean; payMsg?: string;
@@ -300,7 +300,6 @@ export function OrderPage() {
                 <td className="num">{i.stock == null ? '—' : <><span className={i.stock - (i.other || 0) < i.qty ? 'tag bad' : ''}>{i.stock}</span>{i.other ? <><br /><small className="muted" title={tx('otherH')}>{tx('other')}: {i.other}</small></> : null}</>}</td>
               </tr>
             ))}
-            {o.dealer ? <tr><td colSpan={6} className="num muted">{document.documentElement.lang === 'en' ? 'confirmed dealer: Access dealer price 1 is already in the prices' : 'подтверждённый дилер: «Диллерская цена 1» уже в ценах'}</td></tr> : null}
             {o.loyaltyPct ? <tr><td colSpan={4} className="num muted">{o.loyaltyTier} −{o.loyaltyPct}% ({document.documentElement.lang === 'en' ? 'customer status, already in prices' : 'статус клиента, уже в ценах'})</td>
               <td className="num muted">−{money(o.loyaltySaved || 0)}</td><td /></tr> : null}
             <tr><td colSpan={4} className="num"><b>{tx('sum')}</b></td><td className="num"><b>{money(o.total)}</b></td><td /></tr>

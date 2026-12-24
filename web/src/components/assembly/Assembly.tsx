@@ -9,7 +9,7 @@
  */
 import { UsdNote } from '@/components/UsdNote';
 import { StatusLine } from '../info/Loyalty';
-import { useMine, useQuote, usualPrice } from '@/lib/loyalty';
+import { useQuote } from '@/lib/loyalty';
 import { useEffect, useMemo, useState } from 'react';
 import { href, money, t, type Lang } from '@/lib/i18n';
 import { add, toast } from '@/lib/store';
@@ -52,9 +52,7 @@ const ROWS: [string, [RowKey, string, boolean][]][] = [
 const KEY = 'led-asm';
 type State = Partial<Record<RowKey, { code: number; q: number }>>;
 
-export function Assembly({ lang, parts: site }: { lang: Lang; parts: Record<ListKey, Part[]> }) {
-  const mine = useMine(); // a confirmed dealer: the parts get the dealer prices, so the lists, totals and the print sheet follow
-  const parts = useMemo(() => (mine?.dealer ? Object.fromEntries(Object.entries(site).map(([k, v]) => [k, v.map((p) => ({ ...p, price: usualPrice(mine, { p: p.price, code: p.code }) }))])) as typeof site : site), [site, mine]);
+export function Assembly({ lang, parts }: { lang: Lang; parts: Record<ListKey, Part[]> }) {
   const L = { hy: 0, ru: 1, en: 2 }[lang];
   const tx = (k: string) => (T[k] ?? [k, k, k])[L];
   const [st, setSt] = useState<State>({});

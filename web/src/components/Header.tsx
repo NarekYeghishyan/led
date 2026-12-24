@@ -11,7 +11,6 @@
  * - Esc, × and the backdrop close it; on phones it is full screen and the page does not scroll (body.mega-open)
  */
 import CloseIcon from '@/components/CloseIcon';
-import { Price } from './Price';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import type { CatNode, ProductCard } from '@/lib/api';
@@ -161,7 +160,7 @@ export function Header({ lang, cats, extras }: { lang: Lang; cats: CatNode[]; ex
                     {(ex?.hot ?? []).map((p, k) => (
                       <a key={p.code} className="mh" href={href(lang, `/product/${p.slug}`)} style={{ animationDelay: `${k * 50}ms` }}>
                         <div className="im">{p.image ? <img src={p.image} alt={p.name} loading="lazy" /> : <Icon name={sec.i || 'pc'} />}</div>
-                        <span>{p.name}</span><Price code={p.code} p={p.price} />
+                        <span>{p.name}</span><b>{money(p.price)}</b>
                       </a>
                     ))}
                   </div>

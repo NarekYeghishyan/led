@@ -9,7 +9,7 @@
 import { UsdNote } from '@/components/UsdNote';
 import { MyPrice } from '@/components/MyPrice';
 import { StatusLine } from '../info/Loyalty';
-import { useMyItems, useQuote } from '@/lib/loyalty';
+import { useQuote } from '@/lib/loyalty';
 import { mainPhone, show, tel } from '@/lib/contacts';
 import { useEffect, useRef, useState } from 'react';
 import { href, money, pick, specValue, swapPage, t, type Lang, type TKey } from '@/lib/i18n';
@@ -62,7 +62,7 @@ function removeWithUndo(lang: Lang, k: StoreKey, id: string) {
 
 type Ship = 'pick' | 'cour' | 'reg';
 export function CartPage({ lang }: { lang: Lang }) {
-  const v = useMyItems(useStore('cart'));
+  const v = useStore('cart');
   const fav = ids('fav', useStore('fav'));
   const [ship, setShip] = useState<Ship>('pick');
   const quote = useQuote(v && v.map((x) => ({ code: codeOf(x.id), q: x.q || 1 })));
@@ -146,7 +146,7 @@ export function CartPage({ lang }: { lang: Lang }) {
 // ---------------------------------------------------------------- favourites
 
 export function FavPage({ lang }: { lang: Lang }) {
-  const v0 = useMyItems(useStore('fav'));
+  const v0 = useStore('fav');
   const cart = ids('cart', useStore('cart'));
   const cmp = ids('cmp', useStore('cmp'));
   const [sort, setSort] = useState(0);
@@ -196,7 +196,7 @@ const GROUP_ORDER = ['main', 'cpu', 'display', 'memory', 'graphics', 'ports', 'p
 const GROUP_KEY: Record<string, TKey> = { main: 'gMain', cpu: 'gCpu', display: 'gDisplay', memory: 'gMemory', graphics: 'gGraphics', ports: 'gPorts', power: 'gPower', body: 'gBody' };
 
 export function ComparePage({ lang }: { lang: Lang }) {
-  const v = useMyItems(useStore('cmp'));
+  const v = useStore('cmp');
   const cart = ids('cart', useStore('cart'));
   const [only, setOnly] = useState(false);
   const [full, setFull] = useState<Map<number, Full>>(new Map());
