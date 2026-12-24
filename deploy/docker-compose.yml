@@ -73,11 +73,16 @@ services:
       EGW_EMAIL: ${EGW_EMAIL:-}
       EGW_RESP_MAC: ${EGW_RESP_MAC:-}
       EGW_MINFO: ${EGW_MINFO:-}
+      EGW_RSA_KEY: ${EGW_RSA_KEY:-}
+      EGW_RSA_BANK: ${EGW_RSA_BANK:-}
+      EGW_RSA_PASS: ${EGW_RSA_PASS:-}
+      EGW_REQ_MAC: ${EGW_REQ_MAC:-}
       # Idram wallet (backend/src/idram.ts); both set = offered at checkout
       IDRAM_ID: ${IDRAM_ID:-}
       IDRAM_KEY: ${IDRAM_KEY:-}
     volumes:
       - media:/data/media   # product photos, served at /api/media/
+      - ./egw:/run/egw:ro   # bank RSA keys (ACBA)
     ports:
       - "127.0.0.1:5100:3000"
 
