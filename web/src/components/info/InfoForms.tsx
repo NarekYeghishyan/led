@@ -92,7 +92,7 @@ export function InfoForms({ lang }: { lang: Lang }) {
         .then((u) => { cache(u); location.href = next(); }))));
     root.querySelectorAll<HTMLFormElement>('form[data-api=register]').forEach((f) => off.push(typeSwitch(f, lang), bind(f, lang, ({ re_password: _, ...d }) =>
       api<Me>('/register', { method: 'POST', body: d })
-        .then((u) => { cache(u); location.href = `${account}#profile`; }))));
+        .then((u) => { cache(u); try { sessionStorage.setItem('led-reg-ok', '1'); } catch { /* */ } location.href = `${account}#profile`; })))); // the account shows "you are registered" once
 
     // contacts "write to us": no message inbox on the server yet → opens the visitor's mail app with the message filled in
     root.querySelectorAll<HTMLFormElement>('form.ip-form:not([data-api]):not(.fp-1):not(.fp-2)').forEach((f) => off.push(bind(f, lang, async (d) => {

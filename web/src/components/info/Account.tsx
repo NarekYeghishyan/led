@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom';
 import { href, warrantyText, type Lang } from '@/lib/i18n';
 import { api, ApiError, cache, errHtml, logout, regionName, REGIONS, type Address, type Me } from '@/lib/auth';
 import { get, type StoreKey } from '@/lib/store';
+import CloseIcon from '../CloseIcon';
 import { Icon } from '../Icon';
 import { OrderPhone } from '../orders/OrderPhone';
 
@@ -47,6 +48,10 @@ const T = {
   noSale: ['Сейчас нет в продаже', 'Այժմ վաճառքում չէ', 'Not on sale now'],
   paid: ['Оплачен', 'Վճարված է', 'Paid'],
   fill: ['Заполните профиль: имя и e-mail помогут при заказе и восстановлении пароля.', 'Լրացրեք պրոֆիլը․ անունը և էլ. հասցեն կօգնեն պատվերի և գաղտնաբառի վերականգնման ժամանակ։', 'Complete your profile: a name and email help with orders and password recovery.'],
+  regT: ['Вы успешно зарегистрированы!', 'Դուք հաջողությամբ գրանցվեցիք', 'You are registered!'],
+  regP: ['Вы уже вошли в личный кабинет. В следующий раз входите по номеру телефона и паролю:', 'Դուք արդեն մուտք եք գործել Ձեր անձնական էջ։ Հաջորդ անգամ մուտք գործեք հեռախոսահամարով և գաղտնաբառով՝', 'You are already logged in. Next time, log in with your phone number and password:'],
+  regF: ['Осталось заполнить имя и e-mail ниже: они помогут при заказе и восстановлении пароля.', 'Մնում է ստորև լրացնել անունը և էլ. հասցեն․ դրանք կօգնեն պատվերի և գաղտնաբառի վերականգնման ժամանակ։', 'Now add your name and email below: they help with orders and password recovery.'],
+  shop: ['Перейти к покупкам', 'Անցնել գնումների', 'Start shopping'], close: ['Закрыть', 'Փակել', 'Close'],
 } satisfies Record<string, [string, string, string]>;
 const ST: [string, string, string][] = [['Принят', 'Ընդունված', 'Received'], ['В обработке', 'Մշակվում է', 'In progress'], ['Выполнен', 'Կատարված', 'Completed'], ['Отменён', 'Չեղարկված', 'Cancelled']];
 const TRK: [string, string, string] = ['Отследить заказ', 'Հետևել պատվերին', 'Track order'];
@@ -76,11 +81,13 @@ export function Account({ lang }: { lang: Lang }) {
   const [adrEdit, setAdrEdit] = useState<number | null>(null);
   const [counts, setCounts] = useState({ fav: 0, cmp: 0, cart: 0 });
   const [navEl, setNavEl] = useState<HTMLElement | null>(null);
+  const [isNew, setIsNew] = useState(false); // just registered (InfoForms sets the mark): the success box is shown once
 
   useEffect(() => {
     const h = location.hash.slice(1);
     if (SECS.some(([k]) => k === h)) setSec(h as Sec);
     setNavEl(document.querySelector<HTMLElement>('.ip-nav'));
+    try { if (sessionStorage.getItem('led-reg-ok')) { sessionStorage.removeItem('led-reg-ok'); setIsNew(true); } } catch { /* private mode */ }
     const c = () => setCounts({ fav: get('fav').length, cmp: get('cmp').length, cart: get('cart').reduce((s, x) => s + (x.q || 1), 0) });
     c(); addEventListener('led:store', c);
     const hc = () => { const s = location.hash.slice(1); if (SECS.some(([k]) => k === s)) setSec(s as Sec); };
@@ -95,6 +102,11 @@ export function Account({ lang }: { lang: Lang }) {
   }, []);
   // the side menu (template's #ipNav) is rendered here and placed into the frame's aside
   useEffect(() => { navEl?.classList.toggle('ac-nav', state === 'ok'); }, [navEl, state]);
+  // phones: the menu and the page title come first, so bring the success box into view
+  useEffect(() => {
+    const el = isNew && state === 'ok' ? document.getElementById('acReg') : null;
+    if (el && el.getBoundingClientRect().bottom > innerHeight) el.scrollIntoView({ block: 'start' });
+  }, [isNew, state]);
 
   const go = useCallback((s: Sec) => { setSec(s); setAdrEdit(null); history.replaceState(null, '', `#${s}`); scrollTo({ top: 0, behavior: 'smooth' }); }, []);
   const fmt = (n: number | null | undefined, cur?: string | null) =>
@@ -208,6 +220,19 @@ export function Account({ lang }: { lang: Lang }) {
       {u.adminView ? (
         <div className="ac-imp"><Icon name="shield" /><span>{t('imp')} <b>{u.adminView}</b></span>
           <a href="/admin/customers" className="ac-imp-x" onClick={(e) => out(e, '/admin/customers')}>{t('impX')}</a></div>
+      ) : null}
+
+      {isNew ? (
+        <div className="ac-reg" id="acReg" role="status">
+          <span className="ac-reg-i"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg></span>
+          <div>
+            <b>{t('regT')}</b>
+            <p>{t('regP')} <strong>{phoneText(u.phone || '')}</strong></p>
+            {sec === 'profile' && (!u.name || !u.email) ? <p>{t('regF')}</p> : null}
+            <a className="btn p" href={href(lang, '/catalog')}>{t('shop')}</a>
+          </div>
+          <button type="button" className="ac-reg-x" aria-label={t('close')} onClick={() => setIsNew(false)}><CloseIcon /></button>
+        </div>
       ) : null}
 
       <section className={`ac-sec${sec === 'ov' ? ' on' : ''}`}>
