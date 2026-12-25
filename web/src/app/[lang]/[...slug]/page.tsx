@@ -10,6 +10,7 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import { cache } from 'react';
 import { getCategories, getProducts, NotFound, resolvePath, type ProductList } from '@/lib/api';
 import { href, money, pick, specValue, t, type Lang, productsWord } from '@/lib/i18n';
+import { DealTimer } from '@/components/DealTimer';
 import { ProductCard } from '@/components/ProductCard';
 import { Tree } from '@/components/catalog/Tree';
 import { Filters, FiltersButton } from '@/components/catalog/Filters';
@@ -111,6 +112,7 @@ export default async function CategoryPage({ params, searchParams }: P) {
         <div className="results">
           <Toolbar lang={lang} base={base} q={q} chips={chips} />
           <FiltersButton lang={lang} count={chips.length} />
+          {data.dealNext ? <div className="dlx-next"><DealTimer lang={lang} until={data.dealNext} big next /></div> : null}
           {data.items.length ? (
             <Grid>{data.items.map((p) => <ProductCard key={p.code} p={p} lang={lang} />)}</Grid>
           ) : (

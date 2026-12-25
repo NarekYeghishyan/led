@@ -20,7 +20,7 @@ import { autoOrder, autoShow } from './led-filters';
 import { facetMatch, facetValues, FILTER_ONLY, isShown, otherOf, SPEC_GROUPS, SPECS, SPEC_KEYS, specNum, specsOf } from './specs';
 import { aiSpecsOf, loadSpecEdits, specEditsOf } from './spec-edits';
 import { OLD_PRICE, ON_SALE, SELLABLE, SITE_PRICE, SPECIAL_ON, STOCK } from './price';
-import { dealsNow } from './deal';
+import { dealOver, dealsNow } from './deal';
 import { norm, search } from './search';
 import { categoryWarranty } from './warranty';
 
@@ -299,6 +299,8 @@ export class StorefrontController {
     // products of the day go first in their categories (default order only; a search keeps its relevance order)
     const deal = sort === 'default' && !score ? await dealsNow(this.ds) : null;
     if (deal) hit.sort((a, b) => Number(deal.ids.has(b.id)) - Number(deal.ids.has(a.id)));
+    // the category's deal is sold out for today → "next deal in …" above the products
+    const dealNext = catIds && page === 1 && sort === 'default' && !score && !hit.some((r) => deal?.ids.has(r.id)) ? await dealOver(this.ds, catIds) : null;
     const pages = Math.max(1, Math.ceil(hit.length / limit));
     const slice = hit.slice((page - 1) * limit, page * limit);
 
@@ -312,7 +314,7 @@ export class StorefrontController {
         sale: beforeSale.filter((r) => r.sale && inPrice(r) && inBrand(r) && inSpecs(r)).length,
         cats: score || want.size ? await this.catFacet(hit.map((r) => r.id)) : [],
       },
-      category, fix,
+      category, fix, ...(dealNext ? { dealNext } : {}),
     };
   }
 

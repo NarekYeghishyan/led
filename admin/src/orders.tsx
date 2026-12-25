@@ -24,7 +24,7 @@ interface Order extends Row, Omit<LinkOrder, 'id' | 'number' | 'customerId'> {
   region: string | null; city: string | null; address: string | null; day: string | null; slot: string | null; comment: string | null; callMe: boolean;
   accountPhone?: string; // the profile's phone, only when it is not the one in the order
   staffNote: string | null; shop: string | null; paid: boolean; loyaltyTier?: string | null; loyaltyPct?: number | null; loyaltySaved?: number | null;
-  items: { code: number; article: string | null; name: string; price: number; qty: number; total: number; productId: number | null; stock: number | null; /** pieces other open orders hold; null = this order holds nothing */ other: number | null }[];
+  items: { code: number; article: string | null; name: string; price: number; qty: number; total: number; productId: number | null; stock: number | null; /** pieces in other open orders; null = this order is not open */ other: number | null }[];
   history: { status: St; at: string; note: string | null; by: string | null }[];
   payments: Payment[]; payOn: boolean; payMsg?: string;
 }
@@ -53,9 +53,9 @@ const TX = {
   comment: ['Комментарий покупателя', 'Customer comment'], callMe: ['Просит перезвонить', 'Asks for a call back'], lang: ['Язык сайта', 'Site language'],
   product: ['Товар', 'Product'], code: ['Код', 'Code'], price: ['Цена', 'Price'], stock: ['Остаток', 'Stock'],
   other: ['в других заказах', 'in other orders'],
-  otherH: ['Столько штук отложено для других заказов «Новый» и «Подтверждён»', 'Pieces held for other "New" and "Confirmed" orders'],
-  holdH: ['Пока заказ «Новый» или «Подтверждён», его товары отложены: на сайте их больше никто не купит. Сначала проведите продажу в Access, потом поставьте «Отправлен» или «Выполнен». При «Отменён» товары сразу возвращаются в продажу.',
-    'While the order is "New" or "Confirmed", its products are held: nobody else can buy them on the site. Enter the sale in Access first, then set "Shipped" or "Done". "Cancelled" puts the products back on sale at once.'],
+  otherH: ['Столько штук этого товара в других заказах «Новый» и «Подтверждён»', 'Pieces of this product in other "New" and "Confirmed" orders'],
+  holdH: ['Заказ не меняет остаток на сайте: товар продаётся, пока продажа не внесена в Access. Если в «Остатке» красная цифра, штук не хватает на все открытые заказы.',
+    'The order doesn\'t change the stock on the site: the product is on sale until the sale is entered in Access. A red number in "Stock" means there are not enough pieces for all open orders.'],
   history: ['История', 'History'], change: ['Изменить статус', 'Change status'], noteH: ['Комментарий к смене (виден только в админке)', 'Note for the change (admin only)'],
   staff: ['Заметка менеджера (только для админки)', 'Staff note (admin only)'], save: ['Сохранить', 'Save'], saved: ['Сохранено', 'Saved'],
   kind_checkout: ['Оформление', 'Checkout'], kind_oneclick: ['1 клик', '1 click'],

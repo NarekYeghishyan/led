@@ -64,7 +64,7 @@ export async function apiUpload<T>(path: string, form: FormData): Promise<T> {
 
 export interface ProductRow {
   id: number; externalId: number; barcode: string | null; name: string; brand: string | null;
-  unit: string | null; price: number | null; quantity: number; /** pieces held for new / confirmed site orders */ held: number; discontinued: boolean;
+  unit: string | null; price: number | null; quantity: number; /** pieces in new / confirmed site orders (information only) */ held: number; discontinued: boolean;
   inPriceList: boolean; isVisible: boolean; deletedAt: string | null; syncedAt: string | null;
   categoryExternalId: number | null; categoryName: string | null; currencyName: string | null;
   priceList: number | null; dealerPrice1: number | null; priceAmd: number | null; discountPct?: number; oldPrice?: number | null; specialOn?: boolean; promoTo?: string | null;

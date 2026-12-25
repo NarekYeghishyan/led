@@ -14,12 +14,12 @@ type Mode = 'all' | 'cats' | 'item';
 type Settings = { on: boolean; count: number; minQty: number; mode: Mode; categoryIds: number[]; code: number | null };
 type Prod = { code: number; name: string; image: string | null; was: number; price: number; quantity: number };
 type Check = { product: Prod | null; problem: string | null };
-type Data = { settings: Settings; until: string | null; today: Prod[]; item: Check | null };
+type Data = { settings: Settings; until: string | null; today: Prod[]; /** sold out in Access today: no other product until midnight */ over: Prod[]; item: Check | null };
 
 const TX = {
   title: ['Товар дня', 'Product of the day'],
-  intro: ['Товары продаются по «Диллерской цене 2» до полуночи, на следующий день выбираются новые. На сайте у них огненная рамка и обратный отсчёт, в своих категориях они стоят первыми.',
-    'Products are sold at dealer price 2 until midnight, the next day new ones are chosen. On the site they have a hot frame and a countdown and stand first in their categories.'],
+  intro: ['Товары продаются по «Диллерской цене 2» до полуночи, на следующий день выбираются новые. На сайте у них огненная рамка и обратный отсчёт, в своих категориях они стоят первыми. Если товар дня закончился в Access, замены до полуночи нет: в его категориях написано, через сколько будет следующий.',
+    'Products are sold at dealer price 2 until midnight, the next day new ones are chosen. On the site they have a hot frame and a countdown and stand first in their categories. If one sells out in Access, nothing replaces it until midnight: its categories say when the next one comes.'],
   on: ['Включено', 'On'], count: ['Сколько товаров в день (выбираются случайно)', 'Products a day (chosen at random)'],
   minQty: ['Минимальный остаток, шт (если товара меньше, он не выбирается)', 'Minimum stock, pcs (products with less are not chosen)'], stock: ['в наличии', 'in stock'], pcs: ['шт', 'pcs'],
   from: ['Из каких товаров', 'From which products'], all: ['Все категории', 'All categories'], cats: ['Выбранные категории', 'Chosen categories'], item: ['Один товар', 'One product'],
@@ -28,7 +28,7 @@ const TX = {
   fit: ['Подходит товаров', 'Suitable products'], few: ['— меньше, чем вы указали', '— fewer than you asked for'],
   price: ['Цена', 'Price'], dealer: ['Диллерская цена 2', 'Dealer price 2'],
   save: ['Сохранить', 'Save'], saved: ['Сохранено — сайт обновится в течение минуты', 'Saved — the site updates within a minute'], unsaved: ['Есть несохранённые изменения', 'Unsaved changes'],
-  now: ['Сейчас на сайте', 'On the site now'], off: ['Выключено — на сайте товара дня нет.', 'Off — nothing on the site.'], empty: ['Сейчас подходящего товара нет.', 'No suitable product right now.'], left: ['до конца', 'time left'], site: ['на сайте ↗', 'on the site ↗'],
+  now: ['Сейчас на сайте', 'On the site now'], off: ['Выключено — на сайте товара дня нет.', 'Off — nothing on the site.'], over: ['Закончился сегодня, следующий будет после полуночи:', 'Sold out today, the next one comes after midnight:'], empty: ['Сейчас подходящего товара нет.', 'No suitable product right now.'], left: ['до конца', 'time left'], site: ['на сайте ↗', 'on the site ↗'],
 } as const;
 
 function Left({ until }: { until: string }) {
@@ -124,8 +124,9 @@ export function DealPage() {
 
       <section className="card dl-card dl-now">
         <h2>{tx('now')}{d.until && d.today.length > 0 ? <span className="small muted" style={{ fontWeight: 400 }}> · {tx('left')} <Left until={d.until} /></span> : null}</h2>
-        {!d.settings.on ? <p className="muted">{tx('off')}</p> : !d.today.length ? <p className="muted">{tx('empty')}</p>
+        {!d.settings.on ? <p className="muted">{tx('off')}</p> : !d.today.length && !d.over.length ? <p className="muted">{tx('empty')}</p>
           : d.today.map((x) => row(x, <a className="small" href={`/product/p-${x.code}`} target="_blank" rel="noreferrer">{tx('site')}</a>))}
+        {d.settings.on && d.over.length > 0 && <><p className="muted">{tx('over')}</p>{d.over.map((x) => row(x))}</>}
       </section>
 
       {pick && <CatPicker idx={cats} title={tx('cats')} initial={f.categoryIds} onClose={() => setPick(false)}

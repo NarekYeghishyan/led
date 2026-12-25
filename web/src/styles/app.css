@@ -756,7 +756,14 @@ body.cur-usd .oc-tot+.usd-note{padding:0 24px}
 .dlx-box>b{font-size:16px}
 .dlx-t.big b{min-width:42px;padding:5px 4px 4px;font-size:18px;line-height:20px}
 .dlx-t.big b i{display:block;font-size:10px;line-height:12px;font-style:normal;font-weight:500}
-.dlx-t.off{font-size:12px;font-weight:600;padding:5px 6px}
+/* the time is up: nothing of the deal is shown until the page loads the new ones */
+.dlx-t.off,.dlx-next:has(.dlx-t.off),.dlx:has(.dlx-t.off) :is(.badge,.dlx-box){display:none}
+.dlx.dlx:has(.dlx-t.off){border:1px solid var(--line);background:var(--surface,#fff);box-shadow:none;animation:none}
+/* sold out for today: "next deal in …" above the category's products */
+.dlx-next{margin:0 0 14px;padding:10px 14px;border-radius:12px;background:linear-gradient(90deg,#D92C00,#F06A00)}
+.dlx-next .dlx-t{flex-wrap:wrap;gap:6px}
+.dlx-next .dlx-t small{font-size:15px;margin-right:6px;white-space:normal}
+@media (max-width:600px){.dlx-next .dlx-t small{flex-basis:100%;margin:0;text-align:center}}
 /* phones: small cards — taller photo box, so the label and the countdown don't cover the photo */
 @media (max-width:600px){.prod .img .dlx-t small{display:none}
  :not(.list)>.prod.dlx .img{aspect-ratio:1/1.12}

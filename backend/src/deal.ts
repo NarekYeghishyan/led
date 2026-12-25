@@ -11,7 +11,9 @@
  * - Random choice, built-in rules (not settings): on sale on the site, with a photo, no other discount, 5–40 % below the normal price (a bigger
  *   gap is usually a typing error in Access); catalog sections take turns; first products not used in the last 30 days and from
  *   10 000 ֏, then cheaper ones, then repeats. Minimum stock counts when a product is chosen (and when the settings are saved); a deal that sells
- *   below it during the day stays. Sold out / hidden / out of the chosen categories during the day → another one.
+ *   below it during the day stays. Another discount or out of the chosen categories during the day → another one.
+ * - Sold out in Access (or taken off sale) during the day → the deal is over: no other product until midnight (owner, 2026-12-25). Its row stays
+ *   active, so its categories show "next deal in …" (dealOver) and the deal goes on if the product comes back the same day.
  * - One product: the same one every day while it is in stock and dealer price 2 is below its price; no 40 % limit (chosen by a person).
  * Table `deals`: today's active rows = what is on now; the rest is history. Settings: app_settings 'deal'. Off by default.
  */
@@ -106,9 +108,9 @@ export function ensureDeals(ds: DataSource): Promise<{ id: number; price: number
 async function ensure(ds: DataSource): Promise<{ id: number; price: number }[]> {
   const s = await settingsOf(ds);
   if (!s.on) { await ds.query(`UPDATE deals SET active = false WHERE active AND day = ${TODAY}`); return []; } // on again → new random ones
-  const cur: { row: number; id: number; code: number; price: number; ok: boolean }[] = await ds.query(`
-    SELECT x.id AS row, p.id, p.external_id AS code, x.price::float AS price, (${SELLABLE} AND x.price < ${OTHER_PRICE} AND ${IN_CATS(1)}) AS ok
-    FROM deals x JOIN products p ON p.id = x.product_id WHERE x.active AND x.day = ${TODAY} ORDER BY x.id`, [catsOf(s)]);
+  const cur: { row: number; id: number; code: number; price: number; sellable: boolean; ok: boolean }[] = await ds.query(`
+    SELECT x.id AS row, p.id, p.external_id AS code, x.price::float AS price, (${SELLABLE}) AS sellable, (${IN_CATS(1)} AND (NOT (${SELLABLE}) OR x.price < ${OTHER_PRICE})) AS ok
+    FROM deals x JOIN products p ON p.id = x.product_id WHERE x.active AND x.day = ${TODAY} ORDER BY (${SELLABLE}) DESC, x.id`, [catsOf(s)]);
   const count = s.mode === 'item' ? 1 : s.count;
   const keep = cur.filter((x) => x.ok && (s.mode !== 'item' || x.code === s.code)).slice(0, count);
   const drop = cur.filter((x) => !keep.includes(x)).map((x) => x.row);
@@ -122,7 +124,7 @@ async function ensure(ds: DataSource): Promise<{ id: number; price: number }[]> 
     await ds.query(`INSERT INTO deals (day, product_id, price, was, source) VALUES (${TODAY}, $1, $2, $3, $4) ON CONFLICT (day, product_id) WHERE active DO NOTHING`,
       [c.id, c.price, c.was, s.mode === 'item' ? 'manual' : 'auto']);
   }
-  return [...keep, ...add].map((x) => ({ id: x.id, price: x.price }));
+  return [...keep.filter((x) => x.sellable), ...add].map((x) => ({ id: x.id, price: x.price }));
 }
 
 /** For the storefront: the deals really in force now (their price is on the product) and their end. */
@@ -130,4 +132,14 @@ export async function dealsNow(ds: DataSource): Promise<{ ids: Set<number>; unti
   const r: { id: number; until: string }[] = await ds.query(`SELECT x.product_id AS id, ((x.day + 1)::timestamp AT TIME ZONE 'Asia/Yerevan') AS until
     FROM deals x JOIN products p ON p.id = x.product_id WHERE x.active AND x.day = ${TODAY} AND ${SPECIAL_ON} AND p.special_now = x.price`);
   return r.length ? { ids: new Set(r.map((x) => x.id)), until: new Date(r[0].until).toISOString() } : null;
+}
+
+/** A random deal of these categories that is over for today (sold out in Access) → when the next one starts; else null. */
+export async function dealOver(ds: DataSource, catIds: number[]): Promise<string | null> {
+  const s = await settingsOf(ds);
+  if (!s.on || s.mode === 'item') return null; // one fixed product: nothing else comes at midnight
+  const [r] = await ds.query(`SELECT ((x.day + 1)::timestamp AT TIME ZONE 'Asia/Yerevan') AS until FROM deals x JOIN products p ON p.id = x.product_id
+    WHERE x.active AND x.day = ${TODAY} AND NOT (${SELLABLE})
+      AND EXISTS (SELECT 1 FROM product_site_categories y WHERE y.product_id = p.id AND y.site_category_id = ANY($1::int[])) LIMIT 1`, [catIds]);
+  return r ? new Date(r.until).toISOString() : null;
 }

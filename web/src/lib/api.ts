@@ -36,6 +36,8 @@ export interface ProductList {
     cats?: { path: string; name: string[]; n: number }[] };
   /** search: the corrected query when words were replaced (typos) */
   fix?: string | null;
+  /** the category's product of the day is sold out: when the next one starts (ISO time) */
+  dealNext?: string;
   category: { path: Crumb[]; children: { slug: string; path: string; name: string[] }[] } | null;
 }
 

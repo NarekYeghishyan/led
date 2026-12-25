@@ -1,18 +1,16 @@
 /**
- * Pieces held for orders (owner, 2026-12-23): an order that is "new" or "confirmed" keeps its pieces, the site sells only what is left
- * (STOCK in price.ts = Access stock − products.held). "Shipped", "done" and "cancelled" let them go: by then the sale is entered in Access
- * (the stock itself went down) or the pieces are free again.
+ * Pieces in open orders ("new" / "confirmed"): information for the staff only (products list, product and order cards).
+ * It does NOT change what the site sells: the stock on the site is the Access stock, whatever was ordered (owner, 2026-12-25;
+ * from 23 to 25 Dec these pieces were taken off sale).
  *
  * products.held is a stored sum, counted again from the orders every time an order is placed or changes its status, and once a minute by
- * DiscountsService.refresh (orders changed by hand in the database, products that came later). Everything that counts it runs in withHold:
- * one at a time, so orders are placed one after the other and two customers can't both get the last piece.
+ * DiscountsService.refresh. Everything that counts it runs in withHold, one at a time.
  */
 import type { DataSource, EntityManager } from 'typeorm';
-import { revalidateSite } from './revalidate';
 
 type Q = { query: (sql: string, args?: unknown[]) => Promise<any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-/** SQL: order `o` holds its pieces */
+/** SQL: order `o` is open */
 export const HOLDS = `(o.source = 'site' AND o.status IN ('new', 'confirmed'))`;
 
 /** A transaction that no other order / status change runs next to. Tried again when the Access sync was writing the same products (deadlock). */
@@ -36,8 +34,7 @@ export async function countHeld(m: Q): Promise<number> {
   return Array.isArray(r[0]) ? r[0].length : r.length;
 }
 
-/** The same on its own (the one-minute timer); refreshes the site when something changed. */
+/** The same on its own (the one-minute timer). */
 export async function refreshHeld(ds: DataSource) {
-  const n = await withHold(ds, (m) => countHeld(m));
-  if (n) revalidateSite(['products']);
+  await withHold(ds, (m) => countHeld(m));
 }
