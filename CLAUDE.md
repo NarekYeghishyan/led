@@ -22,10 +22,13 @@ Details: [README.md](README.md), plan and decisions: [docs/PROJECT_PLAN.md](docs
 | `Design/` (rest) | concepts, drafts | no |
 | `Contracts/` | contracts | no |
 
-## Testing domain: led.creativeweb.am (Mynewserver 176.118.198.60)
+## Server and test domain: led.creativeweb.am, on the client's server since 2026-12-26
 
-Read `D:\Projects\SERVER-mynewserver.md` before server work. `ssh mynewserver`.
-The server rate-limits SSH: batch commands into one connection, wait ~30 s if it times out.
+`ssh ledserver` (address in `access.txt`; this repo is public: never write the address here). The same server will run led.am.
+It also runs the mail server (mailcow, `/opt/mailcow-dockerized`, nginx `mail.conf`): leave it alone when deploying the site.
+The provider blocks port 22 after many quick connections: batch commands into one connection, or go through `ssh -J mynewserver ledserver`.
+**Mynewserver (176.118.198.60) is no longer the site's server.** Until the clean-up it only passes requests for this domain on to the new one;
+its `/opt/led-computers` is a stopped copy from before the move: never start, deploy or edit it there. Its rules: `D:\Projects\SERVER-mynewserver.md`.
 
 | URL | Served from |
 |---|---|
@@ -35,7 +38,8 @@ The server rate-limits SSH: batch commands into one connection, wait ~30 s if it
 | `/payment/index.php?method=idram` | the same API (`/api/shop/pay/idram/result`): Idram's callback address from old led.am |
 | any path that is **not** a static file (`/laptops/...`, `/product/...`, `/catalog`, `/ru/...`, `/en/...`, old led.am URLs), `/_next/` | **Next.js storefront**, container `led-web` → 127.0.0.1:5200 (`web/`); nginx `try_files $uri $uri/ @web` |
 
-Host nginx: `/etc/nginx/conf.d/led.creativeweb.am.conf` (copy in `deploy/`). The site sends `noindex`.
+Host nginx: `/etc/nginx/conf.d/led.creativeweb.am.conf` and `00-default.conf` (unknown names and the bare IP get no answer), copies in `deploy/`.
+The site sends `noindex`. Host cron (root): `watchdog.sh`. Docker has no log limit of its own there, the limits are in `docker-compose.yml`.
 
 ## Working process
 
@@ -45,16 +49,16 @@ Host nginx: `/etc/nginx/conf.d/led.creativeweb.am.conf` (copy in `deploy/`). The
 2. Add a line to "Log" below: date, what changed.
 3. Ask Claude Code (or do it yourself) to publish to the testing domain.
 
-### Publish templates to the testing domain
+### Shared images (`/img/`)
+The template pages are not published any more (2026-12-06); only `Design/site/img/` is served.
 ```powershell
 # back up first
-ssh mynewserver "cd /var/www && tar czf /root/led-static-backup-$(date +%Y%m%d-%H%M).tgz led.creativeweb.am"
-scp -r Design\site\* mynewserver:/var/www/led.creativeweb.am/
+ssh ledserver "tar czf /root/led-static-backup-$(date +%Y%m%d-%H%M).tgz -C /var/www led.creativeweb.am"
+scp -r Design\site\img\* ledserver:/var/www/led.creativeweb.am/img/
 ```
-Check: `https://led.creativeweb.am/` and `/category.html` return 200, images load.
 
 ### Code (Claude Code)
-- Backend/admin: commit to `main` → GitHub Actions builds images → on server
+- Backend/admin/web: commit to `main` → GitHub Actions builds images → `ssh ledserver`, then
   `cd /opt/led-computers && docker compose pull && docker compose up -d`.
 - Agent: replace `agent.py` in `D:\python-script\agent\` on the store server, then
   `net stop LedSyncAgent && net start LedSyncAgent`. Never run a second copy by hand.
@@ -67,7 +71,7 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
 
 ## Rules
 - Access is read-only, always. Never send cost/margin columns (see README).
-- Back up before changing anything on the server; don't touch other projects there.
+- Back up before changing anything on the server; don't touch the mail server there, nor other projects on Mynewserver.
 - Update this file (Log + any changed URL/process) at the end of every work session, on either side.
 - Customer data (old led.am users, orders) is personal data: dumps (`*.sql`) never go to git or a web folder; on the server only
   `/root`, chmod 600. Back up the DB (`pg_dump`) before every customer import. Site accounts/orders must use the `customers`
@@ -1121,3 +1125,4 @@ into `Design/site` / `build_shop.py`** — the static templates are then only re
 - 2026-12-25 — **Client's new server prepared, mail server for testing** (address in `access.txt`, this repo is public; `ssh ledserver`, key `~/.ssh/ledserver`; password login off, ufw, fail2ban, updates, Docker, nginx, certbot; the site is NOT there yet). The provider drops port 22 after many quick connections: batch commands, or use `ssh -J mynewserver ledserver`. **mailcow** in `/opt/mailcow-dockerized` (`mail.led.creativeweb.am`, web on 127.0.0.1:8080 behind `/etc/nginx/conf.d/mail.conf`, own Let's Encrypt certificate), test domain `led.creativeweb.am` with info@ / test@ / noreply@; logins in `access.txt` and `/root/mailcow-*.txt`. Tested: sending on 587 / 465, IMAP, DKIM signing, wrong password and open relay refused, delivery accepted from outside. DKIM record added, mail to and from Gmail works. Open: reverse DNS, mail backup, tests with Mail.ru / Outlook. led.am mail is still on hostergigant.net: don't touch its MX before the tests pass.
 - 2026-12-25 — **Only Access changes the stock on the site** (owner's request; replaces "New and confirmed orders hold their pieces" of 23 Dec): `STOCK` (`backend/src/price.ts`) = `p.quantity`. A product is on sale until the sale is entered in Access, even if the last piece is already ordered, so two customers can order the same last piece; more pieces than Access has are still refused. `products.held` stays as information for the staff (tag «в заказах: N», product and order cards). **Product of the day sold out in Access: no replacement until midnight** (`deal.ts`; its row stays active); its categories show "Next deal of the day in …" (`dealNext` in `/api/shop/products`, first page, default order), not in the "one product" mode; it goes on if the product comes back the same day. At zero the frame, label and timer disappear and the page reloads its data 80–120 s later (`DealTimer.tsx`). Tested with the real API on a local PostgreSQL 17 (25 checks) and in headless Chrome (HY / RU / EN, 320–1366 px). No database change. Image ids before: `/root/led-images-before-stockaccess-20261225.txt`.
 - 2026-12-26 — Home: **product of the day card** (`web/src/components/home/DealOfDay.tsx`, `.ddy` in app.css, `GET /api/shop/deal`) on the left under the slider instead of the "Network equipment" card: photo in a ring of fire, price, countdown, a fuse that burns down to midnight; several products a day take turns; sold out → "next deal in …"; deal switched off → not shown. New home block `deal` in admin "Главная страница". A sold-out deal disappears at once (`dealsNow` checks the stock), not after the minute timer. The whole configurator banner is a link. "i" in the configurator and its print sheet = drawn `InfoIcon` (**not the "ℹ" character**: phones show a bare i). **Login journal keeps only the last 10 logins and the last 10 wrong passwords of each person**, nothing older than 6 months (`KEEP_LOGINS` in login-record.ts; the last 24 h stay until the daily cleanup, the dashboard and alerts count them); the "new IP" alert remembers known addresses in its own state (`ips`). Account orders, tracking, order success and payment result show product names in the page's language (`backend/src/item-names.ts`; sold-out products often have no English name → Russian). Tested with the real API on a local PostgreSQL 17 (14 checks) and in headless Chrome (HY / RU / EN, 320–1600 px). No database change.
+- 2026-12-26 — **Site moved from Mynewserver to the client's server** (owner's request; it will be the production server; `ssh ledserver`). Same compose stack in `/opt/led-computers`, own Let's Encrypt certificate (webroot, renewal dry run passes), nginx conf + `00-default.conf`, watchdog in root's crontab, log limits in the compose file. A trial copy was tested first with AI and Telegram off (174 addresses old = new, registration, order, signed bank form, photo upload, sync batches up to 18 MB, admin pages, visitor addresses), then the switch: writes held for 72 s, 33 tables / 1 008 887 rows and 3 128 photos compared equal. **DNS switched in Cloudflare the same day (11:00 UTC) and checked: every request, the Access agent and the certificate renewal reach the new server directly.** Mynewserver still passes on whatever would reach it (`X-Real-IP` = Cloudflare's address, trusted by the new nginx, so login limits and the login journal see the real visitor). The old copy was stopped the same day with the owner's OK (its watchdog line is out of root's crontab, files and volumes are kept): **don't start it again**, two copies would send messages and run the AI jobs twice. **Open:** (1) ACBA lets only listed addresses reach its test gateway: from the new server it times out, so charging / releasing card payments from the admin fails until ACBA adds the new address (the card page itself opens in the customer's browser); the live gateway will need it too. (2) About 2 January 2027, after asking the owner: remove the forwarding and the stopped copy there and the `set_real_ip_from` / `real_ip_header` lines here. Compose now also passes `ORDER_NOTIFY_EMAIL` and `AI_NAMES` (they were ignored before). Backups: `/root/led-db-backup-20261226-move.dump` on the new server; on Mynewserver `/root/led-nginx-before-move-20261226.conf` and the stopped old copy.

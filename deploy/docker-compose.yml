@@ -1,11 +1,17 @@
-# Production stack on Mynewserver: /opt/led-computers/docker-compose.yml
+# Production stack on the client's server (ssh ledserver): /opt/led-computers/docker-compose.yml
 # Secrets live in /opt/led-computers/.env (mode 600), see .env.example.
 name: led-computers-prod
+
+# Docker on that server has no log limit of its own
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 20m, max-file: "3" }
 
 services:
   db:
     image: postgres:17-alpine
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_DB: led
       POSTGRES_USER: led
@@ -20,6 +26,7 @@ services:
   api:
     image: ghcr.io/narekyeghishyan/led-api:${TAG:-latest}
     restart: unless-stopped
+    logging: *logging
     depends_on:
       db: { condition: service_healthy }
     environment:
@@ -35,6 +42,8 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
+      # staff e-mail about new orders (comma list), needs SMTP too
+      ORDER_NOTIFY_EMAIL: ${ORDER_NOTIFY_EMAIL:-}
       MAIL_DEV_LOG: ${MAIL_DEV_LOG:-}
       # AI photo finder (admin product page)
       AI_PROVIDER: ${AI_PROVIDER:-}
@@ -53,6 +62,7 @@ services:
       AI_CATEGORIES: ${AI_CATEGORIES:-}
       AI_CATEGORIES_AUTO: ${AI_CATEGORIES_AUTO:-}
       AI_COMPAT: ${AI_COMPAT:-}
+      AI_NAMES: ${AI_NAMES:-}   # off = no English product names from the AI
       # storefront refresh after a sync / catalog change (backend/src/revalidate.ts → web /internal/revalidate)
       WEB_ORIGIN: http://web:3000
       REVALIDATE_SECRET: ${REVALIDATE_SECRET:-}
@@ -89,6 +99,7 @@ services:
   admin:
     image: ghcr.io/narekyeghishyan/led-admin:${TAG:-latest}
     restart: unless-stopped
+    logging: *logging
     ports:
       - "127.0.0.1:5000:80"
 
@@ -96,6 +107,7 @@ services:
   web:
     image: ghcr.io/narekyeghishyan/led-web:${TAG:-latest}
     restart: unless-stopped
+    logging: *logging
     depends_on: [api]
     environment:
       API_ORIGIN: http://api:3000

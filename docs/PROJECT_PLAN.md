@@ -160,12 +160,12 @@ Content-Type: application/json
 
 ## 5a. Test server
 
-- Domain: **led.creativeweb.am**. It is on the studio's shared Docker server (Ubuntu 24.04, Docker + host nginx + certbot, Cloudflare proxied). It currently serves the static homepage concept from `/var/www/led.creativeweb.am`.
+- Domain: **led.creativeweb.am** (Cloudflare proxied). Since 2026-12-26 on the client's own server (Ubuntu 24.04, Docker + host nginx + certbot), which will also run led.am; before that on the studio's shared Docker server.
 - Follow the server's own rules document (kept privately, outside this repo).
-- Planned layout (not deployed yet):
+- Layout:
   - `/opt/led-computers`, compose name `led-computers-prod`: postgres 17, api (NestJS), admin (React build served by nginx)
-  - ports on 127.0.0.1 only: **5000 admin/web, 5100 api**
-- URLs: `https://led.creativeweb.am/` (concept page now, the shop later), `/admin` (admin panel), `/api` (API, including `/api/sync/*` for the agent)
+  - ports on 127.0.0.1 only: **5000 admin, 5100 api, 5200 web (Next.js storefront)**
+- URLs: `https://led.creativeweb.am/` (the shop), `/admin` (admin panel), `/api` (API, including `/api/sync/*` for the agent)
 - Images are built on GitHub Actions (ghcr.io), not on the server
 - Keep `noindex` while it is a test
 

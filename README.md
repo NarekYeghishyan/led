@@ -73,9 +73,9 @@ Settings are in the `[mirror]` section of `config.ini`, and the defaults work wi
 
 The agent opens Access **read-only** and never writes to it: if a read-only connection fails, it stops. `export_access_to_csv.py` (same folder, same `config.ini`) exports one table to CSV and lists tables and columns.
 
-## Deploy (Mynewserver, led.creativeweb.am)
+## Deploy (the client's server, led.creativeweb.am)
 
-Pushing to `main` builds `ghcr.io/narekyeghishyan/led-api` and `led-admin` with GitHub Actions. On the server:
+Pushing to `main` builds `ghcr.io/narekyeghishyan/led-api`, `led-admin` and `led-web` with GitHub Actions. On the server (`ssh ledserver`):
 
 ```bash
 cd /opt/led-computers   # docker-compose.yml + .env from deploy/
@@ -215,7 +215,7 @@ orders, refreshes old ones, and keeps admin edits, the blocked flag and upgraded
 
 ```bash
 # from the PC: the dump is private (ignored by git) — copy it to /root, never to a web folder
-gzip -c Design/led_new.sql > led_new.sql.gz && scp led_new.sql.gz mynewserver:/root/
+gzip -c Design/led_new.sql > led_new.sql.gz && scp led_new.sql.gz ledserver:/root/
 # on the server: back up first
 cd /opt/led-computers
 docker compose exec -T db pg_dump -U led -Fc led > /root/led-db-backup-$(date +%Y%m%d-%H%M).dump
