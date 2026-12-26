@@ -1063,3 +1063,14 @@ a.db-k:hover { text-decoration: none; border-color: var(--accent); }
   .bk-list td.wide button { width: 100%; }
   .bk-btns button { margin: 4px 0; }
 }
+
+/* site category → blue block of the "Catalog" popup (menu-offer.tsx) */
+.mof { display: grid; gap: 8px; min-width: 0; }
+.mof h2, .mof p { margin: 0; }
+.mof-m { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.mof-row { display: flex; gap: 8px; align-items: center; width: 100%; min-width: 0; text-align: left; font-size: 13px; box-sizing: border-box; }
+.mof-row img, .mof-row i { width: 36px; height: 36px; object-fit: contain; flex: none; }
+.mof-row span { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+.mof-row b { white-space: nowrap; }
+.mof-res { display: grid; max-height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 4px; }
+.mof-now { border-left: 3px solid #1468DC; padding: 4px 0 4px 10px; font-size: 13px; }

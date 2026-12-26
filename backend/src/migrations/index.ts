@@ -32,6 +32,7 @@ import { Held1766700000000 } from './1766700000000-held';
 import { Idram1766800000000 } from './1766800000000-idram';
 import { DealerOk1766900000000 } from './1766900000000-dealer-ok';
 import { OrgOk1767000000000 } from './1767000000000-org-ok';
+import { MenuOffer1767100000000 } from './1767100000000-menu-offer';
 
 export const MIGRATIONS = [
   Init1763380000000,
@@ -67,4 +68,5 @@ export const MIGRATIONS = [
   Idram1766800000000,
   DealerOk1766900000000,
   OrgOk1767000000000,
+  MenuOffer1767100000000,
 ];

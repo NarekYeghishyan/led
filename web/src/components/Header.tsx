@@ -13,14 +13,15 @@
 import CloseIcon from '@/components/CloseIcon';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import type { CatNode, ProductCard } from '@/lib/api';
+import type { CatNode, MenuOffer, ProductCard } from '@/lib/api';
 import { href, money, pick, t, type Lang } from '@/lib/i18n';
 import { SearchBox } from './SearchBox';
 import { Icon } from './Icon';
+import { splitName } from './ProductCard';
 
 export interface MegaExtras { [section: string]: { hot: ProductCard[]; brands: string[] } }
 
-export function Header({ lang, cats, extras }: { lang: Lang; cats: CatNode[]; extras: MegaExtras }) {
+export function Header({ lang, cats, extras, offers }: { lang: Lang; cats: CatNode[]; extras: MegaExtras; offers: Record<string, MenuOffer> }) {
   const [open, setOpen] = useState(false);
   const [cur, setCur] = useState(0);
   const hovered = useRef(false); // opened by hover (closes when the mouse leaves) vs by click (stays)
@@ -104,7 +105,9 @@ export function Header({ lang, cats, extras }: { lang: Lang; cats: CatNode[]; ex
   const sec = cats[cur] ?? cats[0];
   const secPath = (s: CatNode) => href(lang, `/${s.s}`);
   const ex = sec ? extras[sec.s] : undefined;
-  const promo = sec ? pick(sec.p ?? sec.n, lang) : '';
+  const offer = sec ? offers[sec.s] : undefined;
+  // the blue block (desktop only) must not repeat a product of "Popular": there the 4th one takes its place
+  const dup = (ex?.hot ?? []).findIndex((p) => p.code === offer?.item?.code);
 
   return (
     <header className="h">
@@ -158,7 +161,7 @@ export function Header({ lang, cats, extras }: { lang: Lang; cats: CatNode[]; ex
                   <small id="megaHotT">{t(lang, 'popular')}</small>
                   <div id="megaHot">
                     {(ex?.hot ?? []).map((p, k) => (
-                      <a key={p.code} className="mh" href={href(lang, `/product/${p.slug}`)} style={{ animationDelay: `${k * 50}ms` }}>
+                      <a key={p.code} className={`mh${k === dup ? ' mh-dup' : k === 3 ? (dup >= 0 ? ' mh-sp' : ' mh-no') : ''}`} href={href(lang, `/product/${p.slug}`)} style={{ animationDelay: `${k * 50}ms` }}>
                         <div className="im">{p.image ? <img src={p.image} alt={p.name} loading="lazy" /> : <Icon name={sec.i || 'pc'} />}</div>
                         <span>{p.name}</span><b>{money(p.price)}</b>
                       </a>
@@ -177,16 +180,37 @@ export function Header({ lang, cats, extras }: { lang: Lang; cats: CatNode[]; ex
             </div>
           )}
           {sec && (
-            <div className="mega-p" id="megaPromo">
-              <div className="big"><Icon name={sec.i || 'pc'} /></div>
-              <small>{t(lang, 'offer')}</small><b>{promo}</b>
-              <a href={secPath(sec)}>{t(lang, 'view')} →</a>
-            </div>
+            <Offer lang={lang} o={offer} icon={sec.i || 'pc'} name={pick(sec.n, lang)} path={secPath(sec)} />
           )}
         </div>
       </div>
       <div className="mega-bg" id="megaBg" hidden={!open} onClick={() => show(false)} />
     </header>
+  );
+}
+
+/** Blue block of the popup: a product of the section (chosen in the admin or automatic), an own text, or just the section when the API gave nothing. */
+function Offer({ lang, o, icon, name, path }: { lang: Lang; o?: MenuOffer; icon: string; name: string; path: string }) {
+  const p = o?.item;
+  if (!p) {
+    const url = o?.url ?? '';
+    return (
+      <div className="mega-p" id="megaPromo">
+        <div className="big"><Icon name={icon} /></div>
+        <small>{t(lang, 'offer')}</small><b>{o?.text ? pick(o.text, lang) : name}</b>
+        <a href={!url ? path : url.startsWith('/') ? href(lang, url) : url}>{t(lang, 'view')} →</a>
+      </div>
+    );
+  }
+  const url = href(lang, `/product/${p.slug}`), off = p.oldPrice ? Math.round((1 - p.price / p.oldPrice) * 100) : 0;
+  return (
+    <div className="mega-p mpo" id="megaPromo">
+      <a className="mpo-im" href={url} tabIndex={-1} aria-hidden="true"><img src={p.image || `/img/placeholder/${p.section || 'default'}.svg`} alt="" loading="lazy" />{off > 0 ? <em>−{off}%</em> : null}</a>
+      <small>{t(lang, p.deal ? 'dealDay' : p.special ? 'specialPrice' : off > 0 ? 'mpoSale' : o.kind === 'new' ? 'mpoNew' : 'offer')}</small>
+      <a className="mpo-n" href={url} title={p.name}>{splitName(p.name).title}</a>
+      <div className="mpo-p"><strong>{money(p.price)}</strong>{off > 0 ? <s>{money(p.oldPrice!)}</s> : null}</div>
+      <a className="mpo-b" href={url}>{t(lang, 'view')} →</a>
+    </div>
   );
 }
 

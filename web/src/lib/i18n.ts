@@ -43,6 +43,7 @@ const T = {
   allProducts: ['Բոլոր ապրանքները →', 'Все товары →', 'All products →'],
   subcats: ['ենթաբաժին', 'подкатегорий', 'subcategories'],
   offer: ['Առաջարկ', 'Предложение', 'Offer'],
+  mpoSale: ['Զեղչ', 'Скидка', 'Discount'], mpoNew: ['Նորույթ', 'Новинка', 'New'],
   view: ['Դիտել', 'Смотреть', 'View'],
   popular: ['Հանրաճանաչ', 'Популярное', 'Popular'],
   brands: ['Բրենդներ', 'Бренды', 'Brands'],

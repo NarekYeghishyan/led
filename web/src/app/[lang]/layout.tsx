@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter, Noto_Sans_Armenian } from 'next/font/google';
 import { Suspense } from 'react';
-import { getContacts, getCategories, getMegaExtras, type CatNode } from '@/lib/api';
+import { getContacts, getCategories, getMegaExtras, getMenuOffers, type CatNode } from '@/lib/api';
 import { isLang, type Lang } from '@/lib/i18n';
 import { Sprite } from '@/components/Sprite';
 import { ContactsProvider } from '@/components/ContactsProvider';
@@ -39,7 +39,7 @@ export default async function LangLayout({ children, params }: { children: React
   const lang: Lang = isLang(p) ? (p as Lang) : 'hy';
   let cats: CatNode[] = [];
   try { cats = await getCategories(); } catch { /* API down: the page still renders, menus empty */ }
-  const [extras, contacts] = await Promise.all([getMegaExtras(cats), getContacts()]);
+  const [extras, contacts, offers] = await Promise.all([getMegaExtras(cats), getContacts(), getMenuOffers()]);
   return (
     <html lang={lang} className={`${inter.variable} ${armenian.variable}`}>
       <body>
@@ -51,7 +51,7 @@ export default async function LangLayout({ children, params }: { children: React
         <PhoneMask />
         <OneClick lang={lang as Lang} />
         <Suspense fallback={null}><TopBar lang={lang as Lang} /></Suspense>
-        <Header lang={lang as Lang} cats={cats} extras={extras} />
+        <Header lang={lang as Lang} cats={cats} extras={extras} offers={offers} />
         {children}
         <Footer lang={lang as Lang} cats={cats} />
         <HoverFx />

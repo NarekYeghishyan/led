@@ -449,6 +449,45 @@ export class StorefrontController {
     return { items: [], ...(next ? { next } : {}) };
   }
 
+  /**
+   * GET /api/shop/menu-offers → { <section slug>: { kind, item | text + url } }: the blue block of the "Catalog" popup (admin "Категории сайта" → section).
+   * Own text; else the product chosen by hand; else (nothing chosen, or it is not on sale now) of the section's products: deal of the day →
+   * biggest discount → newest (highest code), the last two with a photo. No product at all → the section is left out.
+   */
+  @Get('menu-offers')
+  @Header('Cache-Control', 'no-store')
+  async menuOffers() {
+    const t = await this.getTree();
+    const cfg: { id: number; slug: string; mode: string | null; code: number | null; url: string | null; ru: string | null; hy: string | null; en: string | null }[] = await this.ds.query(
+      `SELECT id, slug, promo_mode AS mode, promo_code AS code, promo_url AS url, promo_ru AS ru, promo_hy AS hy, promo_en AS en FROM site_categories WHERE parent_id IS NULL AND is_visible`);
+    const rows: { id: number; code: number; img: boolean; off: number; cats: number[] | null }[] = (await this.ds.query(
+      `SELECT p.id, p.external_id AS code, (jsonb_array_length(p.images) > 0) AS img,
+         CASE WHEN ${ON_SALE} THEN 1 - ${SITE_PRICE}::float / NULLIF(${OLD_PRICE}, 0)::float ELSE 0 END AS off,
+         (SELECT array_agg(x.site_category_id) FROM product_site_categories x WHERE x.product_id = p.id) AS cats
+       FROM products p WHERE ${VISIBLE} AND ${SITE_PRICE} > 0 ORDER BY p.external_id DESC`)); // newest first
+    const deal = await dealsNow(this.ds);
+    type Kind = 'pick' | 'deal' | 'sale' | 'new' | 'text';
+    const chosen = new Map<string, { kind: Kind; id?: number; text?: string[]; url?: string }>();
+    for (const c of cfg) {
+      if (c.mode === 'text' && (c.ru || c.hy || c.en)) {
+        const or = (...v: (string | null)[]) => v.find((x) => x) || '';
+        chosen.set(c.slug, { kind: 'text', text: [or(c.ru, c.en, c.hy), or(c.hy, c.ru, c.en), or(c.en, c.ru, c.hy)], url: c.url || `/${c.slug}` });
+        continue;
+      }
+      const pick = c.mode === 'product' ? rows.find((r) => r.code === c.code) : undefined;
+      if (pick) { chosen.set(c.slug, { kind: 'pick', id: pick.id }); continue; }
+      const sub = new Set(this.subtree(t, c.id)), own = rows.filter((r) => r.cats?.some((x) => sub.has(x)));
+      const d = own.find((r) => deal?.ids.has(r.id));
+      const s = own.filter((r) => r.off > 0 && r.img).reduce<(typeof own)[number] | undefined>((a, r) => (!a || r.off > a.off ? r : a), undefined);
+      const n = own.find((r) => r.img) ?? own[0];
+      const r = d ?? s ?? n;
+      if (r) chosen.set(c.slug, { kind: d ? 'deal' : s ? 'sale' : 'new', id: r.id });
+    }
+    const cards = new Map((await this.cards([...new Set([...chosen.values()].flatMap((x) => x.id ?? []))])).map((x) => [x.code, x]));
+    const codeOf = new Map(rows.map((r) => [r.id, r.code]));
+    return Object.fromEntries([...chosen].map(([slug, { id, ...x }]) => [slug, { ...x, ...(id ? { item: cards.get(codeOf.get(id)!) } : {}) }]).filter(([, x]) => (x as { text?: unknown; item?: unknown }).text || (x as { item?: unknown }).item));
+  }
+
   // ---------------------------------------------------------------- cart / favourites re-check
 
   /** GET /api/shop/products/by-ids?codes=17053,15221[&full=1] (Access codes, max 100) → current card data; sold-out/hidden ones listed in `gone`. */

@@ -1,6 +1,6 @@
 /**
  * Storefront catalog tree — admin "Site categories" (/api/admin/site-categories) and the public tree the site menus
- * read (/api/shop/categories). 3 levels: section (icon + promo line) → group → item. Every change is written to change_log
+ * read (/api/shop/categories). 3 levels: section (icon + blue block of the popup, storefront.ts menu-offers) → group → item. Every change is written to change_log
  * (entity 'site_category'). Not the Access categories: those are read-only and come from the agent.
  */
 import {
@@ -20,13 +20,15 @@ import { SELLABLE } from './price';
 import { monthsOrNull } from './warranty';
 
 const MAX_DEPTH = 3; // section → group → item (the site's catalog popup shows exactly these levels)
-const TEXT = ['name_ru', 'name_hy', 'name_en', 'icon', 'promo_ru', 'promo_hy', 'promo_en', 'slug'] as const;
+const TEXT = ['name_ru', 'name_hy', 'name_en', 'icon', 'promo_ru', 'promo_hy', 'promo_en', 'promo_url', 'slug'] as const;
 const COLS = `c.id, c.parent_id AS "parentId", c.sort, c.slug, c.name_ru AS "nameRu", c.name_hy AS "nameHy", c.name_en AS "nameEn",
-  c.icon, c.promo_ru AS "promoRu", c.promo_hy AS "promoHy", c.promo_en AS "promoEn", c.is_visible AS "isVisible",
+  c.icon, c.promo_ru AS "promoRu", c.promo_hy AS "promoHy", c.promo_en AS "promoEn",
+  c.promo_mode AS "promoMode", c.promo_code AS "promoCode", c.promo_url AS "promoUrl", c.is_visible AS "isVisible",
   c.access_category_ids AS "accessCategoryIds", c.match_rules AS "matchRules", c.filter_keys AS "filterKeys", c.warranty, c.updated_at AS "updatedAt"`;
 /** camelCase body field → column */
 const FIELD: Record<string, string> = {
   nameRu: 'name_ru', nameHy: 'name_hy', nameEn: 'name_en', icon: 'icon', promoRu: 'promo_ru', promoHy: 'promo_hy', promoEn: 'promo_en',
+  promoMode: 'promo_mode', promoCode: 'promo_code', promoUrl: 'promo_url',
   slug: 'slug', isVisible: 'is_visible', accessCategoryIds: 'access_category_ids', parentId: 'parent_id', matchRules: 'match_rules',
   filterKeys: 'filter_keys', warranty: 'warranty',
 };
@@ -83,14 +85,16 @@ export class SiteCategoriesController {
     if (parentId !== null) await this.checkParent(parentId, null);
     const v = this.clean(b, true);
     if (!v.name_ru && !v.name_hy && !v.name_en) throw new BadRequestException('Name is required');
+    this.checkOffer(v);
     const slug = await this.freeSlug(parentId, String(v.slug || slugify(String(v.name_en || v.name_ru || v.name_hy || '')) || 'category'), null);
     const [{ s }] = await this.ds.query(
       `SELECT COALESCE(MAX(sort), 0) + 10 AS s FROM site_categories WHERE parent_id IS NOT DISTINCT FROM $1`, [parentId]);
     const [row] = await this.ds.query(
-      `INSERT INTO site_categories (parent_id, sort, slug, name_ru, name_hy, name_en, icon, promo_ru, promo_hy, promo_en, is_visible, access_category_ids, match_rules, warranty)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
+      `INSERT INTO site_categories (parent_id, sort, slug, name_ru, name_hy, name_en, icon, promo_ru, promo_hy, promo_en, is_visible, access_category_ids, match_rules, warranty, promo_mode, promo_code, promo_url)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING id`,
       [parentId, s, slug, v.name_ru ?? '', v.name_hy ?? '', v.name_en ?? '', v.icon ?? null, v.promo_ru ?? null, v.promo_hy ?? null,
-        v.promo_en ?? null, v.is_visible ?? true, v.access_category_ids ?? [], JSON.stringify(v.match_rules ?? []), v.warranty ?? null]);
+        v.promo_en ?? null, v.is_visible ?? true, v.access_category_ids ?? [], JSON.stringify(v.match_rules ?? []), v.warranty ?? null,
+        v.promo_mode ?? null, v.promo_code ?? null, v.promo_url ?? null]);
     await this.log('created', row.id, String(v.name_ru || v.name_en || ''), {}, req);
     await this.ds.query(`DELETE FROM url_redirects WHERE from_path = ANY($1::text[])`, [[...(await categoryPaths(this.ds)).paths.values()]]);
     revalidateSite(['categories']);
@@ -103,6 +107,7 @@ export class SiteCategoriesController {
     const [cur] = await this.ds.query(`SELECT * FROM site_categories WHERE id = $1`, [id]);
     if (!cur) throw new NotFoundException();
     const v = this.clean(b, false);
+    if ('promo_mode' in v) this.checkOffer({ ...cur, ...v });
     if ('parent_id' in v) {
       const p = v.parent_id === null ? null : Number(v.parent_id);
       if (p !== null) await this.checkParent(p, id);
@@ -186,6 +191,8 @@ export class SiteCategoriesController {
       if (!b || !(k in b) || (creating && k === 'parentId')) continue;
       const val = b[k];
       if (col === 'is_visible') out[col] = val === true || val === 'true' || val === 1;
+      else if (col === 'promo_mode') out[col] = val === 'product' || val === 'text' ? val : null; // null = automatic
+      else if (col === 'promo_code') out[col] = Number.isInteger(Number(val)) && Number(val) > 0 && Number(val) < 2 ** 31 ? Number(val) : null;
       else if (col === 'warranty') out[col] = monthsOrNull(val);
       else if (col === 'match_rules') {
         try { out[col] = cleanRules(val); } catch (e) { throw new BadRequestException((e as Error).message); }
@@ -200,12 +207,19 @@ export class SiteCategoriesController {
       else if ((TEXT as readonly string[]).includes(col)) {
         const s = val === null || val === undefined ? '' : String(val).trim().slice(0, 300);
         if (col === 'slug') { out[col] = slugify(s); continue; }
+        if (col === 'promo_url' && s && !/^(\/(?![/\\])|https:\/\/)[^\s"'<>\\]*$/.test(s)) throw new BadRequestException('Ссылка должна начинаться с «/» или «https://»');
         if (col === 'icon' && s && !/^[\w-]{1,40}$/.test(s)) throw new BadRequestException('Bad icon');
         out[col] = col.startsWith('name_') ? s : s || null;
       }
     }
     if (!creating && ['name_ru', 'name_hy', 'name_en'].every((c) => c in out && !out[c])) throw new BadRequestException('Name is required');
     return out;
+  }
+
+  /** Blue block of the "Catalog" popup: a chosen product / own text must not be empty. */
+  private checkOffer(v: Record<string, unknown>) {
+    if (v.promo_mode === 'product' && !v.promo_code) throw new BadRequestException('Синий блок меню: выберите товар');
+    if (v.promo_mode === 'text' && !v.promo_ru && !v.promo_hy && !v.promo_en) throw new BadRequestException('Синий блок меню: напишите текст');
   }
 
   /** Parent must exist, not be the category itself or inside it, and keep the tree at most MAX_DEPTH levels deep. */
@@ -244,7 +258,7 @@ export class SiteCategoriesController {
   }
 }
 
-/** Public: the visible tree for the site menus, only categories with products on the site. Compact keys: s slug, n [ru,hy,en], i icon, g [viewBox, svg] of the icon, p promo [ru,hy,en], k product count, c children. */
+/** Public: the visible tree for the site menus, only categories with products on the site. Compact keys: s slug, n [ru,hy,en], i icon, g [viewBox, svg] of the icon, k product count, c children. */
 @Controller('shop')
 export class SiteCategoriesPublicController {
   constructor(@InjectDataSource() private ds: DataSource) {}
@@ -253,18 +267,18 @@ export class SiteCategoriesPublicController {
   @Header('Cache-Control', 'public, max-age=60')
   async tree() {
     const rows: { id: number; parent_id: number | null; slug: string; name_ru: string; name_hy: string; name_en: string;
-      icon: string | null; promo_ru: string | null; promo_hy: string | null; promo_en: string | null; k: number;
+      icon: string | null; k: number;
       vb: string | null; svg: string | null }[] = await this.ds.query(
       `WITH RECURSIVE ${SUBTREE_COUNTS},
          cnt AS (SELECT sub.root, COUNT(DISTINCT x.product_id)::int AS k FROM sub JOIN product_site_categories x ON x.site_category_id = sub.id
            JOIN products p ON p.id = x.product_id AND ${SELLABLE} GROUP BY sub.root)
-       SELECT c.id, parent_id, slug, name_ru, name_hy, name_en, icon, promo_ru, promo_hy, promo_en, i.view_box AS vb, i.body AS svg,
+       SELECT c.id, parent_id, slug, name_ru, name_hy, name_en, icon, i.view_box AS vb, i.body AS svg,
          COALESCE(cnt.k, 0) AS k
        FROM site_categories c LEFT JOIN cnt ON cnt.root = c.id LEFT JOIN site_icons i ON i.key = c.icon AND c.parent_id IS NULL
        WHERE c.is_visible ORDER BY c.sort, c.id`);
     // k = sellable products (same rule as storefront VISIBLE) placed in the category or below it. Categories without any are left out (owner, 2026-12-17): they come
     // back by themselves with the first product; their pages still open by a direct link.
-    type Node = { s: string; n: string[]; i?: string; g?: [string, string]; p?: string[]; k?: number; c?: Node[] };
+    type Node = { s: string; n: string[]; i?: string; g?: [string, string]; k?: number; c?: Node[] };
     const kids = new Map<number | null, typeof rows>();
     for (const r of rows) kids.set(r.parent_id, [...(kids.get(r.parent_id) || []), r]);
     const or = (...v: (string | null)[]) => v.find((x) => x) || '';
@@ -273,7 +287,6 @@ export class SiteCategoriesPublicController {
       if (parent === null) {
         n.i = r.icon || 'pc';
         if (r.svg) n.g = [r.vb || '0 0 24 24', r.svg]; // the site adds it to its sprite when it lacks this symbol
-        if (r.promo_ru || r.promo_hy || r.promo_en) n.p = [or(r.promo_ru, r.promo_en), or(r.promo_hy, r.promo_ru), or(r.promo_en, r.promo_ru)];
       }
       const c = build(r.id);
       if (c.length) n.c = c;

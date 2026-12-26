@@ -10,9 +10,9 @@ import { CONTACTS_DEFAULT, setContacts, type Contacts } from './contacts';
 
 const API = process.env.API_ORIGIN ?? 'https://led.creativeweb.am';
 
-/** Site catalog node from GET /api/shop/categories: s slug, n [ru, hy, en], i icon, g [viewBox, svg], p promo, k count, c children. */
+/** Site catalog node from GET /api/shop/categories: s slug, n [ru, hy, en], i icon, g [viewBox, svg], k count, c children. */
 export interface CatNode {
-  s: string; n: string[]; i?: string; g?: [string, string]; p?: string[]; k?: number; c?: CatNode[];
+  s: string; n: string[]; i?: string; g?: [string, string]; k?: number; c?: CatNode[];
 }
 
 export type StockState = 'in' | 'low' | 'order';
@@ -91,12 +91,16 @@ export const webText = (p: ProductDetail, k: 'desc' | 'title' | 'meta', lang: 'h
 /** GET /api/shop/products/<slug>-<code>; NotFound when unknown or out of stock. */
 export const getProduct = (slug: string) => get<ProductDetail>(`/shop/products/${encodeURIComponent(slug)}`, ['products'], 60);
 
-/** Popup data per section: 3 in-stock products + top brands. One cached call per section. */
+/** Blue block of the popup per section (admin "Категории сайта" → section): a product, or an own text with a link. */
+export interface MenuOffer { kind: 'pick' | 'deal' | 'sale' | 'new' | 'text'; item?: ProductCard; text?: string[]; url?: string }
+export const getMenuOffers = () => get<Record<string, MenuOffer>>('/shop/menu-offers', ['products', 'categories'], 60).catch(() => ({}) as Record<string, MenuOffer>);
+
+/** Popup data per section: 4 in-stock products (3 are shown, one is spare when the blue block has the same product) + top brands. One cached call per section. */
 export async function getMegaExtras(sections: CatNode[]) {
   const out: Record<string, { hot: ProductCard[]; brands: string[] }> = {};
   await Promise.all(sections.map(async (s) => {
     try {
-      const r = await getProducts({ cat: s.s, limit: 3 });
+      const r = await getProducts({ cat: s.s, limit: 4 });
       out[s.s] = { hot: r.items, brands: r.facets.brands.slice(0, 6).map((b) => b.v) };
     } catch {
       out[s.s] = { hot: [], brands: [] };
