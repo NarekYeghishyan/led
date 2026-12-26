@@ -19,7 +19,7 @@ interface Dash {
   customers: Record<'total' | 'new7' | 'newToday' | 'logins24' | 'failed24' | 'adminFailed24', number>;
   staff: { at: string; ok: boolean; ip: string | null; country: string | null; ua: string | null; id: number; name: string | null; email: string }[];
   pay: { review: number; authorized: number };
-  setup: { telegram: boolean; mail: boolean; mailDevLog: boolean; orderEmail: boolean; payment: boolean };
+  setup: { telegram: boolean; mail: boolean; mailDevLog: boolean; orderEmail: boolean; payment: boolean; /** what is wrong with the backups */ backup: string | null };
 }
 
 const RU = {
@@ -30,6 +30,7 @@ const RU = {
   photoReview: 'AI-фото ждут проверки', catReview: 'AI-категории ждут проверки', noPhoto: 'Товары на сайте без фото',
   noCategory: 'Товары на сайте без категории', noPrice: 'В наличии, но нет цены прайса (не на сайте)', notInList: 'В наличии, но «Прайс-лист = Нет» (не на сайте)',
   adminFailed: 'Неудачные входы в админку за 24 ч', setTelegram: 'Telegram-уведомления о заказах не настроены', setMail: 'Почта (SMTP) не настроена — письма не уходят',
+  noBackup: 'Нет свежей резервной копии базы',
   setPay: 'Онлайн-оплата картой выключена (ждём данные ACBA)', setDevLog: 'MAIL_DEV_LOG включён — выключить перед запуском',
   today: 'Сегодня', vsYest: 'вчера', week: '7 дней', vsPrev: 'к прошлой неделе', month: '30 дней', avg: 'средний чек', done: 'выполнено на',
   customers: 'Клиенты', newWeek: 'новых за неделю', logins: 'входили за 24 ч', orders: 'заказов', order: 'заказ',
@@ -47,6 +48,7 @@ const EN: typeof RU = {
   photoReview: 'AI photos to review', catReview: 'AI categories to review', noPhoto: 'Products on the site without a photo',
   noCategory: 'Products on the site without a category', noPrice: 'In stock without a price-list price (not on site)', notInList: 'In stock but "Price list = No" (not on site)',
   adminFailed: 'Failed admin logins in 24 h', setTelegram: 'Telegram order alerts are not set up', setMail: 'E-mail (SMTP) not set up — no e-mails go out',
+  noBackup: 'No fresh backup of the database',
   setPay: 'Online card payment is off (waiting for ACBA)', setDevLog: 'MAIL_DEV_LOG is on — turn off before go-live',
   today: 'Today', vsYest: 'yesterday', week: '7 days', vsPrev: 'vs previous week', month: '30 days', avg: 'average order', done: 'done',
   customers: 'Customers', newWeek: 'new this week', logins: 'logged in, 24 h', orders: 'orders', order: 'order',
@@ -85,6 +87,7 @@ export function DashboardPage() {
     if (o.new) items.push({ n: o.new, label: tx.newOrders, to: '/orders?status=new', tone: 'bad', icon: '🛒', sub: o.newOld ? `${o.newOld} ${tx.newOld}` : undefined });
     if (d.pay.review) items.push({ n: d.pay.review, label: tx.payReview, to: '/orders?status=all', tone: 'bad', icon: '💳' });
     if (d.customers.adminFailed24 >= 3) items.push({ n: d.customers.adminFailed24, label: tx.adminFailed, to: '/staff', tone: 'bad', icon: '🔐' });
+    if (st.backup) items.push({ n: 0, label: tx.noBackup, to: '/backups', tone: 'bad', icon: '💾' });
     if (o.confirmed) items.push({ n: o.confirmed, label: tx.confirmed, to: '/orders?status=confirmed', tone: 'warn', icon: '📦' });
     if (d.pay.authorized) items.push({ n: d.pay.authorized, label: tx.payAuth, to: '/orders?status=all', tone: 'warn', icon: '🔒' });
     if (o.shipped) items.push({ n: o.shipped, label: tx.shipped, to: '/orders?status=shipped', tone: 'info', icon: '🚚' });
@@ -122,7 +125,7 @@ export function DashboardPage() {
               {urgent.map((i) => (
                 <Link key={i.label} to={i.to} className={`db-a db-a-${i.tone}`}>
                   <span className="db-a-ic" aria-hidden="true">{i.icon}</span>
-                  <b className="db-a-n">{num(i.n)}</b>
+                  <b className="db-a-n">{i.n ? num(i.n) : '!'}</b>
                   <span className="db-a-l">{i.label}{i.sub && <small>{i.sub}</small>}</span>
                 </Link>
               ))}

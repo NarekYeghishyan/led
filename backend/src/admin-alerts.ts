@@ -10,6 +10,7 @@
  *    On the first run ever the current list is only recorded (no flood of old products).
  *  - web / admin / sync / db down and back up (2 failed checks in a row; "up" says how long it was down). api_start = API restarted.
  *    API itself down can't be told by the API: deploy/watchdog.sh (cron on the host) sends that with the same token (event api_down).
+ *  - backup: no good copy of the database for more than a day / copies are made again; somebody restored data from a copy (backup.ts).
  *  - disk_low, sync_error (agent reports an error), order_waiting (new order untouched > 1 h), payment_review,
  *    build_hidden (an own "ready build" of the home page is not shown: a part sold out, no replacement, conflict),
  *    org_registered (a dealer or company registered on the site; company name and tax code only, the phone is on the customer card),
@@ -26,6 +27,7 @@ import { agentState } from './sync';
 import { BASE_PRICE } from './price';
 import { PhotoBatchService } from './photo-batch';
 import { ROLE_NAMES, webCheck } from './site-builds';
+import { BackupService } from './backup';
 
 type Chat = { id: string; title: string };
 type Settings = { token?: string; botName?: string; enabled?: boolean; chats?: Chat[]; events?: Record<string, boolean>; dailyAt?: string };
@@ -42,6 +44,7 @@ type State = {
   daily?: string;                     // last summary date (Yerevan)
   down?: Record<string, number>;      // component → down since (ms)
   last?: Record<string, number>;      // event → last sent (ms), for repeat limits
+  restored?: string;                  // time of the last restore already told
 };
 
 /** Event keys, group, default on/off, RU/EN labels for the admin page. */
@@ -58,6 +61,7 @@ export const EVENTS: { key: string; group: string; on: boolean; ru: string; en: 
   { key: 'sync', group: 'system', on: true, ru: 'Синхронизация с Access остановилась (агент молчит 10 мин) / восстановилась', en: 'Access sync stopped (agent silent 10 min) / resumed' },
   { key: 'sync_error', group: 'system', on: true, ru: 'Агент Access сообщает об ошибке', en: 'Access agent reports an error' },
   { key: 'api_start', group: 'system', on: false, ru: 'API перезапущен (обновление или сбой)', en: 'API restarted (deploy or crash)' },
+  { key: 'backup', group: 'system', on: true, ru: 'Резервная копия базы не сделана больше суток / снова делается; данные восстановлены из копии', en: 'No database backup for more than a day / made again; data restored from a backup' },
   { key: 'disk_low', group: 'system', on: true, ru: 'Мало места на диске сервера (< 10 % или < 5 ГБ)', en: 'Low disk space on the server (< 10 % or < 5 GB)' },
   { key: 'order_waiting', group: 'orders', on: true, ru: 'Новый заказ ждёт больше 1 часа (никто не взял)', en: 'New order waiting over 1 hour' },
   { key: 'payment_review', group: 'orders', on: true, ru: 'Онлайн-оплата требует проверки (банк одобрил, но ответ не совпал)', en: 'Online payment needs a check (approved but mismatched)' },
@@ -75,6 +79,14 @@ const dur = (ms: number) => { const m = Math.round(ms / MIN); return m < 60 ? `$
 const ymd = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Yerevan' });
 const hmNow = () => new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Yerevan', hour: '2-digit', minute: '2-digit', hour12: false });
 const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
+const when = (at: string) => new Date(at).toLocaleString('ru-RU', { timeZone: 'Asia/Yerevan', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+/** The usual troubles of the backups in Russian (the admin page has its own: why() in admin/src/backups.tsx). */
+const COPY_WHY: [RegExp, string][] = [
+  [/^.*folder of the copies.*$/, 'папка для копий на сервере недоступна'], [/^.*disk space: ([\d.]+).*$/, 'мало места на сервере: свободно $1 ГБ'],
+  [/^.*no fresh copy.*$/, 'новой копии нет больше суток'], [/^.*not complete.*$/, 'копия получилась неполной'],
+];
+const copyWhy = (e: string) => COPY_WHY.reduce((s, [r, to]) => s.replace(r, to), e);
 
 async function tg<T = unknown>(token: string, method: string, body: Record<string, unknown> = {}): Promise<T> {
   const call = () => fetch(`https://api.telegram.org/bot${token}/${method}`, {
@@ -103,7 +115,7 @@ export class AdminAlertsService implements OnApplicationBootstrap, OnApplication
   private stLoaded = false;
   private started = Date.now();
   lastError: { at: string; message: string } | null = null;
-  constructor(@InjectDataSource() public ds: DataSource, private photos: PhotoBatchService) {}
+  constructor(@InjectDataSource() public ds: DataSource, private photos: PhotoBatchService, private backup: BackupService) {}
 
   onApplicationBootstrap() {
     this.first = setTimeout(() => { void this.tick(true); this.timer = setInterval(() => void this.tick(), MIN); }, 90_000);
@@ -210,6 +222,9 @@ export class AdminAlertsService implements OnApplicationBootstrap, OnApplication
       if (agentState.error && this.due(`sync_error:${agentState.error.slice(0, 60)}`, 6 * 60 * MIN))
         await this.send('sync_error', `⚠️ Агент Access сообщает об ошибке:\n<code>${esc(agentState.error.slice(0, 500))}</code>`, s);
 
+      const copies = await this.backup.state();
+      await this.component('backup', 'Резервное копирование базы', !copies.problem, s, `Последняя хорошая копия: ${copies.at ? when(copies.at) : 'нет'}\nПричина: ${copyWhy(copies.problem || '')}\n${site()}/admin/backups`);
+      await this.restores(s);
       await this.disk(s);
       await this.notReady(s);
       await this.orders(s);
@@ -232,6 +247,18 @@ export class AdminAlertsService implements OnApplicationBootstrap, OnApplication
       if ((free / total < 0.1 || free < 5 * 2 ** 30) && this.due('disk_low', 6 * 60 * MIN))
         await this.send('disk_low', `💾 Мало места на диске сервера: свободно ${(free / 2 ** 30).toFixed(1)} ГБ из ${(total / 2 ** 30).toFixed(0)} ГБ (${Math.round((free / total) * 100)} %).`, s);
     } catch { /* statfs not available */ }
+  }
+
+  /** Data were restored from a copy: told even though somebody pressed the button, because it changes a lot at once. */
+  private async restores(s: Settings) {
+    const all = (await this.backup.restores()).reverse(); // oldest first
+    if (this.st.restored === undefined) { this.st.restored = all.at(-1)?.at ?? ''; return; }
+    const names: Record<string, string> = { catalog: 'каталог', products: 'товары', prices: 'скидки и цены', pages: 'страницы', settings: 'настройки' };
+    for (const e of all.filter((x) => x.at > this.st.restored!)) {
+      const sent = await this.send('backup', `♻️ <b>Данные сайта восстановлены из копии</b> от ${when(e.madeAt)}\nЧто: ${(e.areas || []).map((a) => names[a] || a).join(', ')} · изменений: ${e.changed ?? 0}\nКто: ${esc(e.by || '—')}\nОтменить: <a href="${site()}/admin/backups">Резервные копии</a>`, s);
+      if (!sent && this.on(s, 'backup')) return; // not delivered → tried again next minute
+      this.st.restored = e.at;
+    }
   }
 
   /** In stock but not shown on the site or unfinished. */
@@ -436,13 +463,14 @@ export class AdminAlertsService implements OnApplicationBootstrap, OnApplication
           (SELECT COUNT(*)::int FROM product_ai_categories a JOIN products x ON x.id = a.product_id WHERE a.status = 'pending' AND x.quantity > 0 AND x.deleted_at IS NULL) AS "catRev"
         FROM products p WHERE p.deleted_at IS NULL AND p.is_visible AND NOT p.discontinued`),
     ]);
-    const down = Object.keys(this.st.down || {});
+    const down = Object.keys(this.st.down || {}), copies = await this.backup.state();
     const L = [`📊 <b>Сводка за вчера</b>`, '',
       `🛒 Заказов: <b>${o.n}</b> на ${fmt(o.sum)}${o.cancelled ? ` (отменено ${o.cancelled})` : ''}`,
       `📥 Сейчас: новых ${c.new}, в работе ${c.work}`,
       `👤 Новых регистраций за сутки: ${n.reg}`,
       `🤖 Ждут подтверждения: фото AI ${n.photoRev} · категории AI ${n.catRev}`,
       `📦 В наличии без фото: ${n.noPhoto} · без цены: ${n.noPrice} · без категории: ${n.noCat}`,
+      copies.problem ? '🔴 Нет свежей резервной копии' : copies.at ? `💾 Резервная копия: ${when(copies.at)}` : '💾 Резервной копии ещё нет',
       down.length ? `🔴 Не работает: ${down.join(', ')}` : '🟢 Все системы работают',
       '', `<a href="${site()}/admin/">Открыть админку</a>`];
     await this.send('daily', L.join('\n'), s);

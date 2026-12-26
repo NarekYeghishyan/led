@@ -23,6 +23,7 @@ import { DealPage } from './deal';
 import { CreditPage } from './credit';
 import { ContactsPage } from './contacts';
 import { LoyaltyPage } from './loyalty';
+import { BackupsPage } from './backups';
 import './styles.css';
 
 function Login() {
@@ -76,7 +77,7 @@ function Layout() {
 
   // Close the drawer on navigation; Escape closes it; lock page scroll while open.
   const [tools, setTools] = useState(false);
-  const toolsActive = /^\/(categories|sync|tables|import)(\/|$)/.test(pathname);
+  const toolsActive = /^\/(backups|categories|sync|tables|import)(\/|$)/.test(pathname);
   useEffect(() => { setOpen(false); setTools(false); }, [pathname, search]);
   useEffect(() => {
     if (!tools) return;
@@ -142,6 +143,7 @@ function Layout() {
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
             </button>
             {tools && <div className="tools-pop" role="menu">
+              <NavLink to="/backups">{lang === 'ru' ? 'Резервные копии' : 'Backups'}</NavLink>
               <NavLink to="/categories">{t('nav.categories')}</NavLink>
               <NavLink to="/sync">{t('nav.sync')}</NavLink>
               <NavLink to="/tables">{t('nav.tables')}</NavLink>
@@ -193,6 +195,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="credit" element={<CreditPage />} />
             <Route path="contacts" element={<ContactsPage />} />
             <Route path="loyalty" element={<LoyaltyPage />} />
+            <Route path="backups/:id?" element={<BackupsPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

@@ -273,6 +273,35 @@ cd /opt/led-computers && docker compose run --rm --no-deps -T -e PORT=3001 -e SI
 ```
 It creates test orders in a private API instance (nothing public changes) and deletes them at the end.
 
+## Backups
+
+`backend/src/backup.ts` (+ `backup-files.ts`, `backup-db.ts`, `backup-restore.ts`), admin → ⚙ → **«Резервные копии»** (`/admin/backups`,
+super admin only). Folder on the server: `/root/led-backups` (owner 1000:1000, mode 700), in the api container `/backups`. It holds
+customer data: never copy it to git or a web folder.
+
+- **When:** every night at 03:30 Yerevan time and by the button. A night missed because the server was off is made up for after the start.
+- **What:** the whole database (`pg_dump`, one `.dump` + one `.json` with the description) and the product photos the site uses
+  (`photos/`, each file once). Not in it: `.env`, `egw/` (bank keys), nginx, the mail server.
+- **Checked:** every copy is restored into a temporary database `led_check` and the rows of every table are counted; a copy that fails is deleted.
+- **Kept:** nights 14 days, by hand and "before a restore" 30 days; the last good ones are never deleted. Photos: 45 days after the last copy that used them.
+- **Trouble** (no good copy for 26 hours, folder not there, disk nearly full): admin home page, Telegram alert, daily summary.
+
+**Something was deleted or spoiled in the admin → the button "Restore…".** The copy is opened as `led_restore` next to the live database and
+compared with it; the admin ticks areas (catalog, product photos and texts, discounts, pages, settings), sees what changes and types the password.
+Access data (prices, stock), orders, customers, payments, staff and Telegram never change: the shop goes on after the copy, and the Access agent
+does not send again what it has already sent. First a copy of the present state is made, so a restore can be undone. At the end the API restarts (5–10 s).
+What belongs to which area is listed at the top of `backup-restore.ts`. **A new table, a new site column of `products` or a new setting must be added
+there**; until then the admin page names it under "Для разработчика".
+
+**The database or the whole server is lost → `deploy/restore-full.sh`** (on the server `/opt/led-computers/restore-full.sh`), run as root. It puts
+the whole site back to the moment of the copy, keeps the replaced database as `led_old_<time>` and prints what to do next (send all of Access
+again with `agent.py --full --once`). On a new server first: Docker, `/opt/led-computers` (compose file, `.env`, `egw/`), nginx and the certificate,
+the folder `/root/led-backups` from the old one, `docker compose up -d db`.
+
+The copies are on the same server as the site: they help against mistakes, not against the loss of the server. A second place is still to be chosen.
+
+Tests (own copy of a database, never the live one): `tools/backup-test/`, see its README.
+
 ## Idram (wallet payment)
 
 The payment method of the old led.am, same merchant account. Protocol: `backend/src/idram.ts` (header comment); orders and payments:

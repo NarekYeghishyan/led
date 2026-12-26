@@ -993,3 +993,66 @@ a.db-k:hover { text-decoration: none; border-color: var(--accent); }
 .cu-org p { margin: 0; max-width: 760px; }
 .cu-org > button { flex: none; }
 @media (max-width: 700px) { .cu-org { flex-direction: column; align-items: stretch; } }
+
+/* ---- backups (backups.tsx) ---- */
+.bk-state { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 14px; }
+.bk-state p { margin: 4px 0 0; }
+.bk-state h2 { margin: 0; }
+.bk-ic { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 17px; background: rgba(31,157,85,.14); color: var(--ok); }
+.bk-state.bad { border-color: var(--bad); }
+.bk-state.bad .bk-ic { background: rgba(208,59,59,.14); color: var(--bad); }
+.bk-how { margin-bottom: 14px; }
+.bk-run, .bk-res { margin-bottom: 14px; }
+.bk-res { border-color: var(--ok); }
+.bk-res ul { margin: 6px 0 10px; padding-left: 18px; }
+.bk-run ol { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; }
+.bk-run li { display: flex; gap: 10px; align-items: center; color: var(--muted); }
+.bk-run li::before { content: ""; flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; font-size: 11px; line-height: 1; }
+.bk-run li.ok { color: var(--text); }
+.bk-run li.ok::before { content: "✓"; background: var(--ok); border-color: var(--ok); color: #fff; }
+.bk-run li.now { color: var(--text); font-weight: 600; }
+.bk-run li.now::before { border-color: var(--accent); border-right-color: transparent; animation: bk-spin .9s linear infinite; }
+@keyframes bk-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .bk-run li.now::before { animation-duration: 4s; } }
+.bk-list { margin-bottom: 14px; }
+.bk-list td { white-space: normal; }
+.bk-list td.title { white-space: nowrap; font-weight: 600; }
+.bk-ok { display: block; font-weight: 400; font-size: 12px; color: var(--ok); }
+.bk-by { display: block; }
+.bk-in { margin: -8px 0 14px; }
+.bk-warn { color: var(--warn); }
+.bk-hist ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
+.bk-hist li { display: grid; gap: 2px; padding-left: 12px; border-left: 3px solid var(--ok); overflow-wrap: anywhere; }
+.bk-hist li.failed { border-color: var(--bad); }
+.bk-form { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); max-width: 980px; }
+.bk-form .card p { margin: 6px 0; line-height: 1.5; }
+.bk-areas { display: grid; gap: 10px; margin: 12px 0; }
+.bk-area { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.bk-area.on { border-color: var(--accent); background: var(--tint); }
+.bk-area > label, .bk-exact { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.bk-area.off > label { cursor: default; }
+.bk-area.off b { font-weight: 500; }
+.bk-area label > span, .bk-exact > span { display: grid; gap: 3px; min-width: 0; }
+.bk-area input, .bk-exact input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; padding: 0; }
+.bk-nums { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; }
+.bk-nums .tag { margin-left: 0; font-size: 12px; }
+.bk-area details { margin: 8px 0 0 30px; }
+.bk-area summary { cursor: pointer; color: var(--accent); font-size: 13px; }
+.bk-part h3 { font-size: 13px; margin: 12px 0 4px; }
+.bk-part ul { list-style: none; margin: 0; padding: 0; }
+.bk-part li { display: flex; justify-content: space-between; gap: 6px 14px; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.bk-part li > span { min-width: 0; overflow-wrap: anywhere; }
+.bk-part em { flex: none; font-style: normal; font-size: 12px; color: var(--muted); }
+.bk-part em.back { color: var(--ok); }
+.bk-part em.gone { color: var(--bad); }
+.bk-exact { border-top: 1px solid var(--line); padding-top: 12px; }
+.bk-go { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-top: 10px; }
+.bk-go label { display: grid; gap: 4px; color: var(--muted); flex: 0 1 300px; }
+.bk-go input { font-size: 16px; padding: 8px 10px; }
+.bk-go button { padding: 10px 18px; font-weight: 600; }
+@media (max-width: 600px) {
+  .bk-area details { margin-left: 0; }
+  .bk-part li { flex-direction: column; gap: 1px; }
+  .bk-go label, .bk-go button { flex: 1 1 100%; }
+  .bk-list td.wide button { width: 100%; }
+}

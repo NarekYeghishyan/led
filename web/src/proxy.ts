@@ -14,9 +14,15 @@ const API = process.env.API_ORIGIN ?? 'https://led.creativeweb.am';
 /** old led.am paths: anything under /am, *.html, and /products|/help_up_menu|/users (optionally after /ru or /en) */
 const OLD = /^\/(?:am(?:\/|$)|(?:(?:ru|en)\/)?(?:products|help_up_menu|users)\/)|\.html?$/;
 
+/** The files in web/public itself (its folders img/ and brand-logos/ don't come through here). Any other file name doesn't exist: plain 404.
+ *  Next would take "/foo.png" for the language "foo.png" and answer 500. */
+const FILES = new Set(['/favicon.ico', '/icon-192.png', '/apple-touch-icon.png']);
+
 export async function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
-  if (/\.(ico|png|jpe?g|webp|svg|css|js|txt|xml|map|woff2?)$/i.test(pathname)) return NextResponse.next();
+  if (/\.(ico|png|jpe?g|gif|webp|avif|svg|css|js|txt|xml|map|woff2?)$/i.test(pathname)) {
+    return FILES.has(pathname) ? NextResponse.next() : new NextResponse('Not found', { status: 404, headers: { 'content-type': 'text/plain' } });
+  }
 
   // old site: /am/... is always old (the new site has no /am); /ru|/en only for old-style paths
   if (OLD.test(pathname) && req.headers.get(MARK) !== '1') {

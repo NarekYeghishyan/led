@@ -10,6 +10,7 @@ import { AdminClaims, JwtGuard, requireAdmin } from './auth';
 import { BASE_PRICE, ON_SALE, SELLABLE } from './price';
 import { egwConfig } from './payments';
 import { mailConfigured } from './mailer';
+import { BackupService } from './backup';
 
 const DAY = `(o.ordered_at AT TIME ZONE 'Asia/Yerevan')::date`;
 const TODAY = `(now() AT TIME ZONE 'Asia/Yerevan')::date`;
@@ -18,7 +19,7 @@ const SALE = `o.source = 'site' AND o.status <> 'cancelled'`;
 @Controller('admin/dashboard')
 @UseGuards(JwtGuard)
 export class DashboardController {
-  constructor(@InjectDataSource() private ds: DataSource) {}
+  constructor(@InjectDataSource() private ds: DataSource, private backup: BackupService) {}
 
   @Get()
   async get(@Req() req: { user: AdminClaims }) {
@@ -92,6 +93,7 @@ export class DashboardController {
         mailDevLog: process.env.MAIL_DEV_LOG === '1',
         orderEmail: !!process.env.ORDER_NOTIFY_EMAIL,
         payment: !!egwConfig(),
+        /** what is wrong with the backups, null = nothing */ backup: (await this.backup.state()).problem,
       },
     };
   }

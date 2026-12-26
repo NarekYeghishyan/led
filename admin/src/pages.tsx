@@ -492,6 +492,7 @@ export function SyncPage() {
 // ------------------------------------------------------------------ Change log
 
 const FIELD_LABEL: Record<string, TKey> = {
+  copy: 'f.copy', fields: 'f.fields',
   name: 'col.name', barcode: 'col.barcode', categoryExternalId: 'col.category', brand: 'col.brand',
   unit: 'f.unit', price: 'col.price', currencyExternalId: 'f.currency', quantity: 'col.stock',
   inPriceList: 'f.priceList', discontinued: 'f.discontinued', note: 'f.note', weight: 'f.weight', volume: 'f.volume',
@@ -558,7 +559,7 @@ export function LogsPage() {
                   {r.entity.startsWith('t:')
                     ? <Link to={`/tables/${encodeURIComponent(r.entity.slice(2))}?key=${encodeURIComponent(r.rowKey ?? '')}`}>#{r.rowKey}</Link>
                     : PRODUCT_ENT.has(r.entity) && r.externalId != null
-                      ? <Link to={`/products/code/${r.externalId}`}>#{r.externalId} {r.name}</Link> : `#${r.externalId}`}{' '}
+                      ? <Link to={`/products/code/${r.externalId}`}>#{r.externalId} {r.name}</Link> : r.externalId != null && `#${r.externalId}`}{' '}
                   {PRODUCT_ENT.has(r.entity) && r.externalId != null ? null : isoDate(r.name) ?? r.name}
                 </td>
                 <td data-label={t('logs.changes')} className="wide">

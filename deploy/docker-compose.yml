@@ -93,6 +93,9 @@ services:
     volumes:
       - media:/data/media   # product photos, served at /api/media/
       - ./egw:/run/egw:ro   # bank RSA keys (ACBA)
+      # backups of the database and the photos (backend/src/backup.ts); make the folder first:
+      #   install -d -o 1000 -g 1000 -m 700 /root/led-backups     (Docker would make it for root, and the api could not write)
+      - /root/led-backups:/backups
     ports:
       - "127.0.0.1:5100:3000"
 

@@ -8,7 +8,9 @@ RUN npm run build && npm prune --omit=dev
 
 FROM mirror.gcr.io/library/node:22-alpine
 WORKDIR /app
-ENV NODE_ENV=production PORT=3000
+# pg_dump / pg_restore for the backups (src/backup.ts): the same major version as the db service in deploy/docker-compose.yml
+RUN apk add --no-cache postgresql17-client && /usr/libexec/postgresql17/pg_dump --version && /usr/libexec/postgresql17/pg_restore --version
+ENV NODE_ENV=production PORT=3000 PG_BIN=/usr/libexec/postgresql17
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY package.json ./

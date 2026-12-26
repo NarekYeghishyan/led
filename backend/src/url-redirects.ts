@@ -47,10 +47,11 @@ export async function recordPathChanges(q: Q, before: Awaited<ReturnType<typeof 
     }
     if (to !== oldPath) moves.push([oldPath, to]);
   }
-  for (const [from, to] of moves) {
-    await q.query(`UPDATE url_redirects SET to_path = $2 WHERE to_path = $1`, [from, to]);
+  if (moves.length) { // all at once: in one change an address can pass from one category to another (a restore from a backup does that)
+    const from = moves.map((x) => x[0]), to = moves.map((x) => x[1]);
+    await q.query(`UPDATE url_redirects r SET to_path = m.t FROM unnest($1::text[], $2::text[]) AS m(f, t) WHERE r.to_path = m.f`, [from, to]);
     await q.query(
-      `INSERT INTO url_redirects (from_path, to_path, source, note) VALUES ($1, $2, 'slug', $3)
+      `INSERT INTO url_redirects (from_path, to_path, source, note) SELECT m.f, m.t, 'slug', $3 FROM unnest($1::text[], $2::text[]) AS m(f, t)
        ON CONFLICT (from_path) DO UPDATE SET to_path = EXCLUDED.to_path, source = 'slug', note = EXCLUDED.note`, [from, to, note]);
   }
   const live = [...after.paths.values()];
