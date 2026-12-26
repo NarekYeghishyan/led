@@ -1,6 +1,7 @@
 'use client';
 /**
- * Configurator product picker (replaces the native <select>): button with photo / name / price, a panel with search,
+ * Configurator product picker (replaces the native <select>). Nothing chosen: a field "Select a product". Chosen: a card with the photo, the
+ * WHOLE name, its specs and "Change" — never cut the name, it is what the visitor has chosen. A panel with search,
  * sort, product photos; compatible products on a green background with ✓, incompatible ones on a red-grey background
  * in their own group (hidden behind a "show" line unless the page's "show incompatible" box is on).
  * The panel is rendered into <body> (fixed, placed under / over the button) so row hover effects can't clip it;
@@ -19,11 +20,18 @@ const T: Record<string, [string, string, string]> = {
   nores: ['Ոչինչ չի գտնվել', 'Ничего не найдено', 'Nothing found'], none: ['Հեռացնել ընտրությունը', 'Убрать выбор', 'Clear choice'],
   s0: ['Ըստ կարգի', 'По порядку', 'Default'], s1: ['Էժան', 'Дешевле', 'Cheapest'], s2: ['Թանկ', 'Дороже', 'Priciest'],
   okTag: ['Համատեղելի', 'Подходит', 'Fits'], badTag: ['Չի համապատասխանում', 'Не подходит', "Doesn't fit"], cur: ['Ընտրված', 'Выбрано', 'Selected'],
+  change: ['Փոխել', 'Изменить', 'Change'],
   n: ['ապրանք', 'товаров', 'products'],
 };
 
+/** "Процессор Intel Core i5 (LGA1700, 2.5GHz)" → the name and what stands in the brackets at its end */
+export function splitName(name: string): [string, string] {
+  const m = /^([^(]{6,}?)\s*\((.+)\)\s*$/.exec(name);
+  return m ? [m[1], m[2].replace(/\)\s*\(/g, ', ')] : [name, ''];
+}
+
 type Props = {
-  lang: Lang; label: string; placeholder: string; value: Part | undefined;
+  lang: Lang; label: string; /** marked with * */ must?: boolean; placeholder: string; value: Part | undefined;
   good: Part[]; rest: Part[]; showAll: boolean; disabled?: boolean;
   /** compatibility of the chosen part with the rest of the build: true = no conflicts */
   valueOk: boolean;
@@ -32,7 +40,7 @@ type Props = {
 
 const img = (p: Part) => p.image || `/img/placeholder/${p.section || 'default'}.svg`;
 
-export function PartPicker({ lang, label, placeholder, value, good, rest, showAll, disabled, valueOk, onPick }: Props) {
+export function PartPicker({ lang, label, must, placeholder, value, good, rest, showAll, disabled, valueOk, onPick }: Props) {
   const L = { hy: 0, ru: 1, en: 2 }[lang];
   const tx = (k: string) => (T[k] ?? [k, k, k])[L];
   const [open, setOpen] = useState(false);
@@ -63,7 +71,7 @@ export function PartPicker({ lang, label, placeholder, value, good, rest, showAl
     if (below >= 360 || below >= above) setPos({ left, width, top: b.bottom + 6, max: Math.min(520, below) });
     else setPos({ left, width, bottom: vh - b.top + 6, max: Math.min(520, above) });
   };
-  const show = () => { if (disabled) return; place(); setQ(''); setBad(false); setHi(0); setOpen(true); };
+  const show = () => { if (disabled) return; place(); setQ(''); setBad(false); setHi(value && !q && !sort ? Math.max(0, good.indexOf(value)) : 0); setOpen(true); };
 
   useEffect(() => {
     if (!open) return;
@@ -75,7 +83,7 @@ export function PartPicker({ lang, label, placeholder, value, good, rest, showAl
     return () => { clearTimeout(t); document.removeEventListener('pointerdown', out); window.removeEventListener('resize', re); window.removeEventListener('scroll', re, true); document.body.classList.remove('pp-lock'); };
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setHi(0); }, [q, sort]);
-  useEffect(() => { listEl.current?.querySelector<HTMLElement>(`[data-i="${hi}"]`)?.scrollIntoView({ block: 'nearest' }); }, [hi]);
+  useEffect(() => { listEl.current?.querySelector<HTMLElement>(`[data-i="${hi}"]`)?.scrollIntoView({ block: 'nearest' }); }, [hi, open]);
 
   const pick = (p: Part | null) => { onPick(p); setOpen(false); btn.current?.focus({ preventScroll: true }); };
   const key = (e: React.KeyboardEvent) => {
@@ -95,16 +103,25 @@ export function PartPicker({ lang, label, placeholder, value, good, rest, showAl
     </button>
   );
 
+  const [title, specs] = value ? splitName(value.name) : ['', ''];
   return (
     <>
-      <button type="button" ref={btn} className={`pp-btn${value ? (valueOk ? ' ok' : ' no') : ''}${open ? ' open' : ''}`} disabled={disabled}
-        aria-label={label} aria-haspopup="listbox" aria-expanded={open}
+      <button type="button" ref={btn} className={`${value ? `pp-card${valueOk ? '' : ' no'}` : 'pp-btn'}${open ? ' open' : ''}`} disabled={disabled}
+        aria-label={value ? `${label}: ${value.name}. ${tx('change')}` : label} aria-haspopup="listbox" aria-expanded={open}
         onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={(e) => { if (!open && (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); show(); } }}>
-        {value ? <span className="pp-im"><img src={img(value)} alt="" /></span> : null}
-        <span className="pp-v">{value ? value.name : placeholder}</span>
-        {!value && good.length ? <span className="pp-cnt">{good.length}</span> : null}
-        <svg className="pp-ch" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        {value ? <>
+          <span className="pp-im"><img src={img(value)} alt="" /></span>
+          <span className="pp-ct">
+            <span className="pp-cl1"><span>{label}{must ? <em>{"\u00a0"}*</em> : null}</span><i className={`pp-tag ${valueOk ? 'ok' : 'no'}`}>{valueOk ? '✓' : '×'} {tx(valueOk ? 'okTag' : 'badTag')}</i></span>
+            <span className="pp-ttl">{title}</span>
+            {specs ? <span className="pp-sp">{specs}</span> : null}
+            <span className="pp-chg">{tx('change')}</span>
+          </span>
+        </> : <>
+        <span className="pp-v">{placeholder}</span>
+        {good.length ? <span className="pp-cnt">{good.length}</span> : null}
+        <svg className="pp-ch" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></>}
       </button>
       {open ? createPortal(<>
         <div className="pp-bg" onClick={() => setOpen(false)} />

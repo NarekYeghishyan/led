@@ -27,8 +27,8 @@ export const metadata: Metadata = {
   title: { default: 'LED Computers', template: '%s — LED Computers' },
   // test domain: never indexed (nginx also sends X-Robots-Tag). Remove at go-live (step 11).
   robots: process.env.SITE_INDEX === '1' ? undefined : { index: false, follow: false },
-  // drawn by web/scripts/make_favicon.py
-  icons: { icon: [{ url: '/favicon.ico', sizes: '16x16 32x32 48x48' }, { url: '/icon-192.png', type: 'image/png', sizes: '192x192' }], apple: '/apple-touch-icon.png' },
+  // the logo, made by web/scripts/make_favicon.py; new picture → raise ?v= (also in admin/index.html), browsers keep icons for long
+  icons: { icon: [{ url: '/favicon.ico?v=2', sizes: '16x16 32x32 48x48' }, { url: '/icon-192.png?v=2', type: 'image/png', sizes: '192x192' }], apple: '/apple-touch-icon.png?v=2' },
 };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#0E1A2E' };
 

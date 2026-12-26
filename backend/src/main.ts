@@ -38,7 +38,7 @@ import { DealController } from './deal-admin';
 import { OrderWarrantyService } from './warranty';
 import { CompatAiController, CompatAiService } from './compat-ai';
 import { DiscountsController, DiscountsService } from './discounts';
-import { BackupsController, BackupService } from './backup';
+import { BackupFileController, BackupsController, BackupService } from './backup';
 import { LoyaltyAdminController, LoyaltyPublicController, LoyaltyService } from './loyalty';
 
 for (const name of ['DATABASE_URL', 'JWT_SECRET', 'SYNC_API_KEY']) {
@@ -63,7 +63,7 @@ class HealthController {
     TypeOrmModule.forFeature([AdminUser]),
     JwtModule.register({ secret: process.env.JWT_SECRET, signOptions: { expiresIn: '12h' } }),
   ],
-  controllers: [HealthController, AuthController, SyncController, AdminController, ImportController, CustomersController, ShopController, PhotosController, SiteCategoriesController, SiteCategoriesPublicController, SiteIconsController, ProductCategoriesController, PhotoBatchController, StorefrontController, ProductWebController, SiteBlocksController, SiteBlocksPublicController, HomeBuildsController, OrdersPublicController, OrdersAdminController, StaffController, TelegramController, PaymentsPublicController, PaymentsAdminController, SpecReportController, SpecConfigController, AiTextsController, DiscountsController, CompatAiController, LoyaltyPublicController, LoyaltyAdminController, LoginLogController, DashboardController, AdminAlertsController, DealController, BackupsController],
+  controllers: [HealthController, AuthController, SyncController, AdminController, ImportController, CustomersController, ShopController, PhotosController, SiteCategoriesController, SiteCategoriesPublicController, SiteIconsController, ProductCategoriesController, PhotoBatchController, StorefrontController, ProductWebController, SiteBlocksController, SiteBlocksPublicController, HomeBuildsController, OrdersPublicController, OrdersAdminController, StaffController, TelegramController, PaymentsPublicController, PaymentsAdminController, SpecReportController, SpecConfigController, AiTextsController, DiscountsController, CompatAiController, LoyaltyPublicController, LoyaltyAdminController, LoginLogController, DashboardController, AdminAlertsController, DealController, BackupsController, BackupFileController],
   providers: [OrderWarrantyService, AuthService, SyncService, ApiKeyGuard, JwtGuard, CustomerGuard, ProductCategoriesService, PhotoBatchService, StorefrontController, TelegramService, PaymentService, LogCleanupService, DiscountsService, SeoTextsService, NamesEnService, CompatAiService, LoyaltyService, AdminAlertsService, BackupService],
 })
 class AppModule {}

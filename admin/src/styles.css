@@ -1046,6 +1046,12 @@ a.db-k:hover { text-decoration: none; border-color: var(--accent); }
 .bk-part em.back { color: var(--ok); }
 .bk-part em.gone { color: var(--bad); }
 .bk-exact { border-top: 1px solid var(--line); padding-top: 12px; }
+.bk-btns button { margin: 3px 8px 3px 0; }
+@media (min-width: 1100px) { .bk-list td.bk-btns { white-space: nowrap; } }
+.bk-load { width: min(520px, 100%); display: grid; gap: 12px; }
+.bk-load p { margin: 0; line-height: 1.5; }
+.bk-load .bk-exact { border: 0; padding: 0; }
+.bk-load .bk-go { margin: 0; }
 .bk-go { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-top: 10px; }
 .bk-go label { display: grid; gap: 4px; color: var(--muted); flex: 0 1 300px; }
 .bk-go input { font-size: 16px; padding: 8px 10px; }
@@ -1055,4 +1061,5 @@ a.db-k:hover { text-decoration: none; border-color: var(--accent); }
   .bk-part li { flex-direction: column; gap: 1px; }
   .bk-go label, .bk-go button { flex: 1 1 100%; }
   .bk-list td.wide button { width: 100%; }
+  .bk-btns button { margin: 4px 0; }
 }

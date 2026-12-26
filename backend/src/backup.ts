@@ -8,23 +8,29 @@
  *    can itself be undone. At the end the API restarts (5–10 s): many parts of it keep lists in memory, and a fresh start is the only way to be
  *    sure that none of them goes on with the old ones.
  *  - Trouble (no good copy for more than a day, folder not there) is shown on the page and on the admin home page, and told in Telegram.
+ *  - "Download": one .tar with the database and the photos. The person types their password and gets an address that works for two minutes: the
+ *    browser downloads by itself (hundreds of MB don't fit through fetch) and can't send the admin token. Every download is in the journal.
  * The whole server is lost → deploy/restore-full.sh, see README "Backups".
  */
 import {
   BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpException, HttpStatus, Injectable, Logger,
-  NotFoundException, OnApplicationBootstrap, OnApplicationShutdown, Param, Post, Req, UseGuards,
+  NotFoundException, OnApplicationBootstrap, OnApplicationShutdown, Param, Post, Req, Res, UseGuards,
 } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { InjectDataSource } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
+import type { Request, Response } from 'express';
+import { randomBytes } from 'node:crypto';
 import { stat } from 'node:fs/promises';
 import type { Server } from 'node:http';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import type { DataSource, EntityManager } from 'typeorm';
 import { type AdminClaims, JwtGuard, requireAdmin } from './auth';
 import { checkCopy, CHECK_DB, dropSide, dump, openCopy, RESTORE_DB } from './backup-db';
 import {
   addEvent, archivePhotos, dropLeftovers, dropOld, dropOldPhotos, dropPart, dumpFile, events, findPhotos, finishCopy, folderProblem, freeBytes,
-  KEEP_DAYS, type Kind, listCopies, type Meta, newId, partFile, returnPhotos, saveJob, sha256, takeJob, validId,
+  KEEP_DAYS, type Kind, listCopies, type Meta, newId, partFile, returnPhotos, saveJob, sha256, takeJob, tar, tarItems, tarSize, validId,
 } from './backup-files';
 import { applyCopy, type Area, type AreaKey, AREAS, compare, type Done, newPhotos, notCovered, readSite, type Site, withoutPhotos } from './backup-restore';
 import { DiscountsService } from './discounts';
@@ -148,6 +154,26 @@ export class BackupService implements OnApplicationBootstrap, OnApplicationShutd
   async restores() {
     const made = new Map((await listCopies()).map((m) => [m.id, m.at]));
     return (await events()).filter((e) => e.type === 'restored').map((e) => ({ ...e, madeAt: made.get(e.copy!) ?? e.at }));
+  }
+
+  // ---------------------------------------------------------------- download
+
+  private tickets = new Map<string, { id: string; photos: boolean; until: number }>();
+
+  /** An address for the browser, for two minutes (not for one use only: some phones ask twice). */
+  async ticket(id: string, photos: boolean, by: string) {
+    const m = await this.meta(id);
+    if ((await sha256(dumpFile(id))) !== m.sha256) throw new HttpException('the file of the copy is damaged', HttpStatus.UNPROCESSABLE_ENTITY);
+    const now = Date.now(), key = randomBytes(32).toString('hex'), bytes = tarSize(await tarItems(id, photos));
+    for (const [k, t] of this.tickets) if (t.until < now) this.tickets.delete(k);
+    this.tickets.set(key, { id, photos, until: now + 2 * MIN });
+    await addEvent({ at: new Date(now).toISOString(), type: 'downloaded', copy: id, by, photos });
+    return { key, bytes };
+  }
+  async file(key: string) {
+    const t = this.tickets.get(key);
+    if (!t || t.until < Date.now()) throw new NotFoundException('The link has expired');
+    return { name: `${t.id}${t.photos ? '' : '-db'}.tar`, items: await tarItems(t.id, t.photos) };
   }
 
   // ---------------------------------------------------------------- restore
@@ -282,7 +308,14 @@ export class BackupsController {
     return { ok: true };
   }
 
-  /** A restore changes a lot at once: an admin page left open is not enough, the person types their password again. */
+  @Post(':id/download')
+  async download(@Req() req: R, @Param('id') id: string, @Body() b: { photos?: unknown; password?: unknown }) {
+    requireAdmin(req);
+    await this.checkPassword(req.user, String(b?.password || ''));
+    return this.svc.ticket(id, b?.photos !== false, req.user.email);
+  }
+
+  /** A restore changes a lot at once, a download takes all customers with it: an admin page left open is not enough, the person types their password again. */
   private async checkPassword(user: AdminClaims, password: string) {
     const now = Date.now(), tries = (wrong.get(user.sub) || []).filter((t) => now - t < 15 * MIN);
     if (tries.length >= 5) throw new HttpException('Too many wrong passwords, try again in 15 minutes', HttpStatus.TOO_MANY_REQUESTS);
@@ -290,5 +323,24 @@ export class BackupsController {
     if (u && (await bcrypt.compare(password, u.hash))) { wrong.delete(user.sub); return; }
     wrong.set(user.sub, [...tries, now]);
     throw new ForbiddenException('Wrong password');
+  }
+}
+
+/** No JwtGuard: the address itself is the key (256 random bits, two minutes), given out by POST admin/backups/:id/download. */
+@Controller('admin/backup-file')
+export class BackupFileController {
+  private log = new Logger('Backup');
+  constructor(private svc: BackupService) {}
+
+  @Get(':key')
+  async get(@Param('key') key: string, @Req() req: Request, @Res() res: Response) {
+    const { name, items } = await this.svc.file(key);
+    res.set({
+      'Content-Type': 'application/x-tar', 'Content-Length': String(tarSize(items)), 'Content-Disposition': `attachment; filename="${name}"`,
+      'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'X-Accel-Buffering': 'no', // nginx: don't keep it in a temporary file
+    });
+    if (req.method === 'HEAD') { res.end(); return; }
+    try { await pipeline(Readable.from(tar(items), { objectMode: false }), res); }
+    catch (e) { this.log.warn(`download of ${name} stopped: ${(e as Error).message}`); } // the connection is closed: the browser shows a failed download
   }
 }

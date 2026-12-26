@@ -16,7 +16,7 @@ import { add, toast } from '@/lib/store';
 import { baseMax, check, fits, listKey, maxQty, type ListKey, needWatts, type Part, type Qty, type RowKey, type Sel } from '@/lib/compat';
 import { Icon } from '../Icon';
 import InfoIcon from '../InfoIcon';
-import { PartPicker } from './PartPicker';
+import { PartPicker, splitName } from './PartPicker';
 import { AsmPrint } from './AsmPrint';
 import { ISSUE_TEXT } from '@/lib/compat-text';
 
@@ -121,9 +121,9 @@ export function Assembly({ lang, parts }: { lang: Lang; parts: Record<ListKey, P
                   const good = list.filter((p) => p === x || fits(k, p, sel)), rest = list.filter((p) => !good.includes(p));
                   return (
                     <div key={k} className={`asm-row${x ? ' on' : ''}`}>
-                      <span className="ic"><Icon name={icon} /></span>
-                      <b>{tx(k)}{must(k, r) ? <em>*</em> : null}</b>
-                      <PartPicker lang={lang} label={tx(k)} value={x} good={good} rest={rest} showAll={all} disabled={!list.length}
+                      {x ? null : <><span className="ic"><Icon name={icon} /></span>
+                      <b>{tx(k)}{must(k, r) ? <em>*</em> : null}</b></>}
+                      <PartPicker lang={lang} label={tx(k)} must={must(k, r)} value={x} good={good} rest={rest} showAll={all} disabled={!list.length}
                         placeholder={!list.length ? tx('out') : !good.length ? tx('nofit') : tx('pick')}
                         valueOk={!w.some((i) => i.kind !== 'ask')}
                         onPick={(p) => { const v = { ...st }; if (p) v[k] = { code: p.code, q: 1 }; else delete v[k]; save(v); }} />
@@ -146,7 +146,7 @@ export function Assembly({ lang, parts }: { lang: Lang; parts: Record<ListKey, P
         <aside className="asm-card asm-sum">
           <h3>{tx('sum')}</h3>
           {chosen.length
-            ? <ul>{chosen.map(([k, x, q]) => <li key={k}><span>{tx(k)}{q > 1 ? ` ×${q}` : ''}</span><b>{money(x.price * q)}</b></li>)}</ul>
+            ? <ul>{chosen.map(([k, x, q]) => <li key={k}><span><small>{tx(k)}</small>{splitName(x.name)[0]}{q > 1 ? <strong> ×{q}</strong> : null}</span><b>{money(x.price * q)}</b></li>)}</ul>
             : <p className="asm-note">{tx('empty')}</p>}
           {chosen.length > 1 ? <div className={`asm-ok${bad ? ' bad' : iss.length ? ' ask' : ''}`}>{bad ? `⚠ ${tx('compBad')}` : iss.length ? <><InfoIcon /><span>{tx('compAsk')}</span></> : `✓ ${tx('compOk')}`}</div> : null}
           {goods ? <StatusLine lang={lang} quote={quote} guest={false} /> : null}

@@ -33,9 +33,10 @@ export interface Meta {
   photos: { files: number; /** the site lists them, but the file is nowhere */ missing: number };
 }
 export interface Event {
-  at: string; type: 'failed' | 'restored'; copy: string | null; by: string | null;
+  at: string; type: 'failed' | 'restored' | 'downloaded'; copy: string | null; by: string | null;
   /** failed: making a copy or a restore */ what?: string; error?: string;
   /** restored */ areas?: string[]; exact?: boolean; changed?: number; /** the copy made just before */ undo?: string;
+  /** downloaded */ photos?: boolean;
 }
 
 const ID = /^led-\d{8}-\d{6}-(nightly|manual|before)$/;
@@ -166,6 +167,44 @@ export async function dropOldPhotos(now = Date.now()) {
     }
   }
   return n;
+}
+
+// ------------------------------------------------------------------ download: one .tar, with the names of this folder, so that unpacking it into
+// the folder of the copies is enough for restore-full.sh. Written here and not by `tar`: the size is known before, and the browser shows how much
+// is left and notices a file that was cut off.
+
+export interface TarItem { file: string; name: string; size: number }
+export async function tarItems(id: string, photos: boolean): Promise<TarItem[]> {
+  const out: TarItem[] = [];
+  const add = async (file: string, name: string) => { const s = await stat(file).catch(() => null); if (s?.isFile()) out.push({ file, name, size: s.size }); };
+  await add(metaFile(id), `${id}.json`);
+  await add(dumpFile(id), `${id}.dump`);
+  const root = join(PHOTOS, 'products');
+  if (photos) for (const p of await readdir(root).catch(() => [] as string[])) {
+    for (const f of await readdir(join(root, p)).catch(() => [] as string[])) if (!f.endsWith('.tmp')) await add(join(root, p, f), `photos/products/${p}/${f}`);
+  }
+  return out;
+}
+const BLOCK = 512, padded = (n: number) => Math.ceil(n / BLOCK) * BLOCK;
+export const tarSize = (items: TarItem[]) => items.reduce((n, i) => n + BLOCK + padded(i.size), 2 * BLOCK);
+function tarHead(i: TarItem, time: number) {
+  const h = Buffer.alloc(BLOCK), oct = (n: number, at: number, len: number) => h.write(`${n.toString(8).padStart(len - 1, '0')}\0`, at, 'latin1');
+  if (Buffer.byteLength(i.name) > 100 || i.size >= 8 ** 11) throw new Error(`doesn't fit into a tar file: ${i.name}`);
+  h.write(i.name, 0); oct(0o600, 100, 8); oct(1000, 108, 8); oct(1000, 116, 8); oct(i.size, 124, 12); oct(time, 136, 12);
+  h.write('        ', 148); h.write('0', 156); h.write('ustar\x0000', 257, 'latin1');
+  h.write(`${h.reduce((a, b) => a + b, 0).toString(8).padStart(6, '0')}\0 `, 148, 'latin1');
+  return h;
+}
+export async function* tar(items: TarItem[]): AsyncGenerator<Buffer> {
+  const time = Math.floor(Date.now() / 1000);
+  for (const i of items) {
+    yield tarHead(i, time);
+    let n = 0;
+    if (i.size) for await (const c of createReadStream(i.file, { end: i.size - 1 })) { n += (c as Buffer).length; yield c as Buffer; }
+    if (n !== i.size) throw new Error(`${i.name} changed while it was being read`);
+    if (padded(n) > n) yield Buffer.alloc(padded(n) - n);
+  }
+  yield Buffer.alloc(2 * BLOCK);
 }
 
 // ------------------------------------------------------------------ journal, the restore that waits for the restart

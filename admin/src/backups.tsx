@@ -23,7 +23,7 @@ interface Job {
   type: 'copy' | 'open' | 'restore'; copy: string | null; by: string | null; startedAt: string; step: Step; steps: Step[]; doneAt?: string; error?: string;
   result?: { areas: AreaKey[]; changed: number; slugs: number; photosBack: number; photosLost: number; exact: boolean; undo: string };
 }
-interface Ev { at: string; type: 'failed' | 'restored'; what?: string; copy: string | null; by: string | null; error?: string; areas?: AreaKey[]; changed?: number; undo?: string }
+interface Ev { at: string; type: 'failed' | 'restored' | 'downloaded'; photos?: boolean; what?: string; copy: string | null; by: string | null; error?: string; areas?: AreaKey[]; changed?: number; undo?: string }
 interface Data {
   at: string | null; problem: string | null; nextAt: string; job: Job | null; items: Copy[]; events: Ev[]; keepDays: Record<Copy['kind'], number>;
   disk: { free: number; copies: number } | null; notCovered: string[];
@@ -39,7 +39,12 @@ const TX = {
   onSite: ['товаров на сайте', 'products on the site'], cats: ['категорий', 'categories'], orders: ['заказов', 'orders'], lastOrder: ['последний', 'last'], customers: ['клиентов', 'customers'], photos: ['фото', 'photos'],
   restore: ['Восстановить…', 'Restore…'], checked: ['✓ проверена', '✓ checked'], checkedT: ['Копия восстановлена во временную базу, число строк во всех таблицах совпало', 'The copy was restored into a temporary database and all tables had the right number of rows'],
   noPhotos: ['Фото, которых не было на сервере', 'Photos that were not on the server'],
-  history: ['Восстановления и ошибки', 'Restores and failures'], restored: ['Восстановлено из копии', 'Restored from the copy'], failedCopy: ['Копия не сделана', 'The copy was not made'], failedRestore: ['Восстановление не выполнено, данные не изменены', 'The restore failed, nothing was changed'],
+  load: ['Скачать…', 'Download…'], loadT: ['Скачать копию', 'Download the copy'], loadAll: ['База и фото товаров', 'Database and product photos'], loadAllT: ['полная копия, около 200 МБ и больше', 'the full copy, about 200 MB or more'],
+  loadDb: ['Только база', 'Database only'], loadGo: ['Скачать', 'Download'], close: ['Закрыть', 'Close'], loadStarted: ['Скачивание началось, размер файла', 'The download has started, file size'], loadWatch: ['Ход скачивания показывает браузер.', 'The browser shows the progress.'],
+  loadWarn: ['В файле есть данные клиентов и заказы. Храните его там, куда нет доступа посторонним, и не пересылайте в мессенджерах.', 'The file holds customer data and orders. Keep it where nobody else has access, and don\'t send it through messengers.'],
+  loadUse: ['Файл нужен на случай потери сервера: сайт из него восстанавливает разработчик. Чтобы вернуть удалённое в админке, есть кнопка «Восстановить…».', 'The file is for the loss of the server: the developer restores the site from it. To bring back something deleted in the admin, use "Restore…".'],
+  downloaded: ['Скачана копия', 'Copy downloaded'],
+  history: ['Восстановления, скачивания и ошибки', 'Restores, downloads and failures'], restored: ['Восстановлено из копии', 'Restored from the copy'], failedCopy: ['Копия не сделана', 'The copy was not made'], failedRestore: ['Восстановление не выполнено, данные не изменены', 'The restore failed, nothing was changed'],
   changes: ['изменений', 'changes'], undo: ['Отменить восстановление…', 'Undo the restore…'],
   jobCopy: ['Создаём копию', 'Making a copy'], jobOpen: ['Открываем копию и сравниваем с сайтом', 'Opening the copy and comparing it with the site'], jobRestore: ['Восстанавливаем', 'Restoring'],
   leave: ['Страницу можно закрыть, работа продолжится на сервере.', 'You can close this page, the server goes on with the work.'],
@@ -114,7 +119,7 @@ export function BackupsPage() {
   const { lang } = useI18n(), L: 0 | 1 = lang === 'ru' ? 0 : 1;
   const tx = (k: keyof typeof TX) => TX[k][L];
   const { id } = useParams(), nav = useNavigate();
-  const [d, setD] = useState<Data | null>(null), [err, setErr] = useState(''), [away, setAway] = useState(false);
+  const [d, setD] = useState<Data | null>(null), [err, setErr] = useState(''), [away, setAway] = useState(false), [save, setSave] = useState<Copy | null>(null);
   const running = !!d?.job && !d.job.doneAt;
 
   // asks once a second while the server works (or doesn't answer: it restarts at the end of a restore), else every 20 s
@@ -206,16 +211,19 @@ export function BackupsPage() {
         <td className="wide" data-label={tx('inside')}><Inside c={c} tx={tx} /></td>
         <td data-label={tx('kind')}><span>{tx(c.kind)}{c.by && <small className="muted bk-by">{c.by}</small>}</span></td>
         <td data-label={tx('size')}>{mb(c.bytes, L)}</td>
-        <td className="wide"><button type="button" className="secondary" disabled={running || away} onClick={() => nav(`/backups/${c.id}`)}>{tx('restore')}</button></td>
+        <td className="wide bk-btns"><button type="button" className="secondary" disabled={running || away} onClick={() => nav(`/backups/${c.id}`)}>{tx('restore')}</button>
+          <button type="button" className="secondary" disabled={away} onClick={() => setSave(c)}>{tx('load')}</button></td>
       </tr>)}</tbody>
     </table></div>}
     {!!d.events.length && <section className="card bk-hist"><h2>{tx('history')}</h2><ul>{d.events.slice(0, 10).map((e) => <li key={e.at} className={e.type}>
       <span className="muted">{when(e.at)}{e.by ? ` · ${e.by}` : ''}</span>
       {e.type === 'restored' ? <span>{tx('restored')} ({at(e.copy)}): {areas(e.areas || [])} · {tx('changes')}: {(e.changed || 0).toLocaleString('ru-RU')}{' '}
         {e.undo && d.items.some((x) => x.id === e.undo) && <Link to={`/backups/${e.undo}`}>{tx('undo')}</Link>}</span>
+        : e.type === 'downloaded' ? <span>{tx('downloaded')} ({at(e.copy)}): {tx(e.photos ? 'loadAll' : 'loadDb').toLowerCase()}</span>
         : <span>{tx(e.what === 'restore' ? 'failedRestore' : 'failedCopy')}: {why(e.error || '', L)}</span>}
     </li>)}</ul></section>}
     {!!d.notCovered.length && <p className="muted small">{tx('dev')}: {d.notCovered.join(', ')} (backend/src/backup-restore.ts)</p>}
+    {save && <Download c={save} name={when(save.at)} L={L} tx={tx} onClose={() => { setSave(null); void load(); }} />}
   </>;
 }
 
@@ -224,6 +232,37 @@ function Inside({ c, tx }: { c: Copy; tx: Tx }) {
   const n = (x: number) => x.toLocaleString('ru-RU');
   return <>{n(c.info.onSite)} {tx('onSite')}, {n(c.info.categories)} {tx('cats')}, {n(c.photos.files)} {tx('photos')}, {n(c.info.orders)} {tx('orders')}{c.info.lastOrder && ` (${tx('lastOrder')} ${c.info.lastOrder})`}, {n(c.info.customers)} {tx('customers')}
     {c.photos.missing > 0 && <span className="bk-warn"> · {tx('noPhotos')}: {n(c.photos.missing)}</span>}</>;
+}
+
+/** What to take, the password, then the browser downloads by itself from an address that works for two minutes. */
+function Download({ c, name, L, tx, onClose }: { c: Copy; name: string; L: 0 | 1; tx: Tx; onClose: () => void }) {
+  const [photos, setPhotos] = useState(true), [pass, setPass] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [size, setSize] = useState(0);
+  useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; addEventListener('keydown', f); return () => removeEventListener('keydown', f); });
+  const go = async () => {
+    setBusy(true); setErr('');
+    try {
+      const r = await api<{ key: string; bytes: number }>(`/admin/backups/${c.id}/download`, { method: 'POST', body: JSON.stringify({ photos, password: pass }) });
+      const a = document.createElement('a'); a.href = `/api/admin/backup-file/${r.key}`; a.download = ''; document.body.append(a); a.click(); a.remove();
+      setSize(r.bytes); setPass('');
+    } catch (e) {
+      const s = e instanceof ApiError ? e.status : 0;
+      setErr(s === 403 ? tx('wrong') : s === 429 ? tx('many') : s === 404 ? tx('gone404') : why((e as Error).message, L));
+    }
+    setBusy(false);
+  };
+  return <div className="modal-bg" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <form className="modal card bk-load" role="dialog" aria-modal="true" aria-label={tx('loadT')} onSubmit={(e) => { e.preventDefault(); void go(); }}>
+      <div className="modal-head"><h2>{tx('loadT')} · {name}</h2><button type="button" className="ghost" onClick={onClose}>{tx('close')}</button></div>
+      {size > 0 ? <p role="status"><span className="save-note ok">✓ {tx('loadStarted')} {mb(size, L)}</span><br />{tx('loadWatch')}</p> : <>
+        <label className="bk-exact"><input type="radio" name="what" checked={photos} onChange={() => setPhotos(true)} /><span><b>{tx('loadAll')}</b><small className="muted">{tx('loadAllT')}</small></span></label>
+        <label className="bk-exact"><input type="radio" name="what" checked={!photos} onChange={() => setPhotos(false)} /><span><b>{tx('loadDb')}</b><small className="muted">{mb(c.bytes, L)}</small></span></label>
+        <div className="bk-go"><label>{tx('pass')}<input type="password" autoComplete="current-password" autoFocus value={pass} onChange={(e) => setPass(e.target.value)} /></label>
+          <button type="submit" disabled={busy || !pass}>{tx('loadGo')}</button></div>
+        {err && <div className="error" role="alert">{err}</div>}
+      </>}
+      <p className="bk-warn">{tx('loadWarn')}</p><p className="muted small">{tx('loadUse')}</p>
+    </form>
+  </div>;
 }
 
 /** One opened copy: tick the areas, see the details, password, go. */
@@ -279,7 +318,7 @@ function HowItWorks({ L, keep }: { L: 0 | 1; keep: Data['keepDays'] }) {
     ['Что внутри', 'What is inside', 'Вся база сайта: каталог, тексты, скидки, настройки, клиенты, заказы, копия Access. Фото товаров сохраняются отдельно, поэтому удалённое фото тоже можно вернуть.', 'The whole database of the site: catalog, texts, discounts, settings, customers, orders, the copy of Access. Product photos are saved separately, so a deleted photo can come back too.'],
     ['Что возвращает кнопка', 'What the button brings back', 'Только то, что ведётся на сайте: каталог, фото и тексты товаров, скидки, страницы, настройки. Перед восстановлением видно, что изменится, и можно выбрать только нужное.', 'Only what is kept on the site: the catalog, product photos and texts, discounts, pages, settings. Before the restore you see what will change and choose only what you need.'],
     ['Почему заказы и остатки не меняются', 'Why orders and stock do not change', 'Магазин работает и после копии: заказы, оплаты и клиенты не должны пропасть, а цены и остатки всегда приходят из Access.', 'The shop goes on after the copy: orders, payments and customers must not disappear, and prices and stock always come from Access.'],
-    ['Важно', 'Important', 'Копии лежат на том же сервере, что и сайт. От ошибки в админке они защищают, от потери всего сервера — нет.', 'The copies are on the same server as the site. They protect from a mistake in the admin panel, not from the loss of the whole server.', true],
+    ['Важно', 'Important', 'Копии лежат на том же сервере, что и сайт. От ошибки в админке они защищают, от потери всего сервера — нет. Поэтому время от времени скачивайте свежую копию и храните её в другом надёжном месте.', 'The copies are on the same server as the site. They protect from a mistake in the admin panel, not from the loss of the whole server. So download a fresh copy from time to time and keep it in another safe place.', true],
   ];
   return <details className="hb-how bk-how"><summary>{['Как это работает', 'How it works'][L]}</summary><dl>{T.map((x) => <div key={x[1]} className={x[4] ? 'warn' : ''}><dt>{x[L]}</dt><dd>{x[(L + 2) as 2 | 3]}</dd></div>)}</dl></details>;
 }

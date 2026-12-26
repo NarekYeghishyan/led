@@ -298,7 +298,12 @@ the whole site back to the moment of the copy, keeps the replaced database as `l
 again with `agent.py --full --once`). On a new server first: Docker, `/opt/led-computers` (compose file, `.env`, `egw/`), nginx and the certificate,
 the folder `/root/led-backups` from the old one, `docker compose up -d db`.
 
-The copies are on the same server as the site: they help against mistakes, not against the loss of the server. A second place is still to be chosen.
+**"Download…"** (password again, noted in the history) gives one `.tar`: the `.dump`, its `.json` and, if wanted, the photo archive (all archived photos,
+also those of other copies). To use it on a server: `tar -xf led-….tar -C /root/led-backups && chown -R 1000:1000 /root/led-backups`, then `restore-full.sh`.
+The file holds customer data.
+
+The copies are on the same server as the site: they help against mistakes, not against the loss of the server. A second place is still to be chosen;
+until then a downloaded copy is the only one outside the server.
 
 Tests (own copy of a database, never the live one): `tools/backup-test/`, see its README.
 

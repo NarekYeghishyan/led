@@ -5,6 +5,7 @@ They run the real code (`backend/dist`) on a real local PostgreSQL 17 and never 
 | Script | What | Time |
 |---|---|---|
 | `drive.mjs` | the whole API: copy, a day of changes in the admin, comparison, restore while Access and customers go on, undo, broken files, who may | 1.5 min (5 min with the Access mirror) |
+| `download.mjs` | "Download…": who may, the file is a good `.tar`, all bytes the same (made-up copy, empty database, no pg_dump) | 10 s |
 | `night.mjs` | the night schedule with a clock that is moved: missed nights, retries, old copies, Telegram | 20 s |
 
 ```
