@@ -136,7 +136,7 @@ export function CartPage({ lang }: { lang: Lang }) {
           <button className="sp-b big" onClick={() => openOneClick(v, true)}>{t(lang, 'oneClick')}</button>
           <a className="sp-tel" href={tel(mainPhone())}><Icon name="call" />{show(mainPhone())}</a>
           <div className="sp-safe"><Icon name="sp-shield" />{t(lang, 'safe')}</div>
-          <div className="sp-pay"><span>ArCa</span><span>VISA</span><span>Mastercard</span></div>
+          <div className="sp-pay"><span>ArCa</span><span>VISA</span><span>Mastercard</span><span>Idram</span></div>
         </aside>
       </div>
     </>
