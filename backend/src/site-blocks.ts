@@ -24,7 +24,7 @@ import { cleanLoyalty } from './loyalty';
 
 type Req = { user?: { email?: string } };
 type L3 = Record<'hy' | 'ru' | 'en', string>;
-export const HOME_BLOCKS = ['cfgPromo', 'gaming', 'quick', 'stats', 'trust', 'best', 'build', 'credit', 'b2b', 'brands'] as const;
+export const HOME_BLOCKS = ['cfgPromo', 'gaming', 'deal', 'quick', 'stats', 'trust', 'best', 'build', 'credit', 'b2b', 'brands'] as const;
 const KEYS = ['home', 'info', 'credit', 'loyalty', 'contacts'] as const;
 /** info pages whose texts the admin can edit (the storefront InfoPage keys; login/account pages are forms, not texts) */
 export const INFO_PAGES = ['credit', 'about', 'buy', 'order', 'pay', 'delivery', 'warranty', 'exchange', 'contacts'] as const;

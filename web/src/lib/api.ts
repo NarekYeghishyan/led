@@ -127,6 +127,8 @@ export interface BuildCfg { k: 'office' | 'gamer' | 'pro'; title: L3; gone: 'hid
 export const getHomeBlocks = () => get<HomeBlocks>('/shop/blocks/home', ['blocks'], 60);
 /** Instalment settings (admin "Рассрочка"); the API being unreachable must not break a page → defaults. */
 export const getCredit = (): Promise<Credit> => get<Credit>('/shop/blocks/credit', ['blocks'], 60).catch(() => CREDIT_DEFAULT);
+/** Products of the day for the home page; `next` = sold out for today, when the next one starts. */
+export const getDeal = () => get<{ items: ProductCard[]; next?: string }>('/shop/deal', ['products'], 60);
 export const getByCodes = (codes: number[], full = false) =>
   get<{ items: ProductCard[] }>(`/shop/products/by-ids?codes=${codes.join(',')}${full ? '&full=1' : ''}`, ['products'], 60);
 /** Info page texts edited in the admin "Страницы сайта": { page: { hy|ru|en: { title?, h1?, lead?, html? } } } */

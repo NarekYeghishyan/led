@@ -15,6 +15,7 @@ import { href, money, t, type Lang } from '@/lib/i18n';
 import { add, toast } from '@/lib/store';
 import { baseMax, check, fits, listKey, maxQty, type ListKey, needWatts, type Part, type Qty, type RowKey, type Sel } from '@/lib/compat';
 import { Icon } from '../Icon';
+import InfoIcon from '../InfoIcon';
 import { PartPicker } from './PartPicker';
 import { AsmPrint } from './AsmPrint';
 import { ISSUE_TEXT } from '@/lib/compat-text';
@@ -132,9 +133,9 @@ export function Assembly({ lang, parts }: { lang: Lang; parts: Record<ListKey, P
                       </> : <span>—</span>}</span>
                       <span className="pr">{x ? <a href={href(lang, `/product/${x.slug}`)} style={{ color: 'inherit', textDecoration: 'none' }}>{money(x.price * q)}</a> : money(0)}</span>
                       {x ? <button className="x" aria-label="×" onClick={() => { const v = { ...st }; delete v[k]; save(v); }}>×</button> : <span />}
-                      {k === 'psu' && inCase && !x ? <div className="asm-warn ask">ℹ {tx('incase')}{sel.case?.p ? ` (${sel.case.p} ${tx('w')})` : ''}</div> : null}
-                      {x && q >= left && left < slots ? <div className="asm-warn ask">ℹ {t(lang, 'lastN', { n: x.st! })}</div> : null}
-                      {w.map((i) => <div key={i.key} className={`asm-warn ${i.kind}`}>{i.kind === 'ask' ? 'ℹ' : '⚠'} {tx(i.key)}{i.arg ? ` (${i.arg})` : ''}</div>)}
+                      {k === 'psu' && inCase && !x ? <div className="asm-warn ask"><InfoIcon /> {tx('incase')}{sel.case?.p ? ` (${sel.case.p} ${tx('w')})` : ''}</div> : null}
+                      {x && q >= left && left < slots ? <div className="asm-warn ask"><InfoIcon /> {t(lang, 'lastN', { n: x.st! })}</div> : null}
+                      {w.map((i) => <div key={i.key} className={`asm-warn ${i.kind}`}>{i.kind === 'ask' ? <InfoIcon /> : '⚠'} {tx(i.key)}{i.arg ? ` (${i.arg})` : ''}</div>)}
                     </div>
                   );
                 })}
@@ -147,7 +148,7 @@ export function Assembly({ lang, parts }: { lang: Lang; parts: Record<ListKey, P
           {chosen.length
             ? <ul>{chosen.map(([k, x, q]) => <li key={k}><span>{tx(k)}{q > 1 ? ` ×${q}` : ''}</span><b>{money(x.price * q)}</b></li>)}</ul>
             : <p className="asm-note">{tx('empty')}</p>}
-          {chosen.length > 1 ? <div className={`asm-ok${bad ? ' bad' : iss.length ? ' ask' : ''}`}>{bad ? `⚠ ${tx('compBad')}` : iss.length ? `ℹ ${tx('compAsk')}` : `✓ ${tx('compOk')}`}</div> : null}
+          {chosen.length > 1 ? <div className={`asm-ok${bad ? ' bad' : iss.length ? ' ask' : ''}`}>{bad ? `⚠ ${tx('compBad')}` : iss.length ? <><InfoIcon /><span>{tx('compAsk')}</span></> : `✓ ${tx('compOk')}`}</div> : null}
           {goods ? <StatusLine lang={lang} quote={quote} guest={false} /> : null}
           <div className="asm-tot"><span>{tx('total')}</span><b>{money(goods ? quote?.total ?? goods : 0)}</b></div>
           {goods ? <UsdNote lang={lang} amd={quote?.total ?? goods} /> : null}

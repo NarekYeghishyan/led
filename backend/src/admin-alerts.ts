@@ -36,6 +36,7 @@ type State = {
   orders?: number[]; pays?: number[];
   photoRev?: number[]; catRev?: number[]; // review ids already reported // order ids already reported (waiting / payment review)
   loginId?: number;                   // last login_log id looked at
+  ips?: Record<string, string[]>;     // admin user id → addresses they logged in from (the journal keeps only 10 logins)
   regId?: number;                     // last customers.id looked at (dealer / company registrations)
   builds?: Record<string, number>;    // hidden own build (look + setting + parts) → 0 seen once, 1 reported
   daily?: string;                     // last summary date (Yerevan)
@@ -388,15 +389,21 @@ export class AdminAlertsService implements OnApplicationBootstrap, OnApplication
 
   private async logins(s: Settings) {
     const [{ max }] = await this.ds.query(`SELECT COALESCE(MAX(id), 0)::bigint AS max FROM login_log`);
-    if (this.st.loginId === undefined) { this.st.loginId = Number(max); return; }
-    const rows: { id: string; ok: boolean; ip: string | null; country: string | null; uid: number; name: string; email: string; at: string; known: boolean }[] = await this.ds.query(`
-      SELECT l.id, l.ok, l.ip, l.country, l.subject_id AS uid, u.name, u.email, l.at,
-        EXISTS (SELECT 1 FROM login_log x WHERE x.kind = 'admin' AND x.ok AND x.subject_id = l.subject_id AND x.ip = l.ip AND x.id < l.id) AS known
+    const first = this.st.loginId === undefined;
+    const ips = (this.st.ips ||= Object.fromEntries((await this.ds.query(`SELECT subject_id AS uid, array_agg(DISTINCT ip) AS ips FROM login_log
+      WHERE kind = 'admin' AND ok AND ip IS NOT NULL AND id <= $1 GROUP BY subject_id`, [this.st.loginId ?? max])).map((r: { uid: number; ips: string[] }) => [r.uid, r.ips])));
+    if (first) { this.st.loginId = Number(max); return; }
+    const rows: { id: string; ok: boolean; ip: string | null; country: string | null; uid: number; name: string; email: string; at: string }[] = await this.ds.query(`
+      SELECT l.id, l.ok, l.ip, l.country, l.subject_id AS uid, u.name, u.email, l.at
       FROM login_log l JOIN admin_users u ON u.id = l.subject_id
       WHERE l.kind = 'admin' AND l.id > $1 ORDER BY l.id`, [this.st.loginId]);
     this.st.loginId = Number(max);
-    for (const r of rows.filter((x) => x.ok && !x.known && x.ip))
-      await this.send('admin_login_new_ip', `🔐 Вход в админку с нового IP: <b>${esc(r.name || r.email)}</b> (${esc(r.email)})\nIP ${esc(r.ip)}${r.country ? ` · ${esc(r.country)}` : ''}\nЕсли это не вы — смените пароль в «Сотрудники».`, s);
+    for (const r of rows) {
+      if (!r.ok || !r.ip) continue;
+      const known = (ips[r.uid] ||= []), was = known.includes(r.ip);
+      ips[r.uid] = [...known.filter((x) => x !== r.ip), r.ip].slice(-100);
+      if (!was) await this.send('admin_login_new_ip', `🔐 Вход в админку с нового IP: <b>${esc(r.name || r.email)}</b> (${esc(r.email)})\nIP ${esc(r.ip)}${r.country ? ` · ${esc(r.country)}` : ''}\nЕсли это не вы — смените пароль в «Сотрудники».`, s);
+    }
     const [{ n }] = await this.ds.query(`SELECT COUNT(*)::int AS n FROM login_log WHERE kind = 'admin' AND NOT ok AND at > now() - interval '15 minutes'`);
     if (n >= 5 && this.on(s, 'admin_login_failed') && this.due('admin_login_failed', 60 * MIN)) {
       const who: { email: string; c: number; ips: string }[] = await this.ds.query(`

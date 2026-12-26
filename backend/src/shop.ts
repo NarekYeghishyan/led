@@ -19,6 +19,7 @@ import { mailConfigured, sendResetCode, smsConfigured } from './mailer';
 import { clientIp, recordLogin } from './login-record';
 import { addMonths } from './warranty';
 import { SELLABLE } from './price';
+import { itemNames } from './item-names';
 
 export const COOKIE = 'led_s';
 export const COOKIE_PATH = '/api/shop';
@@ -380,7 +381,7 @@ export class ShopController {
              to_char((CASE WHEN o.source = 'site' THEN (SELECT MAX(e.at) FROM customer_order_events e WHERE e.order_id = o.id AND e.status = 'done' AND o.status = 'done')
                ELSE o.ordered_at END) AT TIME ZONE 'Asia/Yerevan', 'YYYY-MM-DD') AS "warrantyFrom",
              COALESCE((SELECT json_agg(json_build_object('article', i.article, 'name', COALESCE(i.name, p.name), 'price', i.price::float,
-               'qty', i.qty, 'total', i.total::float, 'code', p.external_id, 'onSale', COALESCE((${SELLABLE}), false),
+               'qty', i.qty, 'total', i.total::float, 'code', p.external_id, ${itemNames('i.product_external_id')}, 'onSale', COALESCE((${SELLABLE}), false),
                'months', i.warranty) ORDER BY i.id)
                FROM customer_order_items i LEFT JOIN products p ON p.external_id = i.product_external_id WHERE i.order_id = o.id), '[]') AS items
       FROM customer_orders o WHERE o.customer_id = $1 ORDER BY o.ordered_at DESC NULLS LAST, o.id DESC`, [req.customerId]);

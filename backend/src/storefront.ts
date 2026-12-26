@@ -438,6 +438,17 @@ export class StorefrontController {
     }));
   }
 
+  /** GET /api/shop/deal → products of the day for the home page (max 10, each with `deal` = its end); sold out for today → { items: [], next };
+   *  switched off → { items: [] }. */
+  @Get('deal')
+  @Header('Cache-Control', 'no-store')
+  async deal() {
+    const d = await dealsNow(this.ds);
+    if (d) return { items: await this.cards([...d.ids].slice(0, 10)) };
+    const next = await dealOver(this.ds, null);
+    return { items: [], ...(next ? { next } : {}) };
+  }
+
   // ---------------------------------------------------------------- cart / favourites re-check
 
   /** GET /api/shop/products/by-ids?codes=17053,15221[&full=1] (Access codes, max 100) → current card data; sold-out/hidden ones listed in `gone`. */

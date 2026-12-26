@@ -19,7 +19,7 @@ import { phoneText, phoneValid } from '@/lib/phone';
 import { TelInput } from '@/components/PhoneMask';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { href, money, t, type Lang } from '@/lib/i18n';
+import { href, money, swapPage, t, type Lang } from '@/lib/i18n';
 import { applyStock, codeOf, get, maxOf, set, type StockAnswer, type StoreItem } from '@/lib/store';
 import { api, ApiError, regionName, REGIONS } from '@/lib/auth';
 import { pageUrl } from '@/lib/pages';
@@ -204,7 +204,7 @@ function goPay(p: PayForm, back?: { lang: Lang; n: string; k: string }) {
 }
 async function sendOrder(body: Record<string, unknown>) {
   try {
-    return await api<{ number: string; total: number; items: { code: number; name: string; price: number; qty: number }[]; k?: string; payment?: PayForm | null }>('/orders', { method: 'POST', body });
+    return swapPage(await api<{ number: string; total: number; items: { code: number; name: string; price: number; qty: number }[]; k?: string; payment?: PayForm | null }>('/orders', { method: 'POST', body }));
   } catch (e) {
     const a = stockAnswer(e);
     if (a) set('cart', applyStock(get('cart'), a)); // sold out → out of the cart, too many → what is left
@@ -584,7 +584,7 @@ export function PayResult({ lang }: { lang: Lang }) {
       try {
         const r = await api<PayState>(`/pay/status?n=${encodeURIComponent(n)}&k=${encodeURIComponent(k)}`);
         if (stop) return;
-        setD(r);
+        setD(swapPage(r));
         if (r.payStatus === 'pending' && r.tried && !fail && ++tries < 8) { setState('wait'); t = setTimeout(load, 2500); return; }
         setState('');
         if (r.payStatus !== 'pending' && r.payStatus !== 'failed') try { sessionStorage.removeItem('led-pay'); } catch { /* */ }
@@ -691,7 +691,7 @@ export function TrackOrder({ lang }: { lang: Lang }) {
     setState('load'); setO(null);
     try {
       const r = await api<Tracked>(`/orders/track?n=${encodeURIComponent(num)}&phone=${encodeURIComponent(phone)}`);
-      setO(r); setState('');
+      setO(swapPage(r)); setState('');
       history.replaceState(null, '', `?n=${r.number}`);
     } catch (e) { setState(e instanceof ApiError && (e.status === 404 || e.status === 400) ? 'nf' : 'err'); }
   };

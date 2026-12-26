@@ -30,6 +30,7 @@ import { fail, ip, limit, orderAccess, otherPhone, sessionOf } from './shop';
 import { parsePhone, phoneKeySql } from './phone';
 import { StorefrontController } from './storefront';
 import { sendMail } from './mailer';
+import { itemNames } from './item-names';
 import { TelegramService } from './telegram';
 import { NET_PAY, PaymentService, payable, payReady } from './payments';
 import { LoyaltyService } from './loyalty';
@@ -174,7 +175,9 @@ export class OrdersPublicController {
     void this.tg.orderCreated(orderId); // Telegram alert, never fails the order
     // online / idram: the form for the bank's card page or Idram; if that fails now, the order stays and can be paid from the result page
     const payment = NET_PAY.includes(pay) ? await this.pay.start(orderId, req, b?.browser).catch(() => null) : undefined;
-    return { number, total, saved, status, items: lines.map((x) => ({ code: x.code, name: x.name, price: x.price, qty: x.qty, was: x.was })),
+    const names = new Map((await this.ds.query(`SELECT c AS code, json_build_object(${itemNames('c')}) AS n FROM unnest($1::int[]) c`, [lines.map((x) => x.code)])
+      .catch(() => [])).map((r: { code: number; n: object }) => [r.code, r.n]));
+    return { number, total, saved, status, items: lines.map((x) => ({ code: x.code, name: x.name, ...(names.get(x.code) || {}), price: x.price, qty: x.qty, was: x.was })),
       ...(NET_PAY.includes(pay) ? { k: PaymentService.key(number), payment } : {}) };
   }
 
@@ -202,7 +205,7 @@ export class OrdersPublicController {
     const [o] = await this.ds.query(`
       SELECT o.id, o.number, o.status, o.ordered_at AS "orderedAt", o.updated_at AS "updatedAt", o.kind, o.delivery, o.payment_type AS pay, o.pay_status AS "payStatus",
              o.delivery_day AS "day", o.delivery_slot AS slot, o.total::float AS total, o.contact_phone AS phone, o.customer_id AS "customerId", c.phone AS "accountPhone",
-             COALESCE((SELECT json_agg(json_build_object('code', i.product_external_id, 'name', i.name, 'price', i.price::float, 'qty', i.qty) ORDER BY i.id)
+             COALESCE((SELECT json_agg(json_build_object('code', i.product_external_id, 'name', i.name, ${itemNames('i.product_external_id')}, 'price', i.price::float, 'qty', i.qty) ORDER BY i.id)
                FROM customer_order_items i WHERE i.order_id = o.id), '[]') AS items,
              COALESCE((SELECT json_agg(json_build_object('status', e.status, 'at', e.at) ORDER BY e.at) FROM customer_order_events e WHERE e.order_id = o.id), '[]') AS history
       FROM customer_orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE o.source = 'site' AND o.number = $1`, [num]);

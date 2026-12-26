@@ -1,5 +1,5 @@
 /**
- * Login journal of a customer or a staff member: a button + a window with the last 6 months (at least the last 10 logins).
+ * Login journal of a customer or a staff member: a button + a window with the last 10 logins and the last 10 wrong passwords.
  * Data: GET /api/admin/login-log/:kind/:id (backend/src/login-log.ts).
  */
 import { useEffect, useState } from 'react';
@@ -7,21 +7,21 @@ import { api } from './api';
 import { useI18n } from './i18n';
 
 interface Row { id: string; at: string; ok: boolean; method: string | null; ip: string | null; country: string | null; ua: string | null; remember: boolean | null }
-interface Data { items: Row[]; stats: { ok: number; failed: number; ips: number } }
+interface Data { items: Row[] }
 
 const TX = {
   ru: {
     btn: 'Входы', title: 'Входы', of: 'Журнал входов', loading: 'Загрузка…', none: 'Входов пока нет. Журнал ведётся с 18.12.2026.',
     ok: 'Вход', fail: 'Неверный пароль', password: 'пароль', register: 'регистрация', reset: 'восстановление пароля',
     when: 'Когда', device: 'Устройство', where: 'IP / страна', how: 'Как', remember: 'запомнить', session: 'до закрытия браузера',
-    stats: '{ok} входов и {failed} неудачных попыток за 6 месяцев, IP-адресов: {ips}', keep: 'Хранится 6 месяцев (последние 10 входов — всегда).',
+    keep: 'Хранятся только последние 10 входов и последние 10 попыток с неверным паролем.',
     phone: 'телефон', tablet: 'планшет', pc: 'компьютер',
   },
   en: {
     btn: 'Logins', title: 'Logins', of: 'Login journal', loading: 'Loading…', none: 'No logins yet. The journal starts on 18.12.2026.',
     ok: 'Login', fail: 'Wrong password', password: 'password', register: 'registration', reset: 'password reset',
     when: 'When', device: 'Device', where: 'IP / country', how: 'How', remember: 'remember', session: 'until browser closes',
-    stats: '{ok} logins and {failed} failed tries in 6 months, IP addresses: {ips}', keep: 'Kept for 6 months (the last 10 logins always).',
+    keep: 'Only the last 10 logins and the last 10 wrong passwords are kept.',
     phone: 'phone', tablet: 'tablet', pc: 'computer',
   },
 };
@@ -67,7 +67,6 @@ function LoginLogModal({ kind, id, name, onClose }: { kind: 'customer' | 'admin'
     return () => document.removeEventListener('keydown', k);
   }, [onClose]);
   const when = (s: string) => new Date(s).toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-GB', { timeZone: 'Asia/Yerevan', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-  const fill = (s: string, v: Record<string, number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ''));
   return (
     <div className="modal-bg" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal card ll" role="dialog" aria-modal="true" aria-label={tx.of}>
@@ -79,7 +78,6 @@ function LoginLogModal({ kind, id, name, onClose }: { kind: 'customer' | 'admin'
         {!d && !err && <p className="muted">{tx.loading}</p>}
         {d && !d.items.length && <p className="muted">{tx.none}</p>}
         {d && !!d.items.length && <>
-          <p className="muted small">{fill(tx.stats, d.stats)}</p>
           <ul className="ll-list">
             {d.items.map((r) => (
               <li key={r.id} className={r.ok ? '' : 'bad'}>

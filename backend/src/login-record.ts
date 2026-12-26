@@ -37,10 +37,13 @@ export async function recordLogin(ds: DataSource, kind: LoginKind, id: number, r
   } catch { /* ignore */ }
 }
 
-/** Deletes rows older than 6 months that are not among the last 10 of their person. */
+/** Each person's last logins, and separately their last wrong passwords, that are kept (owner, 2026-12-26). */
+export const KEEP_LOGINS = 10;
+/** Deletes everything beyond the last 10 of each person and whatever is older than 6 months. The last 24 hours stay: the dashboard and the
+ *  "many wrong passwords" alert count them. */
 export async function cleanupLoginLog(ds: DataSource) {
-  const r = await ds.query(`DELETE FROM login_log l WHERE l.at < now() - interval '6 months'
-    AND l.id NOT IN (SELECT id FROM (SELECT id, row_number() OVER (PARTITION BY kind, subject_id ORDER BY at DESC) n FROM login_log) x WHERE n <= 10)`);
+  const r = await ds.query(`DELETE FROM login_log l USING (SELECT id, row_number() OVER (PARTITION BY kind, subject_id, ok ORDER BY at DESC, id DESC) n FROM login_log) x
+    WHERE x.id = l.id AND (l.at < now() - interval '6 months' OR (x.n > ${KEEP_LOGINS} AND l.at < now() - interval '24 hours'))`);
   return Array.isArray(r) ? Number(r[1] ?? 0) : 0;
 }
 

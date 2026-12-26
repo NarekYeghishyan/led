@@ -130,16 +130,16 @@ async function ensure(ds: DataSource): Promise<{ id: number; price: number }[]> 
 /** For the storefront: the deals really in force now (their price is on the product) and their end. */
 export async function dealsNow(ds: DataSource): Promise<{ ids: Set<number>; until: string } | null> {
   const r: { id: number; until: string }[] = await ds.query(`SELECT x.product_id AS id, ((x.day + 1)::timestamp AT TIME ZONE 'Asia/Yerevan') AS until
-    FROM deals x JOIN products p ON p.id = x.product_id WHERE x.active AND x.day = ${TODAY} AND ${SPECIAL_ON} AND p.special_now = x.price`);
+    FROM deals x JOIN products p ON p.id = x.product_id WHERE x.active AND x.day = ${TODAY} AND ${SPECIAL_ON} AND p.special_now = x.price AND ${SELLABLE} ORDER BY x.id`);
   return r.length ? { ids: new Set(r.map((x) => x.id)), until: new Date(r[0].until).toISOString() } : null;
 }
 
-/** A random deal of these categories that is over for today (sold out in Access) → when the next one starts; else null. */
-export async function dealOver(ds: DataSource, catIds: number[]): Promise<string | null> {
+/** A random deal of these categories (null = any) that is over for today (sold out in Access) → when the next one starts; else null. */
+export async function dealOver(ds: DataSource, catIds: number[] | null): Promise<string | null> {
   const s = await settingsOf(ds);
   if (!s.on || s.mode === 'item') return null; // one fixed product: nothing else comes at midnight
   const [r] = await ds.query(`SELECT ((x.day + 1)::timestamp AT TIME ZONE 'Asia/Yerevan') AS until FROM deals x JOIN products p ON p.id = x.product_id
     WHERE x.active AND x.day = ${TODAY} AND NOT (${SELLABLE})
-      AND EXISTS (SELECT 1 FROM product_site_categories y WHERE y.product_id = p.id AND y.site_category_id = ANY($1::int[])) LIMIT 1`, [catIds]);
+      AND ($1::int[] IS NULL OR EXISTS (SELECT 1 FROM product_site_categories y WHERE y.product_id = p.id AND y.site_category_id = ANY($1::int[]))) LIMIT 1`, [catIds]);
   return r ? new Date(r.until).toISOString() : null;
 }

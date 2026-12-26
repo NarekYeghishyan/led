@@ -9,7 +9,7 @@ import { AccountLoyalty } from './Loyalty';
 import { phoneText, phoneValid } from '@/lib/phone';
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { href, warrantyText, type Lang } from '@/lib/i18n';
+import { href, swapPage, warrantyText, type Lang } from '@/lib/i18n';
 import { api, ApiError, cache, errHtml, logout, regionName, REGIONS, type Address, type Me } from '@/lib/auth';
 import { get, type StoreKey } from '@/lib/store';
 import CloseIcon from '../CloseIcon';
@@ -42,7 +42,7 @@ const T = {
   gate: ['Войдите в аккаунт', 'Մուտք գործեք', 'Please log in'], gated: ['Личный кабинет доступен после входа.', 'Անձնական էջը հասանելի է մուտք գործելուց հետո։', 'Your account is available after you log in.'],
   login: ['Войти', 'Մուտք', 'Log in'], reg: ['Регистрация', 'Գրանցում', 'Register'], load: ['Загрузка…', 'Բեռնվում է…', 'Loading…'],
   imp: ['Вы вошли как этот покупатель (администратор)', 'Դուք մուտք եք գործել որպես այս հաճախորդը (ադմինիստրատոր)', 'You are viewing as this customer (admin)'], impX: ['Выйти', 'Դուրս գալ', 'Exit'],
-  since: ['Клиент с', 'Հաճախորդ է՝', 'Customer since'], pick: ['Самовывоз', 'Ինքնատարում', 'Pick-up'], cour: ['Доставка', 'Առաքում', 'Courier'], ship: ['доставка', 'առաքում', 'delivery'],
+  since: ['Клиент с', 'Հաճախորդ է՝', 'Customer since'], pick: ['Самовывоз', 'Ինքնատարում', 'Pick-up'], cour: ['Доставка', 'Առաքում', 'Courier'], ship: ['Доставка', 'Առաքում', 'Delivery'],
   warOk: ['Гарантия до', 'Երաշխիք մինչև', 'Warranty until'], warEnd: ['Гарантия закончилась', 'Երաշխիքն ավարտվել է՝', 'Warranty ended'],
   war: ['Гарантия', 'Երաշխիք՝', 'Warranty'], warRcv: ['с даты получения', 'ստանալու օրվանից', 'from the day of receipt'],
   noSale: ['Сейчас нет в продаже', 'Այժմ վաճառքում չէ', 'Not on sale now'],
@@ -99,7 +99,7 @@ export function Account({ lang }: { lang: Lang }) {
     (async () => {
       try {
         const me = await api<Me>('/me'); cache(me); setU(me); setState('ok');
-        setOrders(await api<ApiOrder[]>('/me/orders'));
+        setOrders(swapPage(await api<ApiOrder[]>('/me/orders')));
       } catch (e) { setState(e instanceof ApiError && e.status === 401 ? 'gate' : 'err'); }
     })();
     return () => { removeEventListener('led:store', c); removeEventListener('hashchange', hc); };

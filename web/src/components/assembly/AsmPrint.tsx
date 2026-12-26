@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { money, type Lang } from '@/lib/i18n';
 import type { Part, RowKey } from '@/lib/compat';
+import InfoIcon from '../InfoIcon';
 import { addr, hours, mainPhones, show } from '@/lib/contacts';
 
 const T: Record<string, [string, string, string]> = {
@@ -50,7 +51,7 @@ export function AsmPrint({ lang, rows, total, need, status, issues, label }: {
   const num = `PC-${String(now.getFullYear()).slice(2)}${d2(now.getMonth() + 1)}${d2(now.getDate())}-${d2(now.getHours())}${d2(now.getMinutes())}`;
   const qty = rows.reduce((a, r) => a + r[2], 0);
   const img = (p: Part) => p.image || `/img/placeholder/${p.section || 'default'}.svg`;
-  const STATUS = { ok: ['✓', 'ok'], ask: ['ℹ', 'ask'], bad: ['⚠', 'bad'] }[status];
+  const STATUS = { ok: ['✓', 'ok'], ask: [<InfoIcon key="i" />, 'ask'], bad: ['⚠', 'bad'] }[status];
 
   return createPortal(
     <div className="ap-doc" aria-hidden="true">
@@ -93,7 +94,7 @@ export function AsmPrint({ lang, rows, total, need, status, issues, label }: {
         <div className="ap-info">
           <div className={`ap-st ${STATUS[1]}`}><b>{STATUS[0]} {tx('comp')}:</b> <span>{statusTextOf(status, L)}</span></div>
           {need ? <p className="ap-psu">{tx('psu')}: <b>{need} W</b></p> : null}
-          {issues.length ? <ul className="ap-iss">{issues.map((x, i) => <li key={i} className={x.kind}>{x.kind === 'ask' ? 'ℹ' : '⚠'} {x.text}</li>)}</ul> : null}
+          {issues.length ? <ul className="ap-iss">{issues.map((x, i) => <li key={i} className={x.kind}>{x.kind === 'ask' ? <InfoIcon /> : '⚠'} {x.text}</li>)}</ul> : null}
         </div>
         <table className="ap-sum">
           <tbody>

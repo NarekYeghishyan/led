@@ -1,19 +1,20 @@
 /**
  * Home page: / (hy), /ru, /en — layout and look of Design/site/index.html (styles/home.css + site.css), real data only:
  * - Slider: one in-stock product with a photo from each catalog section (the API's default order puts photos first).
- * - Quick links: gaming PCs, network equipment, new arrivals; stats = real counts (in stock, brands, categories).
+ * - Product of the day (home/DealOfDay.tsx, only when it is on), quick links: gaming PCs, new arrivals; stats = real counts (in stock, brands, categories).
  * - "Best offers": New (newest Access codes) + a tab per section. No invented discounts, old prices or monthly payments.
  * - Brands: the brands with most products in stock, template logos where they exist (components/home/art.ts).
  * Old /?lang=ru links → 301 /ru (web/src/proxy.ts).
  */
 import { intl, mainPhone } from '@/lib/contacts';
 import type { Metadata } from 'next';
-import { getContacts, getByCodes, getCategories, getCredit, getHomeBlocks, getProducts, type HomeBlocks, type CatNode, type ProductCard as Card, type ProductList } from '@/lib/api';
+import { getContacts, getByCodes, getCategories, getCredit, getDeal, getHomeBlocks, getProducts, type HomeBlocks, type CatNode, type ProductCard as Card, type ProductList } from '@/lib/api';
 import { href, pick, t, type Lang, productsWord } from '@/lib/i18n';
 import { ProductCard, splitName } from '@/components/ProductCard';
 import { Icon } from '@/components/Icon';
 import { pageUrl } from '@/lib/pages';
 import { BestTabs, CreditCalc, TopBuilds, GamingCard, HeroSlider, type Slide } from '@/components/home/HomeClient';
+import { DealOfDay, type DealItem } from '@/components/home/DealOfDay';
 import { IMG_LOGOS } from '@/components/brand/BrandLogo';
 import { BRAND_LOGOS, CHAIN, QK_NEW, QK_SALE } from '@/components/home/art';
 import { getBuilds } from '@/lib/builds';
@@ -56,7 +57,7 @@ const countLeaves = (n: CatNode[]): number => n.reduce((s, c) => s + (c.c?.lengt
 
 export default async function Home({ params }: P) {
   const lang = (await params).lang as Lang;
-  const [{ cats, all, fresh, bySection, blocks, manual }, credit] = await Promise.all([load(), getCredit(), getContacts()]);
+  const [{ cats, all, fresh, bySection, blocks, manual }, credit, deal] = await Promise.all([load(), getCredit(), safe(getDeal(), { items: [] as Card[], next: undefined }), getContacts()]);
   const builds = await getBuilds(blocks?.builds).catch(() => []);
   const url = (p: Card) => href(lang, `/product/${p.slug}`);
   const img = (p: Card) => p.image || `/img/placeholder/${p.section || 'default'}.svg`;
@@ -82,9 +83,10 @@ export default async function Home({ params }: P) {
     return node;
   };
   const gaming = find(['computers', 'gaming']);
-  const net = cats.find((c) => c.s === 'network-equipment');
-  const netI = cats.findIndex((c) => c.s === 'network-equipment');
-  const netBrands = netI >= 0 ? bySection[netI].facets.brands.slice(0, 3).map((b) => b.v).join(' · ') : '';
+  // product(s) of the day: on the left of the quick links; sold out for today → when the next one starts; switched off → nothing
+  const deals: DealItem[] = deal.items.flatMap((p) => (p.deal ? [{ code: p.code, ...splitName(p.name), img: img(p), url: url(p), price: p.price, old: p.oldPrice ?? null, qty: p.stock.qty, until: p.deal }] : []));
+  const dealOn = show('deal') && (deals.length > 0 || !!deal.next);
+  const quickN = !show('quick') ? 0 : blocks?.quick.mode === 'manual' && blocks.quick.items.length ? blocks.quick.items.length : gaming ? 2 : 1;
   const brands = all.facets.brands.filter((b) => b.v !== 'LED Computers').slice(0, 12); // own builds are not a partner brand (owner)
 
   // "Best offers" tabs: the admin's order ('new' + section slugs), else New + every section
@@ -103,19 +105,21 @@ export default async function Home({ params }: P) {
         <HeroSlider lang={lang} slides={slides} />
         <div className="hside">
       {show('cfgPromo') ? (<>
-          <div className="promo b">
+          <a className="promo b" href={href(lang, '/assembly')}>
             <div className="ic"><Icon name="cpu" /></div>
             <span style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: CHAIN }} />
             <small>{t(lang, 'cfgSmall')}</small><h3>{t(lang, 'cfgH')}</h3>
-            <a href={href(lang, '/assembly')}>{t(lang, 'cfgA')} <Icon name="arrow" style={{ width: 16 }} /></a>
-          </div>
+            <span className="cfg-go">{t(lang, 'cfgA')} <Icon name="arrow" style={{ width: 16 }} /></span>
+          </a>
       </>) : null}
           {show('gaming') ? <GamingCard lang={lang} url={href(lang, gaming ? '/computers/gaming' : '/computers')} /> : null}
         </div>
       </div>
 
-      {show('quick') || show('stats') ? (
-      <div className="qk">
+      {dealOn || show('quick') || show('stats') ? (
+      <div className={`qk${dealOn ? ' dd' : ''}`} style={{ ['--n' as string]: quickN || 1, ['--m' as string]: Math.min(2, quickN || 1) }}>
+        {dealOn ? <DealOfDay lang={lang} items={deals} next={deal.next} /> : null}
+        {(() => { const cards = <>
         {!show('quick') ? null : blocks?.quick.mode === 'manual' && blocks.quick.items.length ? blocks.quick.items.map((q, n) => (
           <a key={n} className={`qk-c ${q.style}`} href={q.url.startsWith('/') ? href(lang, q.url) : q.url || '#'}>
             {q.style === 'srv' ? <i className="qi"><Icon name="server" /></i> : <i className="qi" dangerouslySetInnerHTML={{ __html: q.style === 'sale' ? QK_SALE : QK_NEW }} />}
@@ -127,13 +131,6 @@ export default async function Home({ params }: P) {
           <a className="qk-c sale" href={href(lang, '/computers/gaming')}>
             <i className="qi" dangerouslySetInnerHTML={{ __html: QK_SALE }} />
             <div className="qx"><b>{pick(gaming.n, lang)}</b><span>{gaming.k ?? 0} {productsWord(lang, gaming.k ?? 0)}</span></div>
-            <i className="qa"><Icon name="arrow" /></i>
-          </a>
-        ) : null}
-        {net ? (
-          <a className="qk-c srv" href={href(lang, `/${net.s}`)}>
-            <i className="qi"><Icon name="server" /></i>
-            <div className="qx"><b>{pick(net.n, lang)}</b><span>{netBrands}</span></div>
             <i className="qa"><Icon name="arrow" /></i>
           </a>
         ) : null}
@@ -150,6 +147,7 @@ export default async function Home({ params }: P) {
           <div><b>{countLeaves(cats)}</b><span>{t(lang, 'stCats')}</span></div>
         </div>
         ) : null}
+        </>; return dealOn ? (show('quick') || show('stats') ? <div className="qk-r">{cards}</div> : null) : cards; })()}
       </div>
       ) : null}
 

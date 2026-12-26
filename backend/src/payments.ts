@@ -32,6 +32,7 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectDataSource } from '@nestjs/typeorm';
+import { nameEn, nameHy } from './item-names';
 import { DataSource } from 'typeorm';
 import type { Request, Response } from 'express';
 import { createHmac, createPrivateKey, createPublicKey, sign as rsaSign, verify as rsaVerify, randomBytes, timingSafeEqual, type KeyObject } from 'crypto';
@@ -446,7 +447,7 @@ export class PaymentsPublicController {
   async status(@Query('n') n: string, @Query('k') k: string, @Req() req: Request) {
     limit(`paystatus:${ip(req)}`, 120, 15 * 60_000);
     const o = await this.find(n, k);
-    const items = await this.ds.query(`SELECT product_external_id AS code, name, price::float AS price, qty FROM customer_order_items WHERE order_id = $1 ORDER BY id`, [o.id]);
+    const items = await this.ds.query(`SELECT product_external_id AS code, name, ${nameHy('product_external_id')} AS "nameHy", ${nameEn('product_external_id')} AS "nameEn", price::float AS price, qty FROM customer_order_items WHERE order_id = $1 ORDER BY id`, [o.id]);
     const [{ n: tries }] = await this.ds.query(`SELECT COUNT(*)::int AS n FROM order_payments WHERE order_id = $1`, [o.id]);
     return { number: o.number, status: o.status, pay: o.pay, payStatus: o.payStatus, total: o.total, items, tried: tries > 0,
       canPay: payable(o) };

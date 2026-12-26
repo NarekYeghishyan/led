@@ -39,7 +39,7 @@ export class LogCleanupService implements OnApplicationBootstrap, OnApplicationS
       if (n < BATCH) break;
     }
     const ll = await cleanupLoginLog(this.ds);
-    if (ll) this.log.log(`deleted ${ll} login journal rows older than 6 months`);
+    if (ll) this.log.log(`deleted ${ll} login journal rows (only the last 10 of each person are kept)`);
     if (total) this.log.log(`deleted ${total} Access sync journal records older than ${KEEP_DAYS} days`);
   }
 }
