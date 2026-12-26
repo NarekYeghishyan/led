@@ -146,7 +146,7 @@ export function Assembly({ lang, parts }: { lang: Lang; parts: Record<ListKey, P
         <aside className="asm-card asm-sum">
           <h3>{tx('sum')}</h3>
           {chosen.length
-            ? <ul>{chosen.map(([k, x, q]) => <li key={k}><span><small>{tx(k)}</small>{splitName(x.name)[0]}{q > 1 ? <strong> ×{q}</strong> : null}</span><b>{money(x.price * q)}</b></li>)}</ul>
+            ? <ul>{chosen.map(([k, x, q]) => <li key={k}><span><small>{tx(k)}</small><a href={href(lang, `/product/${x.slug}`)}>{splitName(x.name)[0]}</a>{q > 1 ? <strong> ×{q}</strong> : null}</span><b>{money(x.price * q)}</b></li>)}</ul>
             : <p className="asm-note">{tx('empty')}</p>}
           {chosen.length > 1 ? <div className={`asm-ok${bad ? ' bad' : iss.length ? ' ask' : ''}`}>{bad ? `⚠ ${tx('compBad')}` : iss.length ? <><InfoIcon /><span>{tx('compAsk')}</span></> : `✓ ${tx('compOk')}`}</div> : null}
           {goods ? <StatusLine lang={lang} quote={quote} guest={false} /> : null}

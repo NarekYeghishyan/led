@@ -113,9 +113,13 @@ export function HoverFx() {
     const ALL = [CARD, TILE, BAN].join(',');
     const prepCard = (c: FxEl) => {
       if (c.closest('#stubs')) return;
-      if (c._pc) { if (!c.querySelector(':scope>.pc-g')) c._pc = 0; else return; }
-      c._pc = 1;
       const kind = c.matches(CARD) ? 'card' : c.matches(BAN) ? 'ban' : 'tile';
+      if (c._pc && c.querySelector(':scope>.pc-g')) {
+        // React rewrote className (e.g. a configurator row became `on`): put the effect classes back
+        if (!c.classList.contains('pc')) c.classList.add('pc', `pc-${kind}`);
+        return;
+      }
+      c._pc = 1;
       if (getComputedStyle(c).position === 'static') c.style.position = 'relative';
       const m = getComputedStyle(c).backgroundColor.match(/\d+/g);
       const dark = c.matches('.build,.promo,.mega-p,.bsum') || (!!m && +m[0] + +m[1] + +m[2] < 200 && +(m[3] ?? 1) > 0);
