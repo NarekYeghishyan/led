@@ -43,3 +43,6 @@ docs/e-Gateway_Merchant_CGI.pdf
 # old led.am payment scripts (they contain the Idram secret key) — never commit
 docs/Idram_Payment.class.php
 docs/index.php
+
+# code of old led.am (holds passwords and keys, this repo is public)
+/old-project/
