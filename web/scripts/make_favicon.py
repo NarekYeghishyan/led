@@ -1,4 +1,5 @@
-"""Site icon = the store's logo, whole, on a transparent square (owner's wish, 26 Dec 2026: no own drawing).
+"""Site icon = the store's logo stretched over the whole square, as browsers showed logo.png at first (owner's choice, 26 Dec 2026:
+no own drawing, and not the logo in its wide shape, which is tiny in a tab).
 
 Writes web/public/favicon.ico (16, 32, 48), icon-192.png, apple-touch-icon.png (180, white with a margin: iOS makes transparent parts black)
 and admin/public/favicon.ico. A new file in web/public itself must also be named in FILES of web/src/proxy.ts.
@@ -17,9 +18,8 @@ LOGO = Image.open(ROOT / "web/public/img/logo.png").convert("RGBA")
 
 def icon(size: int, margin: int = 0, back: tuple = (0, 0, 0, 0)) -> Image.Image:
     w = size - 2 * margin
-    h = round(w * LOGO.height / LOGO.width)
     out = Image.new("RGBA", (size, size), back)
-    out.alpha_composite(LOGO.resize((w, h), Image.LANCZOS), (margin, (size - h) // 2))
+    out.alpha_composite(LOGO.resize((w, w), Image.LANCZOS), (margin, margin))
     return out
 
 
