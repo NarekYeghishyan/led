@@ -39,6 +39,7 @@ import { OrderWarrantyService } from './warranty';
 import { CompatAiController, CompatAiService } from './compat-ai';
 import { DiscountsController, DiscountsService } from './discounts';
 import { BackupFileController, BackupsController, BackupService } from './backup';
+import { PartnerApiService, PartnersController } from './partner-api';
 import { LoyaltyAdminController, LoyaltyPublicController, LoyaltyService } from './loyalty';
 
 for (const name of ['DATABASE_URL', 'JWT_SECRET', 'SYNC_API_KEY']) {
@@ -63,13 +64,14 @@ class HealthController {
     TypeOrmModule.forFeature([AdminUser]),
     JwtModule.register({ secret: process.env.JWT_SECRET, signOptions: { expiresIn: '12h' } }),
   ],
-  controllers: [HealthController, AuthController, SyncController, AdminController, ImportController, CustomersController, ShopController, PhotosController, SiteCategoriesController, SiteCategoriesPublicController, SiteIconsController, ProductCategoriesController, PhotoBatchController, StorefrontController, ProductWebController, SiteBlocksController, SiteBlocksPublicController, HomeBuildsController, OrdersPublicController, OrdersAdminController, StaffController, TelegramController, PaymentsPublicController, PaymentsAdminController, SpecReportController, SpecConfigController, AiTextsController, DiscountsController, CompatAiController, LoyaltyPublicController, LoyaltyAdminController, LoginLogController, DashboardController, AdminAlertsController, DealController, BackupsController, BackupFileController],
-  providers: [OrderWarrantyService, AuthService, SyncService, ApiKeyGuard, JwtGuard, CustomerGuard, ProductCategoriesService, PhotoBatchService, StorefrontController, TelegramService, PaymentService, LogCleanupService, DiscountsService, SeoTextsService, NamesEnService, CompatAiService, LoyaltyService, AdminAlertsService, BackupService],
+  controllers: [PartnersController, HealthController, AuthController, SyncController, AdminController, ImportController, CustomersController, ShopController, PhotosController, SiteCategoriesController, SiteCategoriesPublicController, SiteIconsController, ProductCategoriesController, PhotoBatchController, StorefrontController, ProductWebController, SiteBlocksController, SiteBlocksPublicController, HomeBuildsController, OrdersPublicController, OrdersAdminController, StaffController, TelegramController, PaymentsPublicController, PaymentsAdminController, SpecReportController, SpecConfigController, AiTextsController, DiscountsController, CompatAiController, LoyaltyPublicController, LoyaltyAdminController, LoginLogController, DashboardController, AdminAlertsController, DealController, BackupsController, BackupFileController],
+  providers: [PartnerApiService, OrderWarrantyService, AuthService, SyncService, ApiKeyGuard, JwtGuard, CustomerGuard, ProductCategoriesService, PhotoBatchService, StorefrontController, TelegramService, PaymentService, LogCleanupService, DiscountsService, SeoTextsService, NamesEnService, CompatAiService, LoyaltyService, AdminAlertsService, BackupService],
 })
 class AppModule {}
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
+  app.use(app.get(PartnerApiService).middleware); // api.led.am and /api/partner: the old site's API for partner sites
   app.useBodyParser('json', { limit: '20mb' });
   app.useBodyParser('urlencoded', { extended: false, limit: '200kb' }); // card payment results posted by the bank's gateway (payments.ts)
   app.set('trust proxy', 1); // host nginx is the only client (port bound to 127.0.0.1)

@@ -336,3 +336,27 @@ is taken). To test there, ask Idram for a test account with the test domain's ad
 `/payment/index.php` must also be on led.am, for `www` and plain http without a redirect (a redirect loses the POST data).
 
 Test without Idram: `tools/idram-test/drive.mjs` (47 checks) against a local API, never the live one.
+
+## Partner API (api.led.am)
+
+Partner sites read our products through the API of old led.am. The new site answers at the same addresses with the same logins, field names, ids,
+page size (50) and error answers, so partners change nothing: `backend/src/partner-api.ts` (answers, photos, admin), `partner-sync.ts` (data),
+`partner-cli.ts` (import). Until the DNS of `api.led.am` points here the old server goes on answering; for tests the same API is at `/api/partner/…`.
+
+- **Lists:** `s1_brand`, `s1_brand_ml`, `s1_category`, `s1_category_ml`, `s1_datasource`, `s1_datasource_ml`, `s1_options`, `s1_options_ml`, `s1_options_usage`,
+  `s1_product`, `s1_product_ml`, `s1_product_options_rel`, `s1_product_gallery_rel`; `/<list>?page=N`, `/<list>/<id>`, also with `/v1` in front. Read only, HTTP Basic.
+  Languages (`lng_id`): 1 Russian, 2 English, 3 Armenian. Values are always strings.
+- **Product:** `articule` = Access code, `active` = is on sale on the site now, `dealer_price` = Access «Диллерская цена1» in whole dollars. This is the only
+  way a dealer price leaves the site, and only to a partner with a login. No other price and no stock number is sent, as before.
+- **Every 5 minutes** products get their present `active`, `dealer_price`, name and own warranty; a product new on the site gets a row with an id from 100000 on, its brand
+  and the old category most products of its site category have. **Old ids, categories and photo names never change.** New products have no rows in
+  `s1_product_options_rel` (specs): the old lists were filled by hand.
+- **Photos:** partners build `https://led.am/img/product/{small|middle|big}/<file>`. nginx gives the old file if it is on this server, else the API gives the product's
+  photo from the admin. led.am itself must therefore keep the nginx rule `/img/product/`.
+- **Logins:** admin → «Партнёры (API)». Those of the old API are imported with their hashes. More than 30 wrong passwords in 15 minutes from one address → 429.
+
+**At the move of led.am:** (1) fresh MySQL dump and `users.htpasswd` of the old API into the container, `node dist/partner-cli.js /tmp/led_new.sql /tmp/users.htpasswd --replace`,
+delete both files; (2) copy the old folder `img/product/` to the web root; (3) certificate for `api.led.am`, `deploy/nginx-api.led.am.conf`; (4) DNS; (5) watch «Последний запрос» of every partner.
+**After the move never import again:** partners have stored the ids of the products added since.
+
+Tests: `tools/partner-api-test/` — `compare.mjs` (answer by answer against a local copy of the old program), `flow.mjs` (photos, logins, updates; only on a local copy).
