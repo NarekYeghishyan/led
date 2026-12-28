@@ -250,7 +250,7 @@ const T = {
   tWarrantyS: ['Սպասարկման կենտրոն Երևանում', 'Сервисный центр в Ереване', 'Service centre in Yerevan'],
   tShow: ['Ցուցասրահ՝ Կիևյան 11', 'Шоурум на Киевяна 11', 'Showroom at 11 Kievyan St'],
   tShowS: ['Տեսեք տեխնիկան իրականում', 'Посмотрите технику вживую', 'See the hardware in person'],
-  bestH: ['Լավագույն առաջարկներ', 'Лучшие предложения', 'Best offers'],
+  bestH: ['Թրենդային ապրանքներ', 'Трендовые товары', 'Trending products'],
   allIn: ['Ամբողջ բաժինը →', 'Весь раздел →', 'Whole section →'],
   bEyebrow: ['Կոնֆիգուրատոր', 'Конфигуратор', 'Configurator'],
   bH: ['Հավաքեք ձեր համակարգիչը', 'Соберите свой ПК', 'Build your PC'],
