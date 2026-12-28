@@ -16,6 +16,7 @@ import { href, money, pick, specValue, t, warrantyText, type Lang, type TKey } f
 import { ProductCard, splitName } from '@/components/ProductCard';
 import { Gallery } from '@/components/product/Gallery';
 import { BuyActions } from '@/components/product/BuyBox';
+import { creditOk, withoutCredit } from '@/lib/credit';
 import { DramNote, MonthlyLine, PayWays } from '@/components/product/MyLines';
 import { Icon } from '@/components/Icon';
 import { pageUrl } from '@/lib/pages';
@@ -56,7 +57,8 @@ const load = cache(async (lang: Lang, raw: string) => {
 export async function generateMetadata({ params }: P): Promise<Metadata> {
   const { lang: l, slug } = await params;
   const lang = l as Lang;
-  const p = await load(lang, slug);
+  const [p, credit] = await Promise.all([load(lang, slug), getCredit()]);
+  const text = (s: string) => (creditOk(p.price, credit) ? s : withoutCredit(s));
   const { title } = splitName(p.name);
   // "Official warranty" in the default description only when the admin didn't set "without warranty"
   const auto = t(lang, 'prodDesc', { name: p.name, price: money(p.price) });
@@ -65,7 +67,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
   const img = p.images[0];
   return {
     title: webText(p, 'title', lang, p.seoTitle) || `${title} — ${money(p.price)} — ${t(lang, 'buyIn')}`,
-    description: webText(p, 'meta', lang, p.seoDescription) || autoDesc,
+    description: text(webText(p, 'meta', lang, p.seoDescription) || autoDesc),
     alternates: { canonical: langs[lang], languages: { ...langs, 'x-default': langs.hy } },
     openGraph: { type: 'website', title, url: SITE + langs[lang], images: img ? [{ url: img.startsWith('http') ? img : SITE + img }] : undefined },
     robots: INDEXABLE ? undefined : { index: false, follow: true },
@@ -78,7 +80,8 @@ export default async function ProductPage({ params }: P) {
   const [p, credit] = await Promise.all([load(lang, slug), getCredit(), getContacts()]);
   const { title, spec } = splitName(p.name);
   const url = href(lang, `/product/${p.slug}`);
-  const desc = webText(p, 'desc', lang, p.description);
+  const descAll = webText(p, 'desc', lang, p.description);
+  const desc = descAll && !creditOk(p.price, credit) ? withoutCredit(descAll) : descAll;
   const placeholder = `/img/placeholder/${p.section || 'default'}.svg`;
   const keys = KEY_ORDER.map((k) => p.specs.find((x) => x.k === k)).filter((x): x is NonNullable<typeof x> => !!x)
     .filter((x, _, a) => !(x.k === 'cpu' && a.some((y) => y.k === 'cpu_model'))).slice(0, 4);
@@ -141,7 +144,7 @@ export default async function ProductPage({ params }: P) {
             <li><i className="dvi dv-tr"><Icon name="truck" /><em /></i><span><b>{t(lang, 'pkDelivery')}</b><span>{t(lang, 'pkDeliveryT')}</span></span></li>
             <li><i className="dvi dv-st"><Icon name="pin" /><em /></i><span><b>{t(lang, 'pkPickup')}</b><span>{t(lang, 'pkPickupT')}</span></span></li>
             <li><i className="dvi dv-sh"><Icon name="shield" /><em /></i><span><b>{t(lang, warranty ? 'warranty' : 'pkWarranty')}</b><span>{warranty || t(lang, 'pkWarrantyT')}</span></span></li>
-            <li><i className="dvi dv-cd"><Icon name="card" /><em /></i><span><b>{t(lang, 'pkPay')}</b><PayWays lang={lang} price={p.price} sale={!!p.oldPrice} /></span></li>
+            <li><i className="dvi dv-cd"><Icon name="card" /><em /></i><span><b>{t(lang, 'pkPay')}</b><PayWays lang={lang} price={p.price} sale={!!p.oldPrice} credit={credit} /></span></li>
           </ul>
         </aside>
       </div>
