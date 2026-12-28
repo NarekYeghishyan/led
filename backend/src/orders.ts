@@ -34,6 +34,7 @@ import { itemNames } from './item-names';
 import { TelegramService } from './telegram';
 import { NET_PAY, PaymentService, payable, payReady } from './payments';
 import { LoyaltyService } from './loyalty';
+import { creditAllowed } from './site-blocks';
 
 export const ORDER_STATUSES = ['new', 'confirmed', 'shipped', 'done', 'cancelled'] as const;
 const LEGACY_STATUSES = ['received', 'process', 'resolved'] as const;
@@ -144,6 +145,7 @@ export class OrdersPublicController {
       if (kind === 'checkout') throw fail(HttpStatus.BAD_REQUEST, 'no_cash', 'Products over 300 000 AMD cannot be paid in cash');
       pay = 'card'; // 1-click has no payment choice
     }
+    if (pay === 'inst' && !(await creditAllowed(this.ds, total))) throw fail(HttpStatus.BAD_REQUEST, 'no_inst', 'The order total is below the minimum for instalments');
     const comment = str(b?.comment, 1000);
     const callMe = b?.call !== false;
 

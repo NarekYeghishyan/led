@@ -106,6 +106,12 @@ function cleanCredit(b: Record<string, unknown>) {
     tip: txt(b.tip, 300),
   };
 }
+/** Instalments at checkout: switched on and the order total reaches the minimum (same rule as creditOk in web/src/lib/credit.ts). */
+export async function creditAllowed(ds: DataSource, total: number) {
+  const [r] = await ds.query(`SELECT data FROM site_blocks WHERE key = 'credit'`);
+  const c = cleanCredit(r?.data || {});
+  return c.on && total >= c.min;
+}
 const CONTACTS_DEFAULT = {
   phones: [{ num: '010 502-802', main: true }, { num: '011 502-802', main: false }, { num: '099 502-802', main: true }, { num: '095 502-802', main: false }],
   wa: '099 502-802', vb: '099 502-802', tg: '', email: 'led@led.am', service: 'service@led.am',

@@ -8,7 +8,8 @@ import type { L3 } from './api';
 export interface Credit { on: boolean; rate: number; months: number; min: number; round: 'up' | 'near'; sum: number; tip: L3 }
 export const CREDIT_DEFAULT: Credit = { on: true, rate: 1.25, months: 36, min: 30000, round: 'up', sum: 0, tip: {} };
 
-/** Can this price be bought in instalments? One rule for the monthly line, the payment list and the product texts. */
+/** Can this price be bought in instalments? One rule for the monthly line, the payment list, the product texts and the checkout
+ *  (there: the order total; the API checks it again, creditAllowed in backend/src/site-blocks.ts). */
 export const creditOk = (price: number, c: Pick<Credit, 'on' | 'min'>) => c.on && price >= c.min;
 
 /** Takes the instalment promise out of the ready-made product texts (backend/src/seo-texts.ts, prodDesc in i18n.ts — same wording there). */

@@ -23,6 +23,7 @@ import { href, money, swapPage, t, type Lang } from '@/lib/i18n';
 import { applyStock, codeOf, get, maxOf, set, type StockAnswer, type StoreItem } from '@/lib/store';
 import { api, ApiError, regionName, REGIONS } from '@/lib/auth';
 import { pageUrl } from '@/lib/pages';
+import { creditOk, type Credit } from '@/lib/credit';
 import { cashOk } from '@/lib/pay';
 import { Icon } from '../Icon';
 import { OrderPhone } from './OrderPhone';
@@ -58,6 +59,7 @@ const T = {
   cash: ['Կանխիկ', 'Наличными', 'Cash'], cashS: ['Ստանալիս՝ խանութում կամ առաքիչին', 'При получении: в магазине или курьеру', 'On receipt: in store or to the courier'],
   card: ['Քարտով ստանալիս', 'Картой при получении', 'Card on receipt'], cardS: ['ArCa, Visa, Mastercard', 'ArCa, Visa, Mastercard', 'ArCa, Visa, Mastercard'],
   inst: ['Ապառիկ', 'Рассрочка', 'Instalments'], instS: ['Պայմանները կներկայացնի մենեջերը', 'Условия сообщит менеджер', 'The manager explains the terms'],
+  noInst: ['Այս գումարի համար ապառիկ հասանելի չէ։ Ընտրեք վճարման այլ եղանակ։', 'Для этой суммы рассрочка недоступна. Выберите другой способ оплаты.', 'Instalments are not available for this amount. Please choose another way to pay.'],
   bank: ['Անկանխիկ փոխանցում', 'Безналичный расчёт', 'Bank transfer'], bankS: ['Հաշիվ-ապրանքագիր ԱԱՀ-ով', 'Счёт для юр. лиц с НДС', 'VAT invoice for companies'],
   online: ['Քարտով առցանց', 'Картой онлайн', 'Card online'],
   onlineS: ['ArCa, Visa, Mastercard · բանկի պաշտպանված էջում', 'ArCa, Visa, Mastercard · на защищённой странице банка', 'ArCa, Visa, Mastercard · on the bank’s secure page'],
@@ -179,6 +181,7 @@ const errText = (lang: Lang, e: unknown) => {
     if (e.code === 'required') return L('req');
     if (e.code === 'gone') return L('gone');
     if (e.code === 'stock') return L('less');
+    if (e.code === 'no_inst') return L('noInst');
   }
   return L('err');
 };
@@ -219,7 +222,7 @@ type Co = { who: 'person' | 'company'; name: string; phone: string; email: strin
 const CO0: Co = { who: 'person', name: '', phone: '', email: '', company: '', tax: '', ship: 'pick', region: REGIONS[1][0], city: '', address: '', day: '', slot: SLOTS[0],
   pay: 'cash', comment: '', call: true, agree: false };
 
-export function CheckoutPage({ lang }: { lang: Lang }) {
+export function CheckoutPage({ lang, credit }: { lang: Lang; credit: Pick<Credit, 'on' | 'min'> }) {
   const L = tr(lang);
   const [cart, setCart] = useState<StoreItem[] | null>(null);
   const [co, setCo] = useState<Co>(CO0);
@@ -231,6 +234,7 @@ export function CheckoutPage({ lang }: { lang: Lang }) {
   const [adrs, setAdrs] = useState<{ l: string; city: string; a: string }[]>([]);
   const [net, setNet] = useState<Record<string, boolean> | null>(null); // which ways of paying on the site are on; null = not loaded yet
   const [redir, setRedir] = useState(false);
+  const [noInst, setNoInst] = useState(false); // the API refused instalments (the minimum was changed meanwhile)
 
   useEffect(() => {
     fetch('/api/shop/pay/config').then((r) => r.json()).then((d) => setNet({ online: !!d?.online, idram: !!d?.idram })).catch(() => setNet({}));
@@ -276,6 +280,9 @@ export function CheckoutPage({ lang }: { lang: Lang }) {
   const qp = (x: StoreItem) => quote?.lines.find((l) => l.code === codeOf(x.id))?.price ?? x.p;
   const cash = !cart || cashOk(cart.map(qp)); // a product over CASH_MAX → no cash
   useEffect(() => { if (!cash) setCo((c) => (c.pay === 'cash' ? { ...c, pay: 'card' } : c)); }, [cash, co.pay]);
+  // instalments from the minimum of the admin "Рассрочка" page, counted from the order total
+  const inst = !noInst && (!cart?.length || creditOk(quote?.total ?? cart.reduce((s, x) => s + x.p * (x.q || 1), 0), credit));
+  useEffect(() => { if (!inst) setCo((c) => (c.pay === 'inst' ? { ...c, pay: 'cash' } : c)); }, [inst, co.pay]);
   const dayVal = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
   if (done) {
@@ -352,6 +359,7 @@ export function CheckoutPage({ lang }: { lang: Lang }) {
     } catch (e2) {
       setErr(e2 instanceof ApiError && e2.code === 'pay_off' ? L('payNa') : errText(lang, e2));
       if (e2 instanceof ApiError && e2.code === 'pay_off') setNet((v) => ({ ...v, [co.pay]: false }));
+      if (e2 instanceof ApiError && e2.code === 'no_inst') setNoInst(true);
     } finally { setBusy(false); }
   };
 
@@ -423,7 +431,7 @@ export function CheckoutPage({ lang }: { lang: Lang }) {
 
           <div className="sp-card co-s"><h3><i>3</i>{L('c3')}</h3>
             <div className="co-pay">
-              {PAYS.filter((k) => (k !== 'bank' || co.who === 'company') && (!isNet(k) || !!net?.[k]) && (k !== 'cash' || cash)).map((k) =>
+              {PAYS.filter((k) => (k !== 'bank' || co.who === 'company') && (!isNet(k) || !!net?.[k]) && (k !== 'cash' || cash) && (k !== 'inst' || inst)).map((k) =>
                 opt('pay', k, co.pay === k, { online: 'sp-shield', idram: 'phone', cash: 'ix-wallet', card: 'card', inst: 'doc', bank: 'store' }[k], L(k), L(`${k}S` as keyof typeof T), () => upd({ pay: k })))}
             </div>
           </div>
