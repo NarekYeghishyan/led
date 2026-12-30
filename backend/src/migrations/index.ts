@@ -34,6 +34,7 @@ import { DealerOk1766900000000 } from './1766900000000-dealer-ok';
 import { OrgOk1767000000000 } from './1767000000000-org-ok';
 import { InstallmentSpelling1767300000000 } from './1767300000000-installment-spelling';
 import { OnlineAjurd1767400000000 } from './1767400000000-onlineajurd';
+import { MiniPcTexts1767500000000 } from './1767500000000-mini-pc-texts';
 import { PartnerApi1767200000000 } from './1767200000000-partner-api';
 import { MenuOffer1767100000000 } from './1767100000000-menu-offer';
 
@@ -75,4 +76,5 @@ export const MIGRATIONS = [
   PartnerApi1767200000000,
   InstallmentSpelling1767300000000,
   OnlineAjurd1767400000000,
+  MiniPcTexts1767500000000,
 ];

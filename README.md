@@ -369,6 +369,7 @@ Admin → «OnlineAjurd» (super admin): start, pause, what is there, what isn't
 
 - **Setup:** key of the shop in `.env` as `OA_KEY` (permissions `shop:read`, `sales:read`, `sales:write`, `vouchers:read`; no IP restriction), `docker compose up -d api`. Without a key
   nothing happens; with a key nothing is sent until somebody presses the button: first five products (OnlineAjurd approves the first items of a new shop by hand), then all the rest.
+  An approval over there shows up on our page within a minute, within about 10 seconds while the page is open.
 - **Every minute** our products are compared with what was sent before (`oa_items`) and only differences go out, in this order: price and stock, photos, texts and specs, new products.
   Price = the site's price (discounts and the product of the day included), old price, stock from Access (99 at most, minus open pickup codes), Armenian name. A new product takes 3 requests
   (draft, photos, publish).
@@ -388,3 +389,4 @@ Admin → «OnlineAjurd» (super admin): start, pause, what is there, what isn't
 
 Tests (`tools/onlineajurd-test/`, nothing leaves the computer): `map.cjs` checks the items of the whole catalog; `oa-server.mjs` runs the real OnlineAjurd API and `led-server.mjs` the real LED API on
 throw-away databases, `test.mjs <suite>` drives both (trial, first load with failures on the way, silent mode, changes, photos, purchases, outages, edits there, limits per minute and per day, taking everything down).
+`pictures` compares the photo files: `MEDIA` = folder with our product photos, `UP` = data folder of the `oa-server.mjs` in use.

@@ -19,12 +19,24 @@ type L3 = [string, string, string]; // ru, hy, en
 export type Lang = 'ru' | 'hy' | 'en';
 const LI: Record<Lang, number> = { ru: 0, hy: 1, en: 2 };
 
+/** Small boxes without a screen. The store calls them "Моноблок" too: "Моноблок ASUS NUC…", "Моноблок Gigabyte BRIX…". */
+const MINI_PC = /^(?:мини[- ]?пк|неттоп)|^(?:моноблок|компьютер).*\b(?:nuc|brix|mini[- ]?pc)\b/i;
+/** Only slots in the name ("2xSODIMM"), no size of memory or drive ("16GB"; "2.5GbLAN" is the network): sold without them. */
+const NO_MEMORY = /^(?!.*\d\s?(?:GB|TB|ГБ|ТБ)(?![a-zа-яё])(?!\s?LAN)).*SO-?DIMM/i;
+
 /** Product types: RU name start → [ru, hy, en] type words + a short "what it is for" sentence (true for any model of the type). */
-const TYPES: { re: RegExp; t: L3; p: L3 }[] = [
+const TYPES: { re: RegExp; t: L3; p: L3; bare?: L3 /* instead of p, see NO_MEMORY */ }[] = [
   { re: /^ноутбук/i, t: ['Ноутбук', 'Նոութբուք', 'Laptop'], p: [
     'Подходит для работы, учёбы и развлечений дома и в поездках.',
     'Հարմար է աշխատանքի, ուսման և ժամանցի համար՝ տանը և ճանապարհին։',
     'A good fit for work, study and entertainment at home and on the go.'] },
+  { re: MINI_PC, t: ['Мини-ПК', 'Մինի համակարգիչ', 'Mini PC'], p: [
+    'Компактный компьютер, который занимает мало места на столе. Монитор подключается отдельно.',
+    'Կոմպակտ համակարգիչ, որը քիչ տեղ է զբաղեցնում սեղանին։ Մոնիտորը միացվում է առանձին։',
+    'A compact computer that takes little desk space. The screen is connected separately.'], bare: [
+    'Компактный компьютер без монитора. Оперативную память и накопитель нужно купить отдельно.',
+    'Կոմպակտ համակարգիչ՝ առանց մոնիտորի։ Օպերատիվ հիշողությունը և կուտակիչը պետք է գնել առանձին։',
+    'A compact computer without a screen. Memory and a drive must be bought separately.'] },
   { re: /^моноблок/i, t: ['Моноблок', 'Մոնոբլոկ', 'All-in-one PC'], p: [
     'Компьютер и монитор в одном корпусе: меньше проводов и места на столе.',
     'Համակարգիչն ու մոնիտորը մեկ իրանում են՝ ավելի քիչ լարեր և ազատ սեղան։',
@@ -299,28 +311,30 @@ export function modelOf(name: string, brand: string): string {
 
 /** Type words of a product in the three languages and the sentence "what it is for" (also used by onlineajurd-map.ts). */
 export function typeOf(name: string, nameHy: string | null | undefined, brand: string): { t: L3; p: L3 } {
-  const type = TYPES.find((x) => x.re.test(name.trim())) || FALLBACK;
+  const type: { t: L3; p: L3; bare?: L3 } = TYPES.find((x) => x.re.test(name.trim())) || FALLBACK;
   // a type the dictionary doesn't know: the Armenian words before the brand in Марка2, when they are clean Armenian
   if (type === FALLBACK && nameHy && brand) {
     const j = nameHy.toLowerCase().indexOf(brand.toLowerCase());
     const pre = j > 0 ? nameHy.slice(0, j).split(/\s+/).filter((w) => w && !/\d|["″]/.test(w)).join(' ').trim() : '';
     if (pre && isArm(pre) && pre.length <= 40) return { t: [type.t[0], pre, type.t[2]], p: type.p };
   }
-  return type;
+  return type.bare && NO_MEMORY.test(name) ? { t: type.t, p: type.bare } : type;
 }
 /** lower-case only a word-like first letter (keeps SSD, USB, Bluetooth, Wi-Fi as written) */
 export const lower = (T: string) => (/^[A-ZА-ЯЁԱ-Ֆ][a-zа-яёա-ֆ]/.test(T) && !/^(Bluetooth|Wi-Fi|USB|KVM|SSD|SODIMM)/.test(T) ? T.charAt(0).toLowerCase() + T.slice(1) : T);
 /** the product's spec keys, the telling ones first */
 const specKeys = (specs: Record<string, string>) => Object.keys(specs).filter((k) => SPECS[k] && specs[k])
   .sort((a, b) => (PRIORITY.indexOf(a) + 1 || 99) - (PRIORITY.indexOf(b) + 1 || 99));
-/** short summary: the first values (flags as words, other yes/no skipped, colour left out) */
+/** Values that say nothing without the name of the spec: a bare number ("12" cores), yes, no, integrated (graphics), regular (not for games). */
+const MUTE = /^(?:[\d.,]+|yes|no|integrated|regular)$/;
+/** short summary: the first values that speak for themselves (flags as words, colour left out) */
 export function highlights(specs: Record<string, string>, l: Lang, max = 4): string[] {
   const hl: string[] = [];
   for (const k of specKeys(specs)) {
     const v = specs[k];
     if (FLAG[k]) { if (v === 'yes') hl.push(FLAG[k][LI[l]]); continue; }
     if (k === 'cpu' && specs.cpu_model) continue;
-    if (v === 'yes' || v === 'no' || k === 'color' || k === 'material' || k === 'storage_type') continue;
+    if (MUTE.test(v) || k === 'color' || k === 'material' || k === 'storage_type') continue;
     hl.push(k === 'storage' && specs.storage_type ? `${v} ${specs.storage_type}` : val(k, v, l));
     if (hl.length >= max) break;
   }

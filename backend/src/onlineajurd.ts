@@ -4,7 +4,8 @@
  *
  * A round every minute, at most 50 seconds long, compares our products with what we sent before (table oa_items):
  *  1. pickup codes of buyers: a piece with an open code is kept aside, so it comes off the number we show there (stockOf)
- *  2. every 5 minutes: which of our items changed over there? (somebody edited, removed, rejected or blocked one)
+ *  2. every 5 minutes, in every round while an item waits for approval there: which of our items changed over there? (somebody approved, edited,
+ *     removed, rejected or blocked one)
  *  3. price and stock → photos → texts and specs → new products (draft, photos, publish: 3 requests each)
  *  4. one item is read in full and compared (each about once a day): edits made there are undone, LED is the source
  * Not for sale here any more (hidden, out of the price list, without a photo): stock 0 at once, which takes it out of their lists, and removed after
@@ -74,6 +75,8 @@ const textChanges = (want: Body, r: Row): Record<string, unknown> => Object.from
 /** always both: their old price must stay above the price */
 const priceChanges = (want: { price: number; old: number | null }, r: Row) => (r.sent.startPrice === want.price && r.sent.oldPrice === want.old ? {} : { startPrice: want.price, oldPrice: want.old });
 const some = (o: object) => Object.keys(o).length > 0;
+/** a person there has to approve it first */
+const unapproved = (r: Row) => r.status === 'moderation' && !r.hold;
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 @Injectable()
@@ -172,7 +175,7 @@ export class OnlineAjurdService implements OnApplicationBootstrap, BeforeApplica
   private async round(set: Settings) {
     const rows = await this.rows();
     for (const id of await this.readCodes()) { const r = rows.get(id); if (r?.lot_id && r.step === 'live') await this.look(r); }
-    if (Date.now() - this.listAt > 5 * EVERY) await this.readList(rows);
+    if (Date.now() - this.listAt > 5 * EVERY || [...rows.values()].some(unapproved)) await this.readList(rows);
     const mine = await this.mine(rows), items = [...rows.values()].filter((r) => r.lot_id && !r.hold);
     for (const r of items) await this.money(r, mine.get(r.product_id));
     if (this.api.pace.scarce()) return; // everything below can wait
@@ -185,7 +188,7 @@ export class OnlineAjurdService implements OnApplicationBootstrap, BeforeApplica
     const todo = this.next(mine, rows, set);
     if (todo.length > 20) for (const m of todo) this.quiet.add(m.id);
     for (const m of todo) {
-      if ([...rows.values()].filter((r) => r.status === 'moderation' && !r.hold).length >= APPROVALS) break;
+      if ([...rows.values()].filter(unapproved).length >= APPROVALS) break;
       const item = await this.item(m, true);
       if (item && !item.missing.length) await this.fresh(m, item.body, rows);
     }
@@ -489,6 +492,8 @@ export class OnlineAjurdService implements OnApplicationBootstrap, BeforeApplica
     for (const x of all) n[x.st.s] = (n[x.st.s] || 0) + 1;
     const loading = !this.tree.length || !!n.loading, ready = all.filter((x) => x.st.s === 'waiting');
     if (loading) this.kick('forms');
+    // somebody is looking at the page and waits for an approval: ask them now, not at the next full minute
+    else if (['first', 'all'].includes(set.mode) && Date.now() - this.listAt > 8000 && !this.api.pace.scarce() && all.some((x) => x.r && unapproved(x.r))) this.kick();
     const first = set.first?.length ? all.filter((x) => set.first!.includes(x.m.code)) : pickFirst(ready.map((x) => x.m)).map((m) => ready.find((x) => x.m === m)!);
     return {
       key: true, loading, mode: set.mode, was: set.was, link: this.link, n, problems: all.filter(isProblem).length, minutes: this.minutes(ready.length), scarce: this.api.pace.scarce(),

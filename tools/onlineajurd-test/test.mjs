@@ -37,7 +37,12 @@ const suites = {
     for (const c of codes) { const l = await lot(c), [p] = await L(`SELECT images, raw, quantity FROM products WHERE external_id = $1`, [c]); ok(`${c}: price, stock, photos`, l.start_price === p.raw['ЦенаПрайса'] && l.stock === Math.min(99, Number(p.quantity)) && l.photos.length === Math.min(10, p.images.length), [l.start_price, l.stock, l.photos?.length]); }
     await wait(2500); const lg = writes(await olog()); ok('3 requests for each', lg.length === 15, lg.map((x) => x.m + x.u + x.s));
     await L(`UPDATE products SET raw = raw || '{"ЦенаПрайса": 777000}' WHERE external_id = $1`, [codes[0]]); ok('price changes while waiting', await till(async () => (await lot(codes[0])).start_price === 777000));
-    const a = { id: info.owner, role: 'admin' }; for (const c of codes.slice(0, 4)) await svc('admin', 'approveLot', a, (await lot(c)).id); await svc('admin', 'rejectLot', a, (await lot(codes[4])).id, 'test');
+    const a = { id: info.owner, role: 'admin' }, approve = async (c) => svc('admin', 'approveLot', a, (await lot(c)).id), noticed = async (c) => (await item(c)).status === 'on_sale'; let at0;
+    await start({ OA_EVERY_MS: '3000' }); await till(async () => !(await admin('GET', '')).j.loading, 60); await wait(3500); await approve(codes[0]); at0 = Date.now();
+    ok('an approval is noticed in the next round', await till(() => noticed(codes[0]), 5)); console.log(`    after ${((Date.now() - at0) / 1000).toFixed(1)} s, a round every 3 s`);
+    await start({ OA_EVERY_MS: '60000' }); await till(async () => !(await admin('GET', '')).j.loading, 60); await approve(codes[1]); at0 = Date.now();
+    ok('at once while the page is open (it asks every 3 s)', await till(async () => { await admin('GET', ''); await wait(2850); return noticed(codes[1]); }, 16)); console.log(`    after ${((Date.now() - at0) / 1000).toFixed(1)} s, a round every 60 s`);
+    await start(); for (const c of codes.slice(2, 4)) await approve(c); await svc('admin', 'rejectLot', a, (await lot(codes[4])).id, 'test');
     v = await till(async () => { const x = (await admin('GET', '')).j; return x.n.on_sale === 4 && x.n.rejected === 1 && x; }); ok('4 on sale, 1 rejected', !!v, (await admin('GET', '')).j.n);
     await olog(); await wait(1500); ok('a rejected item is left alone', (await lot(codes[4])).status === 'draft' && !writes(await olog()).length);
     ok('send again', (await admin('POST', `/items/${v.first.find((x) => x.s === 'rejected').id}/again`)).s === 201); ok('waits again', await till(async () => (await lot(codes[4])).status === 'moderation'));
@@ -67,7 +72,7 @@ const suites = {
   /** every item compared with the product; then rounds with nothing to do send nothing */
   async quiet() {
     const rows = await L(`SELECT p.external_id AS code, p.name, p.raw, p.old_price, p.quantity::int AS qty, p.images, o.photos, o.there, o.lot_id, o.status, o.error, o.hold, o.pending FROM products p LEFT JOIN oa_items o ON o.product_id = p.id`);
-    const lots = await O(`SELECT l.id, l.external_id, l.status, l.start_price, l.old_price, l.stock, l.title, l.description, l.category_id, l.payment_methods, (SELECT json_agg(p.id ORDER BY p.position) FROM lot_photos p WHERE p.lot_id = l.id) AS photos FROM lots l`), by = new Map(lots.map((l) => [l.external_id, l]));
+    const lots = await O(`SELECT l.id, l.external_id, l.status, l.start_price, l.old_price, l.stock, l.title, l.description, l.category_id, l.payment_methods, (SELECT json_agg(p.id ORDER BY p.position) FROM lot_photos p WHERE p.lot_id = l.id) AS photos FROM lots l WHERE l.status <> 'withdrawn'`), by = new Map(lots.map((l) => [l.external_id, l]));
     ok('no product twice', by.size === lots.length, [by.size, lots.length]); const off = rows.filter((r) => !by.has(String(r.code))); ok('only the 4 without data are missing', off.length === 4, off.map((r) => r.code));
     const on = rows.filter((r) => by.has(String(r.code))), wrong = (f) => on.filter((r) => !f(r, by.get(String(r.code)))).map((r) => r.code);
     for (const [name, f] of Object.entries({ 'all on sale': (r, l) => l.status === 'on_sale', price: (r, l) => l.start_price === r.raw['ЦенаПрайса'], 'old price': (r, l) => (l.old_price || null) === (r.old_price ? Number(r.old_price) : null), stock: (r, l) => l.stock === Math.min(99, r.qty),

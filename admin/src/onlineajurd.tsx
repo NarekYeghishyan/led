@@ -29,7 +29,7 @@ const TX = {
   step1Note: ['Сначала отправляем только эти 5 товаров. OnlineAjurd проверит и одобрит их вручную. Посмотрите, как они там выглядят, и после этого отправьте остальные.', 'Only these 5 products are sent first. OnlineAjurd checks and approves them by hand. Look at how they appear there, then send the rest.'],
   send5: ['Отправить эти {n}', 'Send these {n}'],
   step2: ['Шаг 2. Проверьте первые товары', 'Step 2. Look at the first products'],
-  step2Wait: ['Ждут одобрения на OnlineAjurd: {n}. Остальные товары лучше отправить после одобрения.', 'Waiting for approval on OnlineAjurd: {n}. It is better to send the rest after the approval.'],
+  step2Wait: ['Ждут одобрения на OnlineAjurd: {n}. Остальные товары лучше отправить после одобрения. Статус обновится здесь сам, в течение минуты.', 'Waiting for approval on OnlineAjurd: {n}. It is better to send the rest after the approval. The state here changes by itself within a minute.'],
   step2Send: ['Товары отправляются…', 'The products are being sent…'],
   step2Ok: ['Первые товары одобрены. Откройте их на OnlineAjurd и проверьте; если всё в порядке, отправьте остальные.', 'The first products are approved. Open them on OnlineAjurd and check; if everything is fine, send the rest.'],
   step2Bad: ['Не все первые товары одобрены: причина показана ниже.', 'Not all of the first products are approved: see the reason below.'],
@@ -81,7 +81,13 @@ export function OnlineAjurdPage() {
   const [list, setList] = useState<{ total: number; items: Line[] } | null>(null);
   const cur: Tab = tab ?? (d?.problems ? 'problems' : 'live'), known = !!d?.key;
   useEffect(() => { let on = true; api<View>('/admin/onlineajurd').then((x) => { if (on) { setD(x); setErr(''); } }).catch((e) => { if (on) setErr(e.message); }); return () => { on = false; }; }, [rev]);
-  useEffect(() => { const t = setInterval(() => { if (!document.hidden) setRev((x) => x + 1); }, d?.loading ? 3000 : 10_000); return () => clearInterval(t); }, [d?.loading]);
+  // also at once when somebody comes back from another tab: usually from OnlineAjurd, where the items are approved
+  const soon = !!d?.loading || !!d?.n?.moderation;
+  useEffect(() => {
+    const next = () => { if (!document.hidden) setRev((x) => x + 1); }, t = setInterval(next, soon ? 3000 : 10_000);
+    document.addEventListener('visibilitychange', next);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', next); };
+  }, [soon]);
   useEffect(() => { const t = setTimeout(() => { setFind(q.trim()); setPage(1); }, 300); return () => clearTimeout(t); }, [q]);
   useEffect(() => {
     if (!known) return;

@@ -245,7 +245,7 @@ const COLORS = ['Black', 'White', 'Silver', 'Gray', 'Grey', 'Blue', 'Red', 'Gree
 const COLORS_RU: [RegExp, string][] = [[/^ч[её]рн(ый|ая|ое)$/i, 'Black'], [/^бел(ый|ая|ое)$/i, 'White'], [/^сер(ый|ая|ое)$/i, 'Gray'], [/^серебрист(ый|ая|ое)$/i, 'Silver'],
   [/^син(ий|яя|ее)$/i, 'Blue'], [/^красн(ый|ая|ое)$/i, 'Red']];
 const KINDS: [RegExp, string][] = [
-  [/^Ноутбук/i, 'laptop'], [/^Моноблок|^Компьютер/i, 'pc'], [/^Монитор/i, 'monitor'], [/^Модуль памяти/i, 'ram'],
+  [/^Ноутбук/i, 'laptop'], [/^Моноблок|^Компьютер|^Мини[- ]?ПК|^Неттоп/i, 'pc'], [/^Монитор/i, 'monitor'], [/^Модуль памяти/i, 'ram'],
   [/^Процессор/i, 'cpu'], [/^Мат\.? ?плата|^Материнская/i, 'board'], [/^Блок питания/i, 'psu'], [/^Накопитель/i, 'ssd'],
   [/^Жесткий диск внешний корпус/i, 'enclosure'], [/^Жесткий диск/i, 'hdd'], [/^Флешка|^Карта памяти/i, 'flash'],
   [/^Видеокарта/i, 'gpu'], [/^Карт-ридер/i, 'cardreader'], [/^Док-станция/i, 'dock'], [/^Коммуникатор (USB|.*\bHUB\b)/i, 'hub'], [/^(KVM-)?Коммуникатор/i, 'switch'],
@@ -786,7 +786,7 @@ export const EXTRA_KEYS = ['_brand', '_other', '_barcode', '_weight'] as const;
 /** led.am's three graphics filters (FILTER_ONLY) from the card / processor of the product. */
 function graphicsOf(name: string, s: Specs): Specs {
   const card = /^Видеокарта/i.test(name);
-  if (!card && (!s.gpu || !/^(Ноутбук|Компьютер|Моноблок)/i.test(name))) return {};
+  if (!card && (!s.gpu || !['laptop', 'pc'].includes(kindOf(name) || ''))) return {};
   const g = card ? name : s.gpu;
   const amd = /ryzen|AMD|athlon/i.test(`${s.cpu || ''} ${s.gpu_model || ''}`);
   if (!card && g === 'integrated') return { gpu_type: 'integrated', ...(s.cpu ? { gpu_chip: amd ? 'Radeon Graphics' : 'Intel Graphics', ...(amd ? { gpu_series: 'AMD Radeon' } : {}) } : {}) };
