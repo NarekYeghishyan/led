@@ -38,12 +38,12 @@ const TX: Record<string, L3> = {
   asmH: ['Հավաքեք ձեր իդեալական համակարգիչը', 'Соберите свой идеальный ПК', 'Build your perfect PC'],
   asmP: ['Կոնֆիգուրատորը ստուգում է մասերի համատեղելիությունը և հաշվում գինը։', 'Конфигуратор проверит совместимость деталей и посчитает цену.', 'The configurator checks part compatibility and totals the price.'],
   asmB: ['Բացել կոնֆիգուրատորը', 'Открыть конфигуратор', 'Open configurator'],
-  crH: ['Ապառիկ՝ մինչև 36 ամիս', 'Рассрочка до 36 месяцев', 'Instalments up to 36 months'],
+  crH: ['Ապառիկ՝ մինչև 36 ամիս', 'Рассрочка до 36 месяцев', 'Installments up to 36 months'],
   crP: ['Ձևակերպում 15 րոպեում, անմիջապես խանութում։', 'Оформление за 15 минут прямо в магазине.', 'Approved in 15 minutes, right in the store.'],
   crB: ['Մանրամասն', 'Подробнее', 'Learn more'],
   t1: ['Առաքում Երևանում', 'Доставка по Еревану', 'Delivery in Yerevan'],
   t2: ['Պաշտոնական երաշխիք', 'Официальная гарантия', 'Official warranty'],
-  t3: ['Ապառիկ', 'Рассрочка', 'Instalments'],
+  t3: ['Ապառիկ', 'Рассрочка', 'Installments'],
   t4: ['Ցուցասրահ Կիևյան 11-34', 'Шоурум Киевян 11-34', 'Showroom, Kievyan 11-34'],
 };
 const tx = (k: string, l: Lang) => (k === 't4' && contacts() !== CONTACTS_DEFAULT ? t(l, 'tShow') : TX[k][l === 'ru' ? 1 : l === 'en' ? 2 : 0]);

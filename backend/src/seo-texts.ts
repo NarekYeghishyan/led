@@ -342,7 +342,7 @@ export function seoTexts({ name, nameHy, specs }: SeoInput): SeoOut {
     const tail = [
       ' Цена в драмах, доставка по Армении, рассрочка — LED Computers.',
       ' Գինը դրամով, առաքում ամբողջ Հայաստանում, ապառիկ — LED Computers։',
-      ' Price in AMD, delivery across Armenia, instalments — LED Computers.'][LI[l]];
+      ' Price in AMD, delivery across Armenia, installments — LED Computers.'][LI[l]];
     const lead = [`Купить ${t} ${model} ${where}`, `Գնեք ${model} ${t} ${where}`, `Buy the ${model} ${t} ${where}`][LI[l]];
     let meta = lead + (l === 'hy' ? '։' : '.');
     for (let n = hl.length; n >= 0; n--) {
@@ -365,7 +365,7 @@ export function seoTexts({ name, nameHy, specs }: SeoInput): SeoOut {
     paras.push([
       `Купить ${model} можно в магазине LED Computers в Ереване или заказать на сайте с доставкой по всей Армении. Доступна покупка в рассрочку. Перед покупкой наш консультант поможет проверить совместимость и подобрать подходящую модель.`,
       `${model} ${tArt} կարող եք գնել LED Computers խանութում՝ Երևանում, կամ պատվիրել կայքում՝ առաքումով ամբողջ Հայաստանում։ Հնարավոր է գնել ապառիկով։ Մեր խորհրդատուն կօգնի ստուգել համատեղելիությունը և ընտրել ճիշտ մոդելը։`,
-      `You can buy the ${model} at the LED Computers store in Yerevan or order it on our website with delivery across Armenia. Instalment plans are available, and our consultants will help you check compatibility and choose the right model.`][LI[l]]);
+      `You can buy the ${model} at the LED Computers store in Yerevan or order it on our website with delivery across Armenia. Installment plans are available, and our consultants will help you check compatibility and choose the right model.`][LI[l]]);
     out.desc[l] = paras.join('\n\n');
   }
   return out;

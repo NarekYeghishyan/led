@@ -3,7 +3,7 @@
  * Real orders (plan step 10): checkout page, 1-click modal, order tracking. Orders go to POST /api/shop/orders, which re-prices
  * every line from the DB (the browser's cart prices are only shown). Layout and classes = the templates (shop_pages.html
  * checkout → styles/shop.css .co-*, oneclick.html .oc-*, track_content.html .tr-* → styles/orders.css), minus demo parts:
- * no delivery fees (the manager confirms them — open client question), no promo code, no instalment maths.
+ * no delivery fees (the manager confirms them — open client question), no promo code, no installment maths.
  * Online card payment (backend payments.ts, offered only while GET /api/shop/pay/config says so): the order is created first, then the
  * browser posts the signed form to the bank's card page (goPay) — the card is never typed on our site. The bank sends the visitor
  * back to /checkout/result?n=&k= (PayResult); sessionStorage `led-pay` brings a visitor who pressed "back" on the bank's page there too.
@@ -58,8 +58,8 @@ const T = {
   c3: ['Վճարման եղանակը', 'Способ оплаты', 'Payment'],
   cash: ['Կանխիկ', 'Наличными', 'Cash'], cashS: ['Ստանալիս՝ խանութում կամ առաքիչին', 'При получении: в магазине или курьеру', 'On receipt: in store or to the courier'],
   card: ['Քարտով ստանալիս', 'Картой при получении', 'Card on receipt'], cardS: ['ArCa, Visa, Mastercard', 'ArCa, Visa, Mastercard', 'ArCa, Visa, Mastercard'],
-  inst: ['Ապառիկ', 'Рассрочка', 'Instalments'], instS: ['Պայմանները կներկայացնի մենեջերը', 'Условия сообщит менеджер', 'The manager explains the terms'],
-  noInst: ['Այս գումարի համար ապառիկ հասանելի չէ։ Ընտրեք վճարման այլ եղանակ։', 'Для этой суммы рассрочка недоступна. Выберите другой способ оплаты.', 'Instalments are not available for this amount. Please choose another way to pay.'],
+  inst: ['Ապառիկ', 'Рассрочка', 'Installments'], instS: ['Պայմանները կներկայացնի մենեջերը', 'Условия сообщит менеджер', 'The manager explains the terms'],
+  noInst: ['Այս գումարի համար ապառիկ հասանելի չէ։ Ընտրեք վճարման այլ եղանակ։', 'Для этой суммы рассрочка недоступна. Выберите другой способ оплаты.', 'Installments are not available for this amount. Please choose another way to pay.'],
   bank: ['Անկանխիկ փոխանցում', 'Безналичный расчёт', 'Bank transfer'], bankS: ['Հաշիվ-ապրանքագիր ԱԱՀ-ով', 'Счёт для юр. лиц с НДС', 'VAT invoice for companies'],
   online: ['Քարտով առցանց', 'Картой онлайн', 'Card online'],
   onlineS: ['ArCa, Visa, Mastercard · բանկի պաշտպանված էջում', 'ArCa, Visa, Mastercard · на защищённой странице банка', 'ArCa, Visa, Mastercard · on the bank’s secure page'],
@@ -234,7 +234,7 @@ export function CheckoutPage({ lang, credit }: { lang: Lang; credit: Pick<Credit
   const [adrs, setAdrs] = useState<{ l: string; city: string; a: string }[]>([]);
   const [net, setNet] = useState<Record<string, boolean> | null>(null); // which ways of paying on the site are on; null = not loaded yet
   const [redir, setRedir] = useState(false);
-  const [noInst, setNoInst] = useState(false); // the API refused instalments (the minimum was changed meanwhile)
+  const [noInst, setNoInst] = useState(false); // the API refused installments (the minimum was changed meanwhile)
 
   useEffect(() => {
     fetch('/api/shop/pay/config').then((r) => r.json()).then((d) => setNet({ online: !!d?.online, idram: !!d?.idram })).catch(() => setNet({}));
@@ -280,7 +280,7 @@ export function CheckoutPage({ lang, credit }: { lang: Lang; credit: Pick<Credit
   const qp = (x: StoreItem) => quote?.lines.find((l) => l.code === codeOf(x.id))?.price ?? x.p;
   const cash = !cart || cashOk(cart.map(qp)); // a product over CASH_MAX → no cash
   useEffect(() => { if (!cash) setCo((c) => (c.pay === 'cash' ? { ...c, pay: 'card' } : c)); }, [cash, co.pay]);
-  // instalments from the minimum of the admin "Рассрочка" page, counted from the order total
+  // installments from the minimum of the admin "Рассрочка" page, counted from the order total
   const inst = !noInst && (!cart?.length || creditOk(quote?.total ?? cart.reduce((s, x) => s + x.p * (x.q || 1), 0), credit));
   useEffect(() => { if (!inst) setCo((c) => (c.pay === 'inst' ? { ...c, pay: 'cash' } : c)); }, [inst, co.pay]);
   const dayVal = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

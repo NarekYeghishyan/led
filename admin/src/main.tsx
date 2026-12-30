@@ -127,7 +127,7 @@ function Layout() {
           <NavLink to="/pages"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7"/></svg>{t('nav.pages')}</NavLink>
           <NavLink to="/discounts"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/></svg>{lang === 'ru' ? 'Скидки' : 'Discounts'}</NavLink>
           <NavLink to="/deal"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3-1-5 1-9z"/></svg>{lang === 'ru' ? 'Товар дня' : 'Product of the day'}</NavLink>
-          <NavLink to="/credit"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v13H3zM3 10h18M7 15h4"/></svg>{lang === 'ru' ? 'Рассрочка' : 'Instalments'}</NavLink>
+          <NavLink to="/credit"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v13H3zM3 10h18M7 15h4"/></svg>{lang === 'ru' ? 'Рассрочка' : 'Installments'}</NavLink>
           <NavLink to="/site-categories"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6v4H4zM14 5h6v4h-6zM14 15h6v4h-6zM7 9v8h7M7 13h7"/></svg>{t('nav.siteCategories')}</NavLink>
           <NavLink to="/product-categories"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>{t('nav.productCategories')}</NavLink>
           <NavLink to="/specs"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 12h7M4 18h10"/><circle cx="17" cy="12" r="3"/><path d="m19.5 14.5 2 2"/></svg>{t('nav.specs')}</NavLink>

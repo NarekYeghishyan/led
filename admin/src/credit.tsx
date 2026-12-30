@@ -12,17 +12,17 @@ interface Credit { on: boolean; rate: number; months: number; min: number; round
 type Form = Omit<Credit, 'rate' | 'months' | 'min' | 'sum'> & { rate: string; months: string; min: string; sum: string };
 
 const TX = {
-  title: ['Рассрочка', 'Instalments'],
+  title: ['Рассрочка', 'Installments'],
   intro: ['Платёж в месяц в карточке товара и калькулятор на главной. Это примерный расчёт для покупателя, точные условия даёт банк. Сайт обновляется в течение минуты после сохранения.',
     'Monthly payment on the product page and the home page calculator. It is an estimate for the customer; the bank gives the exact terms. The site updates within a minute after saving.'],
-  calc: ['Расчёт', 'Calculation'], on: ['Рассрочка доступна (карточка товара и оформление заказа)', 'Instalments available (product page and checkout)'],
+  calc: ['Расчёт', 'Calculation'], on: ['Рассрочка доступна (карточка товара и оформление заказа)', 'Installments available (product page and checkout)'],
   rate: ['Процент в месяц, % (от полной цены)', 'Monthly rate, % (of the full price)'], months: ['Срок, месяцев (3–60)', 'Term, months (3–60)'],
   min: ['Минимальная цена товара / сумма заказа, ֏ (0 = без минимума)', 'Minimum product price / order total, ֏ (0 = no minimum)'],
   round: ['Округление до 100 ֏', 'Rounding to 100 ֏'], up: ['вверх (как на led.am)', 'up (as on led.am)'], near: ['до ближайшей сотни', 'to the nearest hundred'],
   check: ['Проверка', 'Check'], price: ['Цена товара, ֏', 'Product price, ֏'], pay: ['Платёж в месяц', 'Monthly payment'],
   total: ['Всего покупатель заплатит', 'The customer pays in total'], over: ['переплата', 'overpayment'],
   low: ['Цена ниже минимальной — платёж в карточке не показывается.', 'Below the minimum price — no payment is shown on the product page.'],
-  offN: ['Рассрочка выключена: её нет ни в карточке товара, ни при оформлении заказа.', 'Instalments are off: not shown on the product page or at checkout.'],
+  offN: ['Рассрочка выключена: её нет ни в карточке товара, ни при оформлении заказа.', 'Installments are off: not shown on the product page or at checkout.'],
   formula: ['Формула: цена × (1 + процент × срок) ÷ срок', 'Formula: price × (1 + rate × term) ÷ term'],
   tip: ['Подсказка «i» в карточке товара', '"i" hint on the product page'],
   tipN: ['Пусто = стандартный текст (показан серым). Срок и слова «примерный расчёт» добавляются сами.', 'Empty = standard text (shown in grey). The term and "estimate" are added automatically.'],

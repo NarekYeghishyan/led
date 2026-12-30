@@ -143,7 +143,7 @@ export function BestTabs({ title, tabs, all, children }: { title: string; tabs: 
   );
 }
 
-/** Instalment calculator: rate, longest term, rounding and start sum from the admin "Рассрочка" page (lib/credit.ts). */
+/** Installment calculator: rate, longest term, rounding and start sum from the admin "Рассрочка" page (lib/credit.ts). */
 const fmtSum = (v: number) => String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 export function CreditCalc({ lang, price, credit }: { lang: Lang; price: number; credit: Credit }) {
   const [n, setN] = useState(credit.months);

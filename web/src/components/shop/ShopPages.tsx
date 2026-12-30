@@ -3,7 +3,7 @@
  * Cart, favourites and compare (plan step 7). They read the browser's store (lib/store.ts: localStorage led-cart / led-fav /
  * led-cmp, items "p<Access code>"); StoreSync in the layout has already re-checked prices and stock on this page load.
  * Markup and classes = the templates' shop pages (Design/site-src/shop_pages.html → styles/shop.css), minus the demo
- * parts: no invented delivery fees, promo codes, instalment maths or "best LED score". 1-click and checkout come with
+ * parts: no invented delivery fees, promo codes, installment maths or "best LED score". 1-click and checkout come with
  * real orders (step 10): checkout = /checkout, 1-click = components/orders/Orders.tsx.
  */
 import { UsdNote } from '@/components/UsdNote';

@@ -145,7 +145,7 @@ export class OrdersPublicController {
       if (kind === 'checkout') throw fail(HttpStatus.BAD_REQUEST, 'no_cash', 'Products over 300 000 AMD cannot be paid in cash');
       pay = 'card'; // 1-click has no payment choice
     }
-    if (pay === 'inst' && !(await creditAllowed(this.ds, total))) throw fail(HttpStatus.BAD_REQUEST, 'no_inst', 'The order total is below the minimum for instalments');
+    if (pay === 'inst' && !(await creditAllowed(this.ds, total))) throw fail(HttpStatus.BAD_REQUEST, 'no_inst', 'The order total is below the minimum for installments');
     const comment = str(b?.comment, 1000);
     const callMe = b?.call !== false;
 

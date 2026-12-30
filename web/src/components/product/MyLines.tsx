@@ -31,7 +31,7 @@ export function DramNote({ lang, price, sale }: P) {
 }
 
 /** Ways to pay: no cash when the product costs more than CASH_MAX — the same rule and the same price as at checkout.
- *  Instalments are named only when the monthly line above is shown (same rule: creditOk). */
+ *  Installments are named only when the monthly line above is shown (same rule: creditOk). */
 export function PayWays({ lang, price, sale, credit }: P & { credit: Credit }) {
   const mine = useMyPrice(price, sale);
   return <span>{t(lang, cashOk([mine]) ? 'pkPayT' : 'pkPayNoCash')}{creditOk(mine, credit) ? t(lang, 'pkPayInst') : ''}</span>;

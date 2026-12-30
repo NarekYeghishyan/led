@@ -129,7 +129,7 @@ export interface HomeBlocks {
 }
 export interface BuildCfg { k: 'office' | 'gamer' | 'pro'; title: L3; gone: 'hide' | 'auto'; parts: Partial<Record<string, number>> }
 export const getHomeBlocks = () => get<HomeBlocks>('/shop/blocks/home', ['blocks'], 60);
-/** Instalment settings (admin "Рассрочка"); the API being unreachable must not break a page → defaults. */
+/** Installment settings (admin "Рассрочка"); the API being unreachable must not break a page → defaults. */
 export const getCredit = (): Promise<Credit> => get<Credit>('/shop/blocks/credit', ['blocks'], 60).catch(() => CREDIT_DEFAULT);
 /** Products of the day for the home page; `next` = sold out for today, when the next one starts. */
 export const getDeal = () => get<{ items: ProductCard[]; next?: string }>('/shop/deal', ['products'], 60);

@@ -61,7 +61,7 @@ const TX = {
   kind_checkout: ['Оформление', 'Checkout'], kind_oneclick: ['1 клик', '1 click'],
   s_new: ['Новый', 'New'], s_confirmed: ['Подтверждён', 'Confirmed'], s_shipped: ['Отправлен / готов к выдаче', 'Shipped / ready'], s_done: ['Выполнен', 'Done'], s_cancelled: ['Отменён', 'Cancelled'],
   d_pick: ['Самовывоз', 'Pick-up'], d_cour: ['Курьер по Еревану', 'Courier, Yerevan'], d_reg: ['Доставка по Армении', 'Delivery in Armenia'],
-  p_cash: ['Наличные', 'Cash'], p_card: ['Карта при получении', 'Card on receipt'], p_inst: ['Рассрочка', 'Instalments'], p_bank: ['Безнал (счёт)', 'Bank transfer'],
+  p_cash: ['Наличные', 'Cash'], p_card: ['Карта при получении', 'Card on receipt'], p_inst: ['Рассрочка', 'Installments'], p_bank: ['Безнал (счёт)', 'Bank transfer'],
   shipNote: ['Стоимость доставки не рассчитана — сообщите покупателю по телефону.', 'Delivery cost is not calculated — tell the customer by phone.'],
   p_online: ['Картой онлайн', 'Card online'], p_idram: ['Idram', 'Idram'],
   ps_pending: ['ждёт оплаты', 'awaiting payment'], ps_authorized: ['заблокировано', 'blocked'], ps_paid: ['оплачен', 'paid'],

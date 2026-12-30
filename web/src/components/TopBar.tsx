@@ -1,5 +1,5 @@
 'use client';
-/** Top bar: tagline, Instalments · About · Help ▾ · Contacts , phone list, language, currency. */
+/** Top bar: tagline, Installments · About · Help ▾ · Contacts , phone list, language, currency. */
 import { contacts, show, tel, tgUrl, vbUrl, waUrl } from '@/lib/contacts';
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';

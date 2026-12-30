@@ -140,7 +140,7 @@ document.addEventListener('DOMContentLoaded',function(){
   const HYM=['հունվարի','փետրվարի','մարտի','ապրիլի','մայիսի','հունիսի','հուլիսի','օգոստոսի','սեպտեմբերի','հոկտեմբերի','նոյեմբերի','դեկտեմբերի'];
   const dfmt=d=>{if(!d)return'';const x=new Date(d);if(L()===1)return`${x.getDate()} ${HYM[x.getMonth()]} ${x.getFullYear()} թ.`;return x.toLocaleDateString(['ru-RU','hy-AM','en-GB'][L()],{day:'numeric',month:'long',year:'numeric'})};
   const ST={received:0,process:1,resolved:2};
-  const PAY={cash:["Наличными","Կանխիկ","Cash"],card:["Картой","Քարտով","Card"],bank:["Перечислением","Փոխանցումով","Bank transfer"],credit:["Рассрочка","Ապառիկ","Instalments"]};
+  const PAY={cash:["Наличными","Կանխիկ","Cash"],card:["Картой","Քարտով","Card"],bank:["Перечислением","Փոխանցումով","Bank transfer"],credit:["Рассрочка","Ապառիկ","Installments"]};
   let sec=(location.hash||'#ov').slice(1), flt=-1, adrEdit=null, u=null, ORD=[], state='load';
   if(!T[sec]||!['ov','orders','profile','adr','pwd'].includes(sec))sec='ov';
   const mapOrder=o=>{const s=ST[o.status]??0;return{n:o.legacyId||('S-'+o.id),d:o.orderedAt,s,raw:o.status,cur:o.currency,paid:o.paid,

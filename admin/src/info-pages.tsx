@@ -1,5 +1,5 @@
 /**
- * Admin "Страницы сайта" (/admin/pages, plan step 8): texts of the info pages (instalments, about, help pages, delivery,
+ * Admin "Страницы сайта" (/admin/pages, plan step 8): texts of the info pages (installments, about, help pages, delivery,
  * warranty, exchange, contacts) in HY · RU · EN — browser title, heading, lead line and the body HTML.
  * Starts from the template text (GET /info-defaults.json from the storefront); only fields that differ from it are saved
  * (site-blocks 'info'), so "Reset" = back to the template. The server keeps formatting only (no scripts/forms); the
@@ -14,7 +14,7 @@ type L3 = 'hy' | 'ru' | 'en';
 type F = { title: string; h1: string; lead: string; html: string };
 type All = Record<string, Partial<Record<L3, Partial<F>>>>;
 const PAGES: [string, string, string, string][] = [ // key, RU name, EN name, site path
-  ['credit', 'Рассрочка', 'Instalments', '/credit'], ['about', 'О нас', 'About us', '/about'], ['buy', 'Как купить', 'How to buy', '/how-to-buy'],
+  ['credit', 'Рассрочка', 'Installments', '/credit'], ['about', 'О нас', 'About us', '/about'], ['buy', 'Как купить', 'How to buy', '/how-to-buy'],
   ['order', 'Как заказать', 'How to order', '/how-to-order'], ['pay', 'Как оплатить', 'How to pay', '/how-to-pay'], ['delivery', 'Доставка', 'Delivery', '/delivery'],
   ['warranty', 'Гарантия', 'Warranty', '/warranty'], ['exchange', 'Обмен и возврат', 'Exchange & returns', '/exchange'], ['contacts', 'Контакты', 'Contacts', '/contacts'],
 ];

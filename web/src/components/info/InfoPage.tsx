@@ -35,7 +35,7 @@ const hrsLines = (html: string) => html.replace(/(class="ip-hrs">)([^<]+)/g, (_,
 
 /** [hy, ru, en] */
 const T: Record<string, [string, string, string]> = {
-  credit: ['Ապառիկ', 'Рассрочка', 'Instalments'], about: ['Մեր մասին', 'О нас', 'About us'], help: ['Օգնություն', 'Помощь', 'Help'],
+  credit: ['Ապառիկ', 'Рассрочка', 'Installments'], about: ['Մեր մասին', 'О нас', 'About us'], help: ['Օգնություն', 'Помощь', 'Help'],
   buy: ['Ինչպես գնել', 'Как купить', 'How to buy'], order: ['Ինչպես պատվիրել', 'Как заказать', 'How to order'], pay: ['Ինչպես վճարել', 'Как оплатить', 'How to pay'],
   delivery: ['Առաքում', 'Доставка', 'Delivery'], warranty: ['Երաշխիք', 'Гарантия', 'Warranty'], exchange: ['Փոխանակում', 'Обмен и возврат', 'Exchange & returns'],
   contacts: ['Կոնտակտներ', 'Контакты', 'Contacts'], register: ['Գրանցում', 'Регистрация', 'Registration'], login: ['Մուտք', 'Вход', 'Log in'],

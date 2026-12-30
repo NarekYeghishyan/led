@@ -8,7 +8,7 @@
  * Admin: GET/PUT /api/admin/site-blocks/:key (logged in change_log, entity 'site_block'); site: GET /api/shop/blocks/:key.
  * 'info': { [page]: { [hy|ru|en]: { title, h1, lead, html } } } — edited texts of the info pages (empty field = template
  *   text). html goes through html-clean.ts (formatting only).
- * 'credit': { on, rate, months, min, round, sum, tip } — instalment settings (admin "Рассрочка", formula in web/src/lib/credit.ts).
+ * 'credit': { on, rate, months, min, round, sum, tip } — installment settings (admin "Рассрочка", formula in web/src/lib/credit.ts).
  * 'contacts': { phones[{num, main}], wa, vb, tg, email, service, address, hours, fb, ig, yt } — store contacts used all over the site
  *   (admin "Контакты", web/src/lib/contacts.ts; empty record = the defaults below, same as CONTACTS_DEFAULT there).
  * 'loyalty': customer status tiers (admin "Статусы клиентов", loyalty.ts).
@@ -106,7 +106,7 @@ function cleanCredit(b: Record<string, unknown>) {
     tip: txt(b.tip, 300),
   };
 }
-/** Instalments at checkout: switched on and the order total reaches the minimum (same rule as creditOk in web/src/lib/credit.ts). */
+/** Installments at checkout: switched on and the order total reaches the minimum (same rule as creditOk in web/src/lib/credit.ts). */
 export async function creditAllowed(ds: DataSource, total: number) {
   const [r] = await ds.query(`SELECT data FROM site_blocks WHERE key = 'credit'`);
   const c = cleanCredit(r?.data || {});
