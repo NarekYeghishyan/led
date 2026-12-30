@@ -23,7 +23,7 @@ say('migrations', n);
 const seed = (...a) => execFileSync(process.execPath, [req.resolve('tsx/cli'), 'prisma/seed.ts', ...a], { cwd: API, stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8' });
 seed(); seed('--specs'); seed('--phone-models'); say('seed');
 const one = async (q, a) => (await db.query(q, a)).rows[0];
-const owner = await one(`INSERT INTO users (first_name, last_name, phone, phone_verified_at, updated_at) VALUES ('Owner', 'Test', '+37491000001', now(), now()) RETURNING id`);
+const owner = await one(`INSERT INTO users (first_name, last_name, phone, phone_verified_at, role, updated_at) VALUES ('Owner', 'Test', '+37491000001', now(), 'shop_owner', now()) RETURNING id`);
 const buyers = []; for (let i = 0; i < 6; i++) buyers.push((await one(`INSERT INTO users (first_name, last_name, phone, phone_verified_at, updated_at) VALUES ('Buyer', $1, $2, now(), now()) RETURNING id`, [`N${i}`, `+3749100001${i}`])).id);
 const shop = await one(`INSERT INTO shops (owner_user_id, name, slug, contact_name, city, address, region_id, area_id, status, api_enabled, created_at, updated_at) VALUES ($1, 'LED TEST', 'led-test', 'Test', 'Yerevan', 'Test street 11', 1, 3, 'active', true, now() - interval '60 days', now()) RETURNING id`, [owner.id]);
 await db.query(`INSERT INTO shop_locations (shop_id, region_id, area_id, address, is_main, updated_at) VALUES ($1, 1, 3, 'Test street 11', true, now())`, [shop.id]);
@@ -45,12 +45,13 @@ app.use((q, s, next) => { // the public address is /api/v1/partner (nginx passes
 });
 app.use(req('cookie-parser')()); app.use('/uploads', resizedPhotos(WORK + '/uploads')); app.useStaticAssets(WORK + '/uploads', { prefix: '/uploads' });
 await app.listen(Number(PORT)); say('api', PORT);
-const svc = { admin: 'modules/admin/admin.service.js:AdminService', sales: 'modules/sales/sales.service.js:SalesService', flow: 'modules/vouchers/voucher-flow.service.js:VoucherFlowService', offers: 'modules/vouchers/offers.service.js:OffersService', lots: 'modules/shop/shop-lots.service.js:ShopLotsService' };
+const svc = { admin: 'modules/admin/admin.service.js:AdminService', sales: 'modules/sales/sales.service.js:SalesService', flow: 'modules/vouchers/voucher-flow.service.js:VoucherFlowService', offers: 'modules/vouchers/offers.service.js:OffersService', lots: 'modules/shop/shop-lots.service.js:ShopLotsService',
+  bids: 'modules/bids/bids.service.js:BidsService', closing: 'modules/closing/closing.service.js:ClosingService', keys: 'modules/partner/integrations.service.js:IntegrationsService' };
 http.createServer((q, s) => { let b = ''; q.on('data', (x) => { b += x; }).on('end', async () => { const o = b ? JSON.parse(b) : {}, out = (x, c = 200) => { s.statusCode = c; s.end(JSON.stringify(x ?? null)); };
   try {
     if (q.url === '/stop') { out({}); return stop(); }
     if (q.url === '/log') { const l = log; log = []; return out(l); }
-    if (q.url === '/info') return out({ key: key.key, shop: shop.id, owner: owner.id, buyers });
+    if (q.url === '/info') return out({ key: key.key, shop: shop.id, owner: owner.id, buyers, dir: WORK });
     if (q.url === '/fail') { fail = o; return out(o); }
     if (q.url === '/sql') return out((await db.query(o.q, o.a || [])).rows);
     if (q.url === '/call') { const [f, c] = svc[o.svc].split(':'); const S = app.get(req(`${API}/dist/${f}`)[c], { strict: false }); return out(await S[o.fn](...o.args)); }

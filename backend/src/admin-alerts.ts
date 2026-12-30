@@ -12,6 +12,7 @@
  *    API itself down can't be told by the API: deploy/watchdog.sh (cron on the host) sends that with the same token (event api_down).
  *  - backup: no good copy of the database for more than a day / copies are made again; somebody restored data from a copy (backup.ts).
  *  - oa: the exchange with OnlineAjurd (onlineajurd.ts) had no good round for 15 minutes / works again.
+ *  - oa_bid, oa_end, oa_decide: auctions there (onlineajurd-auctions.ts): the first bid, an end without a sale, a decision only a person can take.
  *  - disk_low, sync_error (agent reports an error), order_waiting (new order untouched > 1 h), payment_review,
  *    build_hidden (an own "ready build" of the home page is not shown: a part sold out, no replacement, conflict),
  *    org_registered (a dealer or company registered on the site; company name and tax code only, the phone is on the customer card),
@@ -30,6 +31,7 @@ import { PhotoBatchService } from './photo-batch';
 import { ROLE_NAMES, webCheck } from './site-builds';
 import { BackupService } from './backup';
 import { OnlineAjurdService } from './onlineajurd';
+import { OA_WAITS } from './onlineajurd-auctions';
 
 type Chat = { id: string; title: string };
 type Settings = { token?: string; botName?: string; enabled?: boolean; chats?: Chat[]; events?: Record<string, boolean>; dailyAt?: string };
@@ -68,6 +70,9 @@ export const EVENTS: { key: string; group: string; on: boolean; ru: string; en: 
   { key: 'disk_low', group: 'system', on: true, ru: 'Мало места на диске сервера (< 10 % или < 5 ГБ)', en: 'Low disk space on the server (< 10 % or < 5 GB)' },
   { key: 'order_waiting', group: 'orders', on: true, ru: 'Новый заказ ждёт больше 1 часа (никто не взял)', en: 'New order waiting over 1 hour' },
   { key: 'payment_review', group: 'orders', on: true, ru: 'Онлайн-оплата требует проверки (банк одобрил, но ответ не совпал)', en: 'Online payment needs a check (approved but mismatched)' },
+  { key: 'oa_bid', group: 'auctions', on: true, ru: 'Первая ставка на аукционе', en: 'First bid on an auction' },
+  { key: 'oa_end', group: 'auctions', on: true, ru: 'Аукцион закончился без продажи (нет ставок, товар продан в магазине, никто не забрал)', en: 'An auction ended without a sale (no bids, sold in the store, nobody came)' },
+  { key: 'oa_decide', group: 'auctions', on: true, ru: 'Аукцион ждёт вашего решения (победитель не пришёл или отказался, товара уже нет, не может начаться)', en: 'An auction needs your decision (the winner did not come or refused, the piece is gone, it cannot start)' },
   { key: 'org_registered', group: 'customers', on: true, ru: 'На сайте зарегистрировался дилер или компания', en: 'A dealer or company registered on the site' },
   { key: 'admin_login_failed', group: 'security', on: true, ru: 'Много неверных паролей в админку (≥ 5 за 15 мин)', en: 'Many wrong admin passwords (≥ 5 in 15 min)' },
   { key: 'admin_login_new_ip', group: 'security', on: true, ru: 'Вход в админку с нового IP-адреса', en: 'Admin login from a new IP address' },
@@ -235,6 +240,7 @@ export class AdminAlertsService implements OnApplicationBootstrap, OnApplication
       await this.notReady(s);
       await this.orders(s);
       await this.registrations(s);
+      await this.auctions(s);
       await this.reviews(s);
       await this.builds(s);
       await this.logins(s);
@@ -420,6 +426,29 @@ export class AdminAlertsService implements OnApplicationBootstrap, OnApplication
     this.st.regId = Number(max);
   }
 
+  /** oa_auctions.told = what was reported. Not delivered → again next minute; switched off → not told later either. */
+  private async auctions(s: Settings) {
+    type A = { id: number; name: string; code: number | null; step: string; status: string | null; result: string | null; bids: number; price: number | null; start: number; site: number | null; told: string[];
+      hold: string | null; offer: Date | null; short: Date | null; late: string | null; next: number | null; waits: boolean };
+    const rows: A[] = await this.ds.query(`SELECT a.id, COALESCE(p.name, a.title) AS name, p.external_id AS code, a.step, a.status, a.result, a.bids, a.price, (a.terms->>'start')::float AS start, a.site_price AS site, a.told,
+        a.hold, a.offer_since AS offer, a.short_since AS short, ${OA_WAITS} AS waits, (SELECT (n.terms->>'start')::float FROM oa_auctions n WHERE n.prev_id = a.id LIMIT 1) AS next,
+        (SELECT c.code FROM oa_codes c WHERE c.lot_id = a.lot_id AND c.auction AND c.status = 'expired' ORDER BY c.created_at DESC LIMIT 1) AS late
+      FROM oa_auctions a LEFT JOIN products p ON p.id = a.product_id WHERE a.step <> 'over' OR (a.own AND a.over_at > now() - interval '1 day') ORDER BY a.id`);
+    const tell = async (event: string, title: (n: number) => string, mark: (a: A) => string | false | null, line: (a: A) => string, foot = '') => {
+      const l = rows.filter((a) => { const k = mark(a); return k && !a.told.includes(k); });
+      if (!l.length) return;
+      const text = [`<b>${title(l.length)}</b>`, '', ...l.slice(0, 20).map((a) => `• <a href="${site()}/admin/onlineajurd/auctions/${a.id}">${esc(a.name.slice(0, 90))}</a>${a.code ? ` #${a.code}` : ''}\n   ${line(a)}`), l.length > 20 ? `… и ещё ${l.length - 20}` : '', foot].filter((x, i) => x || i === 1);
+      if ((await this.send(event, text.join('\n'), s)) || !this.on(s, event)) for (const a of l) await this.ds.query(`UPDATE oa_auctions SET told = array_append(told, $2) WHERE id = $1`, [a.id, mark(a)]);
+    };
+    await tell('oa_bid', (n) => (n === 1 ? '🔨 Первая ставка на аукционе OnlineAjurd' : `🔨 Первые ставки на аукционах OnlineAjurd: ${n}`), (a) => a.status === 'active' && a.bids > 0 && 'bid', (a) => `${fmt(a.price || 0)}${a.site ? ` · цена на сайте ${fmt(a.site)}` : ''}`);
+    const END: Record<string, string> = { nobids: 'ставок не было', unsold: 'никто не забрал товар', gone: 'снят: товар продан в магазине', blocked: 'заблокирован на OnlineAjurd', failed: 'не смог начаться' };
+    await tell('oa_end', (n) => (n === 1 ? '🏁 Аукцион закончился без продажи' : `🏁 Аукционы закончились без продажи: ${n}`), (a) => a.step === 'over' && a.result! in END && 'end', (a) => `${END[a.result!]}${a.next ? `. Новый круг: от ${fmt(a.next)}` : ''}`);
+    await tell('oa_decide', (n) => (n === 1 ? '❗ Аукцион ждёт вашего решения' : `❗ Аукционы ждут вашего решения: ${n}`),
+      (a) => a.waits && (a.step === 'planned' ? (a.hold ? 'rejected' : 'stuck') : a.short && a.bids ? `short ${Number(a.short)}` : a.late ? `late ${a.late}` : `offer ${Number(a.offer)}`),
+      (a) => (a.step === 'planned' ? (a.hold ? 'модератор OnlineAjurd не одобрил его' : 'не может начаться, причина на странице аукциона')
+        : a.short && a.bids ? 'товара уже нет в Access, а ставки есть' : a.late ? 'победитель не пришёл вовремя: отметьте «Не пришёл» или «Выдан»' : 'победитель отказался или не пришёл: предложить следующему участнику?'));
+  }
+
   private async logins(s: Settings) {
     const [{ max }] = await this.ds.query(`SELECT COALESCE(MAX(id), 0)::bigint AS max FROM login_log`);
     const first = this.st.loginId === undefined;
@@ -469,6 +498,7 @@ export class AdminAlertsService implements OnApplicationBootstrap, OnApplication
           (SELECT COUNT(*)::int FROM product_ai_categories a JOIN products x ON x.id = a.product_id WHERE a.status = 'pending' AND x.quantity > 0 AND x.deleted_at IS NULL) AS "catRev"
         FROM products p WHERE p.deleted_at IS NULL AND p.is_visible AND NOT p.discontinued`),
     ]);
+    const [a] = await this.ds.query(`SELECT COUNT(*) FILTER (WHERE a.step = 'live' AND a.status = 'active')::int AS run, COUNT(*) FILTER (WHERE ${OA_WAITS})::int AS waits FROM oa_auctions a WHERE a.step <> 'over'`);
     const down = Object.keys(this.st.down || {}), copies = await this.backup.state();
     const L = [`📊 <b>Сводка за вчера</b>`, '',
       `🛒 Заказов: <b>${o.n}</b> на ${fmt(o.sum)}${o.cancelled ? ` (отменено ${o.cancelled})` : ''}`,
@@ -476,6 +506,7 @@ export class AdminAlertsService implements OnApplicationBootstrap, OnApplication
       `👤 Новых регистраций за сутки: ${n.reg}`,
       `🤖 Ждут подтверждения: фото AI ${n.photoRev} · категории AI ${n.catRev}`,
       `📦 В наличии без фото: ${n.noPhoto} · без цены: ${n.noPrice} · без категории: ${n.noCat}`,
+      ...(a.run || a.waits ? [`🔨 Аукционы OnlineAjurd: идут ${a.run}${a.waits ? ` · ждут вашего решения ${a.waits}` : ''}`] : []),
       copies.problem ? '🔴 Нет свежей резервной копии' : copies.at ? `💾 Резервная копия: ${when(copies.at)}` : '💾 Резервной копии ещё нет',
       down.length ? `🔴 Не работает: ${down.join(', ')}` : '🟢 Все системы работают',
       '', `<a href="${site()}/admin/">Открыть админку</a>`];

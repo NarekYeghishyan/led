@@ -19,7 +19,7 @@ const TX = {
   same: ['тот же бот, что и для заказов', 'same bot as orders'], remove: ['Удалить бота', 'Remove bot'], removeQ: ['Удалить токен и выключить уведомления администратору?', 'Remove the token and turn admin alerts off?'],
   chats: ['Куда отправлять', 'Where to send'], find: ['Найти чаты', 'Find chats'], none: ['Чатов не найдено. Напишите боту /start и нажмите ещё раз.', 'No chats found. Write /start to the bot and press again.'],
   enabled: ['Уведомления включены', 'Alerts on'], events: ['Какие уведомления присылать', 'Which alerts to send'],
-  catalog: ['Каталог', 'Catalog'], system: ['Работа системы', 'System'], orders: ['Заказы и оплата', 'Orders and payment'], customers: ['Покупатели', 'Customers'], security: ['Безопасность', 'Security'], report: ['Отчёты', 'Reports'],
+  catalog: ['Каталог', 'Catalog'], system: ['Работа системы', 'System'], orders: ['Заказы и оплата', 'Orders and payment'], auctions: ['Аукционы на OnlineAjurd', 'Auctions on OnlineAjurd'], customers: ['Покупатели', 'Customers'], security: ['Безопасность', 'Security'], report: ['Отчёты', 'Reports'],
   at: ['в', 'at'], tz: ['(время Еревана)', '(Yerevan time)'],
   all: ['Все', 'All'], noneBtn: ['Ни одного', 'None'],
   save: ['Сохранить', 'Save'], saved: ['Настройки сохранены', 'Settings saved'], test: ['Отправить проверку', 'Send test'], daily: ['Прислать сводку сейчас', 'Send summary now'],
@@ -48,7 +48,7 @@ export function AdminAlerts() {
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(''), 6000); return () => clearTimeout(t); }, [msg]);
   if (!s) return err ? <div className="error">{err}</div> : null;
   const options = [...sel, ...(found || []).filter((c) => !sel.some((x) => x.id === c.id))];
-  const groups = ['catalog', 'system', 'orders', 'customers', 'security', 'report'] as const;
+  const groups = ['catalog', 'system', 'orders', 'auctions', 'customers', 'security', 'report'] as const;
   const box = { padding: 16, marginBottom: 16, maxWidth: 900 };
 
   return (

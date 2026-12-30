@@ -122,14 +122,24 @@ export class TelegramService {
     } catch (e) { this.fail(e); }
   }
 
-  /** A pickup code was bought on OnlineAjurd (onlineajurd.ts). Who the buyer is stays over there: the shop's page on OnlineAjurd shows it. false = nobody got it. */
-  async marketSale(c: { title: string; amount: number; until: Date | null; article: number | null }): Promise<boolean> {
+  /** A pickup code was bought or won on OnlineAjurd (onlineajurd.ts). Who the buyer is stays over there: the shop's page on OnlineAjurd shows it. false = nobody got it. */
+  marketSale(c: { title: string; amount: number; until: Date | null; article: number | null; auction?: boolean; place?: number | null }): Promise<boolean> {
+    return this.staff([c.auction ? `🏆 <b>Аукцион на OnlineAjurd выигран</b>${(c.place ?? 1) > 1 ? ` (предложение приняло ${c.place}-е место)` : ''}` : `🛒 <b>Покупка на OnlineAjurd</b>`, esc(c.title), `💰 ${fmt(c.amount)}`, c.until ? `⏳ Покупатель может прийти до ${when(c.until)}` : '',
+      `📦 Отложите товар${c.article ? `, код ${c.article}` : ''}. Код покупателя проверьте в кабинете магазина на OnlineAjurd или в админке: OnlineAjurd → «Выдача».`]);
+  }
+  /** Auctions have started there (onlineajurd-auctions.ts): one piece of each product has to stay in the store. */
+  marketAuctions(l: { title: string; article: number | null; start: number; until: Date | null }[]): Promise<boolean> {
+    return this.staff([l.length === 1 ? '🔨 <b>Начался аукцион на OnlineAjurd</b>' : `🔨 <b>Начались аукционы на OnlineAjurd: ${l.length}</b>`,
+      ...l.slice(0, 20).map((x) => `${l.length > 1 ? '• ' : ''}${esc(x.title.slice(0, 120))}${x.article ? `, код ${x.article}` : ''} — от ${fmt(x.start)}${x.until ? `, до ${when(x.until)}` : ''}`), l.length > 20 ? `… и ещё ${l.length - 20}` : '',
+      `📦 Отложите по одной штуке: победитель придёт за ней после окончания.`]);
+  }
+  /** To every staff chat. false = nobody got it. */
+  private async staff(lines: string[]): Promise<boolean> {
     let sent = 0;
     try {
       const s = await this.settings();
       if (!s.enabled || !s.token || !s.chats?.length) return true;
-      const text = [`🛒 <b>Покупка на OnlineAjurd</b>`, esc(c.title), `💰 ${fmt(c.amount)}`, c.until ? `⏳ Покупатель может прийти до ${when(c.until)}` : '',
-        `📦 Отложите товар${c.article ? `, код ${c.article}` : ''}. Код покупателя проверьте в кабинете магазина на OnlineAjurd.`].filter(Boolean).join('\n');
+      const text = lines.filter(Boolean).join('\n');
       for (const x of s.chats) await tg(s.token, 'sendMessage', { chat_id: x.id, text, parse_mode: 'HTML' }).then(() => sent++, (e) => this.fail(e));
     } catch (e) { this.fail(e); }
     return sent > 0;

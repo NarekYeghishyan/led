@@ -40,7 +40,7 @@ const TABLES: Record<string, 'restored' | 'partly' | 'kept'> = {
   order_telegram: 'kept', customer_wishlist: 'kept', customer_favorites: 'kept', customer_reset_codes: 'kept', customer_import_log: 'kept',
   admin_users: 'kept', login_log: 'kept', change_log: 'kept', migrations: 'kept',
   deals: 'kept', product_photo_jobs: 'kept', product_compat: 'kept', // today's deals, AI work
-  oa_items: 'kept', oa_codes: 'kept', // what is on OnlineAjurd now
+  oa_items: 'kept', oa_codes: 'kept', oa_auctions: 'kept', // what is on OnlineAjurd now
   partner_rows: 'kept', partners: 'kept', // partner API: ids the partner sites have stored, their logins
 };
 /** The site's own columns of `products`, by part of the preview. A new web column must be added here. */

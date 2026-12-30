@@ -19,6 +19,7 @@ interface Dash {
   customers: Record<'total' | 'new7' | 'newToday' | 'logins24' | 'failed24' | 'adminFailed24', number>;
   staff: { at: string; ok: boolean; ip: string | null; country: string | null; ua: string | null; id: number; name: string | null; email: string }[];
   pay: { review: number; authorized: number };
+  /** on OnlineAjurd: waiting for a decision, running */ auctions: { waits: number; run: number };
   setup: { telegram: boolean; mail: boolean; mailDevLog: boolean; orderEmail: boolean; payment: boolean; /** what is wrong with the backups */ backup: string | null };
 }
 
@@ -26,7 +27,7 @@ const RU = {
   morning: 'Доброе утро', day: 'Добрый день', evening: 'Добрый вечер', night: 'Доброй ночи',
   attention: 'Требует внимания', allGood: 'Всё в порядке — срочных дел нет', allGoodSub: 'Новые заказы и проблемы появятся здесь сами.',
   newOrders: 'Новые заказы ждут звонка', newOld: 'из них ждут больше часа', confirmed: 'Подтверждены — собрать и отправить',
-  shipped: 'В пути — закрыть, когда доставлены', payReview: 'Оплата требует проверки с банком', payAuth: 'Деньги заблокированы — списать при отправке',
+  shipped: 'В пути — закрыть, когда доставлены', payReview: 'Оплата требует проверки с банком', payAuth: 'Деньги заблокированы — списать при отправке', auctions: 'Аукционы OnlineAjurd ждут решения',
   photoReview: 'AI-фото ждут проверки', catReview: 'AI-категории ждут проверки', noPhoto: 'Товары на сайте без фото',
   noCategory: 'Товары на сайте без категории', noPrice: 'В наличии, но нет цены прайса (не на сайте)', notInList: 'В наличии, но «Прайс-лист = Нет» (не на сайте)',
   adminFailed: 'Неудачные входы в админку за 24 ч', setTelegram: 'Telegram-уведомления о заказах не настроены', setMail: 'Почта (SMTP) не настроена — письма не уходят',
@@ -44,7 +45,7 @@ const EN: typeof RU = {
   morning: 'Good morning', day: 'Good afternoon', evening: 'Good evening', night: 'Good night',
   attention: 'Needs attention', allGood: 'All good — nothing urgent', allGoodSub: 'New orders and problems will show up here by themselves.',
   newOrders: 'New orders waiting for a call', newOld: 'waiting over an hour', confirmed: 'Confirmed — pack and send',
-  shipped: 'On the way — close when delivered', payReview: 'Payment needs a check with the bank', payAuth: 'Money blocked — charge when sending',
+  shipped: 'On the way — close when delivered', payReview: 'Payment needs a check with the bank', payAuth: 'Money blocked — charge when sending', auctions: 'OnlineAjurd auctions need a decision',
   photoReview: 'AI photos to review', catReview: 'AI categories to review', noPhoto: 'Products on the site without a photo',
   noCategory: 'Products on the site without a category', noPrice: 'In stock without a price-list price (not on site)', notInList: 'In stock but "Price list = No" (not on site)',
   adminFailed: 'Failed admin logins in 24 h', setTelegram: 'Telegram order alerts are not set up', setMail: 'E-mail (SMTP) not set up — no e-mails go out',
@@ -86,6 +87,7 @@ export function DashboardPage() {
     const o = d.orders, c = d.catalog, st = d.setup;
     if (o.new) items.push({ n: o.new, label: tx.newOrders, to: '/orders?status=new', tone: 'bad', icon: '🛒', sub: o.newOld ? `${o.newOld} ${tx.newOld}` : undefined });
     if (d.pay.review) items.push({ n: d.pay.review, label: tx.payReview, to: '/orders?status=all', tone: 'bad', icon: '💳' });
+    if (d.auctions.waits) items.push({ n: d.auctions.waits, label: tx.auctions, to: '/onlineajurd/auctions', tone: 'bad', icon: '🔨' });
     if (d.customers.adminFailed24 >= 3) items.push({ n: d.customers.adminFailed24, label: tx.adminFailed, to: '/staff', tone: 'bad', icon: '🔐' });
     if (st.backup) items.push({ n: 0, label: tx.noBackup, to: '/backups', tone: 'bad', icon: '💾' });
     if (o.confirmed) items.push({ n: o.confirmed, label: tx.confirmed, to: '/orders?status=confirmed', tone: 'warn', icon: '📦' });

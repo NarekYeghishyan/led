@@ -95,6 +95,11 @@ export async function check(ds: DataSource, code: number): Promise<(Cand & { oth
   const [r] = await ds.query(`SELECT ${CAND}, (${OTHER_PRICE})::float AS other, (${SELLABLE}) AS sellable FROM ${FROM} WHERE p.external_id = $1 AND p.deleted_at IS NULL`, [code]);
   return r || null;
 }
+/** «Диллерская цена2» in ֏ by product id: a hint in the admin form for auctions (onlineajurd-auctions.ts), it never leaves the admin. */
+export async function dealerPrices(ds: DataSource, ids: number[]): Promise<Map<number, number>> {
+  const r: { id: number; price: number | null }[] = ids.length ? await ds.query(`SELECT p.id, d.price::float AS price FROM ${FROM} WHERE p.id = ANY($1::int[])`, [ids]) : [];
+  return new Map(r.filter((x) => Number(x.price) > 0).map((x) => [x.id, Number(x.price)]));
+}
 export const problem = (c: Awaited<ReturnType<typeof check>>) => (!c ? 'Товар с таким кодом не найден' : !c.sellable ? 'Товара сейчас нет на сайте (нет в наличии, скрыт или не в прайс-листе)'
   : !(c.price > 0) ? 'В Access нет «Диллерская цена 2» для этого товара' : c.price >= c.other ? 'Диллерская цена 2 не ниже текущей цены на сайте' : null);
 

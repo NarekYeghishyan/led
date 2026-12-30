@@ -1,29 +1,26 @@
 /**
  * "OnlineAjurd" (/admin/onlineajurd, super admin only; backend onlineajurd.ts): our products on the marketplace onlineajurd.am. Five products to look
- * at first, then all the rest with one button; what is there, what isn't and why; purchases with a pickup code.
+ * at first, then all the rest with one button; what is there, what isn't and why. Auctions and the pickup desk are the tabs next to it (oa-*.tsx).
  */
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from './api';
 import { useI18n } from './i18n';
+import { money, OaHead, type OaLink, OaNoKey, type OaShop, OaTrouble, type Trouble, useTx, useWhy, type Why } from './oa-common';
 
-interface Why { k: 'hidden' | 'photo' | 'category' | 'skip' | 'spec'; ru?: string; en?: string }
 interface Line {
-  id: number; code: number; name: string; price: number; stock: number; photo: string | null; url: string | null; at: string | null; s: string;
-  why?: Why[]; trouble?: { code: string; fields: Record<string, string>; retry: number | null };
+  id: number; code: number; name: string; price: number; /** for sale there */ stock: number; /** kept aside for auctions */ held: number; photo: string | null; url: string | null; at: string | null; s: string;
+  why?: Why[]; trouble?: Trouble;
 }
-interface Sale { code: string; title: string; status: string; amount: number; validUntil: string | null; at: string; productId: number | null; article: number | null }
 type Mode = 'off' | 'first' | 'all' | 'clear';
 interface View {
-  key: boolean; loading: boolean; mode: Mode; was?: Mode; link: { ok: boolean; why: string; text: string; until: number }; n: Record<string, number>; problems: number; minutes: number; scarce: boolean;
-  shop: { name: string; url: string } | null; first: Line[]; trial: boolean; codes: Sale[];
+  key: boolean; loading: boolean; mode: Mode; was?: Mode; link: OaLink; n: Record<string, number>; problems: number; minutes: number; scarce: boolean;
+  shop: OaShop | null; first: Line[]; trial: boolean;
 }
 type Tab = 'problems' | 'live' | 'waiting' | 'skipped';
 
 const TX = {
   note: ['Товары сайта на маркетплейсе onlineajurd.am. Цена, наличие, фото и описание обновляются там сами, каждую минуту.', 'Products of the site on the marketplace onlineajurd.am. Price, stock, photos and description are kept up to date there automatically, every minute.'],
-  shop: ['Магазин на OnlineAjurd', 'The shop on OnlineAjurd'],
-  noKey: ['Обмен ещё не подключён: на сервере сайта нет ключа OnlineAjurd (OA_KEY).', 'The exchange is not connected yet: the server has no OnlineAjurd key (OA_KEY).'],
   loading: ['Читаем категории OnlineAjurd и проверяем товары. Обычно это занимает около минуты…', 'Reading the categories of OnlineAjurd and checking the products. This usually takes about a minute…'],
   step1: ['Шаг 1. Пять товаров для проверки', 'Step 1. Five products to look at first'],
   step1Note: ['Сначала отправляем только эти 5 товаров. OnlineAjurd проверит и одобрит их вручную. Посмотрите, как они там выглядят, и после этого отправьте остальные.', 'Only these 5 products are sent first. OnlineAjurd checks and approves them by hand. Look at how they appear there, then send the rest.'],
@@ -42,8 +39,8 @@ const TX = {
   scarce: ['Дневной лимит запросов OnlineAjurd почти исчерпан. Цены и остатки обновляются как обычно, а новые товары, фото и описания отправим позже, в течение суток.', "OnlineAjurd's request limit per day is almost used up. Prices and stock are updated as usual; new products, photos and descriptions are sent later, within a day."],
   paused: ['Пауза', 'Paused'], pausedNote: ['Цены и остатки на OnlineAjurd сейчас не обновляются: там могут купить то, чего уже нет, или по старой цене.', 'Prices and stock on OnlineAjurd are not updated now: somebody may buy what is sold out, or at an old price.'],
   offNote: ['Обмен выключен, наших товаров на OnlineAjurd нет.', 'The exchange is off, none of our products is on OnlineAjurd.'],
-  pause: ['Поставить на паузу', 'Pause'], pauseQ: ['Поставить обмен на паузу? Товары останутся на OnlineAjurd, но цены и остатки там не будут обновляться.', 'Pause the exchange? The products stay on OnlineAjurd, but prices and stock are not updated there.'], go: ['Продолжить', 'Continue'],
-  clear: ['Снять все товары с OnlineAjurd', 'Take all products off OnlineAjurd'], clearQ: ['Снять с OnlineAjurd все наши товары ({n})? Купленные коды останутся действительны. Чтобы вернуть товары, их придётся отправить заново.', 'Take all our products ({n}) off OnlineAjurd? Codes already bought stay valid. To bring the products back they have to be sent again.'],
+  pause: ['Поставить на паузу', 'Pause'], pauseQ: ['Поставить обмен на паузу? Товары останутся на OnlineAjurd, но цены и остатки там не будут обновляться. Аукционы продолжатся.', 'Pause the exchange? The products stay on OnlineAjurd, but prices and stock are not updated there. Auctions go on.'], go: ['Продолжить', 'Continue'],
+  clear: ['Снять все товары с OnlineAjurd', 'Take all products off OnlineAjurd'], clearQ: ['Снять с OnlineAjurd все наши товары ({n})? Купленные коды останутся действительны. Аукционы это не затронет: их снимают отдельно. Чтобы вернуть товары, их придётся отправить заново.', 'Take all our products ({n}) off OnlineAjurd? Codes already bought stay valid. Auctions are not affected: they are taken off separately. To bring the products back they have to be sent again.'],
   clearing: ['Снимаем товары с OnlineAjurd', 'Taking the products off OnlineAjurd'], clearLeft: ['Осталось: {n}.', '{n} left.'],
   t_problems: ['Нужно внимание', 'Need attention'], t_live: ['На OnlineAjurd', 'On OnlineAjurd'], t_waiting: ['Ждут отправки', 'Waiting'], t_skipped: ['Не отправляем', 'Not sent'],
   e_problems: ['Всё в порядке: замечаний нет.', 'All good: nothing needs attention.'], e_live: ['На OnlineAjurd пока нет наших товаров.', 'None of our products is on OnlineAjurd yet.'], e_waiting: ['Ничего не ждёт отправки.', 'Nothing is waiting.'],
@@ -51,31 +48,18 @@ const TX = {
   search: ['Название или код…', 'Name or code…'], product: ['Товар', 'Product'], price: ['Цена', 'Price'], stock: ['Остаток', 'Stock'], state: ['Состояние', 'State'], open: ['Открыть там ↗', 'Open there ↗'], again: ['Отправить снова', 'Send again'],
   s_waiting: ['ждёт отправки', 'waiting'], s_loading: ['проверяется', 'being checked'], s_moderation: ['ждёт одобрения', 'waiting for approval'], s_on_sale: ['в продаже', 'on sale'], s_sold_out: ['нет в наличии', 'out of stock'], s_gone: ['снимается', 'being taken off'],
   s_refused: ['не принят', 'refused'], s_removed: ['удалён на OnlineAjurd', 'removed on OnlineAjurd'], s_rejected: ['отклонён', 'rejected'], s_blocked: ['заблокирован', 'blocked'], s_not_ready: ['не хватает данных', 'data missing'], s_skipped: ['не отправляем', 'not sent'],
-  w_hidden: ['скрыт на сайте или убран из прайс-листа', 'hidden on the site or taken out of the price list'], w_photo: ['нет фото', 'no photo'], w_category: ['не выбрана категория OnlineAjurd (раздел «Категории сайта»)', 'no OnlineAjurd category chosen ("Site categories")'],
-  w_skip: ['категория сайта отключена для OnlineAjurd', 'the site category is switched off for OnlineAjurd'], w_spec: ['не указано: {l} (карточка товара → «Характеристики»)', 'missing: {l} (product card → "Specs")'],
   h_removed: ['Товар удалили в кабинете OnlineAjurd, поэтому сами мы его не возвращаем.', 'The item was removed in the OnlineAjurd account, so we do not bring it back by ourselves.'],
   h_rejected: ['Модератор OnlineAjurd не одобрил товар. Причина видна в кабинете магазина на OnlineAjurd. Исправьте товар и отправьте снова.', 'A moderator of OnlineAjurd did not approve the item. The reason is in the shop account on OnlineAjurd. Correct the product and send it again.'],
   h_blocked: ['OnlineAjurd заблокировал товар: напишите в поддержку OnlineAjurd.', 'OnlineAjurd has blocked the item: contact the support of OnlineAjurd.'],
-  refusedNo: ['OnlineAjurd не принял данные товара', 'OnlineAjurd did not accept the data of the product'], refusedLater: ['OnlineAjurd не ответил. Следующая попытка: {t}', 'OnlineAjurd did not answer. Next try: {t}'], s_later: ['повторим позже', 'will be retried'],
-  l_key: ['OnlineAjurd не принимает ключ', 'OnlineAjurd does not accept the key'], l_limit: ['Исчерпан лимит запросов OnlineAjurd. Продолжим сами: {t}', "OnlineAjurd's request limit is used up. Going on automatically: {t}"],
-  l_down: ['OnlineAjurd не отвечает. Пробуем снова каждую минуту, ничего не потеряется', 'OnlineAjurd does not answer. Trying again every minute, nothing gets lost'], l_bug: ['Ошибка программы обмена. Пробуем снова каждую минуту', 'An error in the exchange program. Trying again every minute'],
-  k_SCOPE_MISSING: ['у ключа не хватает прав. Создайте в кабинете магазина ключ с правами: читать профиль, читать товары на продажу, создавать и менять их, видеть коды получения', 'the key lacks permissions. Create a key in the shop account with the rights to read the shop profile, read, create and change items for sale, and see pickup codes'],
-  k_API_KEY_INVALID: ['такого ключа нет. Проверьте OA_KEY на сервере', 'there is no such key. Check OA_KEY on the server'], k_API_KEY_REVOKED: ['ключ отозван в кабинете магазина. Нужен новый ключ', 'the key was revoked in the shop account. A new key is needed'],
-  k_IP_NOT_ALLOWED: ['ключ разрешён только для других IP-адресов. Очистите поле «IP» у ключа', 'the key is allowed for other IP addresses only. Empty the "IP" field of the key'], k_SHOP_BLOCKED: ['магазин заблокирован на OnlineAjurd', 'the shop is blocked on OnlineAjurd'],
-  k_PARTNER_API_NOT_ENABLED: ['для магазина не включён API. Его включает администратор OnlineAjurd', 'the API is not switched on for the shop. An administrator of OnlineAjurd does it'],
-  sales: ['Последние покупки на OnlineAjurd', 'Latest purchases on OnlineAjurd'], salesNote: ['Покупатель приходит в магазин с кодом. Проверить код и отметить выдачу: кабинет магазина на OnlineAjurd. Продажу, как обычно, запишите в Access.', 'The buyer comes to the store with a code. Check the code and mark it as handed over in the shop account on OnlineAjurd. Enter the sale in Access as usual.'],
-  c_active: ['ждём до {t}', 'expected until {t}'], c_issued: ['выдан', 'handed over'], c_closed: ['срок истёк или отменён', 'ran out or cancelled'], code: ['Код', 'Code'], when: ['Когда', 'When'], sum: ['Сумма', 'Sum'],
+  s_later: ['повторим позже', 'will be retried'], held: ['ещё {n} на аукционе', '{n} more at auction'],
   hours: ['около {h} ч', 'about {h} h'], mins: ['около {m} мин', 'about {m} min'],
 } as const;
 type K = keyof typeof TX;
 const TONE: Record<string, string> = { on_sale: ' ok', moderation: ' info', waiting: ' info', loading: '', sold_out: '', gone: '', skipped: '', not_ready: ' warn', refused: ' bad', removed: ' bad', rejected: ' bad', blocked: ' bad' };
 const LIVE = ['moderation', 'on_sale', 'sold_out', 'gone'];
-const time = (x: string | number) => new Date(x).toLocaleString('ru-RU', { timeZone: 'Asia/Yerevan', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-const money = (n: number) => `${n.toLocaleString('ru-RU')} ֏`;
 
 export function OnlineAjurdPage() {
-  const { lang } = useI18n();
-  const tx = (k: K, v: Record<string, string | number> = {}) => Object.entries(v).reduce((s, [a, b]) => s.replace(`{${a}}`, String(b)), TX[k][lang === 'ru' ? 0 : 1] as string);
+  const tx = useTx(TX), whyText = useWhy();
   const [d, setD] = useState<View | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<Tab | null>(null), [q, setQ] = useState(''), [find, setFind] = useState(''), [page, setPage] = useState(1), [rev, setRev] = useState(0);
   const [list, setList] = useState<{ total: number; items: Line[] } | null>(null);
@@ -99,20 +83,12 @@ export function OnlineAjurdPage() {
   const run = async (f: () => Promise<unknown>) => { setBusy(true); setErr(''); try { await f(); setRev((x) => x + 1); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
   const mode = (m: string, ask = '', codes?: number[]) => { if (!ask || confirm(ask)) void run(async () => setD(await api<View>('/admin/onlineajurd/mode', { method: 'POST', body: JSON.stringify({ mode: m, codes }) }))); };
   const about = (min: number) => (min >= 90 ? tx('hours', { h: Math.round(min / 60) }) : tx('mins', { m: Math.max(1, min) }));
-  const shopLink = d?.shop && <a href={d.shop.url} target="_blank" rel="noreferrer">{tx('shop')} ↗</a>;
-  if (!d) return <><header className="page-head"><h1>OnlineAjurd</h1></header>{err && <div className="error">{err}</div>}</>;
-  if (!d.key) return <><header className="page-head"><h1>OnlineAjurd</h1></header><p className="muted small oaj-note">{tx('note')}</p><div className="card">{tx('noKey')}</div></>;
+  if (d && !d.key) return <OaNoKey />;
+  if (!d) return <><OaHead />{err && <div className="error">{err}</div>}</>;
 
   const n = (...k: string[]) => k.reduce((s, x) => s + (d.n[x] || 0), 0), live = n(...LIVE), left = n('waiting', 'loading'), there = live + n('refused', 'rejected', 'blocked');
   const askAll = () => mode('all', tx('sendAllQ', { n: left })), trialBad = d.first.some((x) => ['refused', 'removed', 'rejected', 'blocked'].includes(x.s)), asked = n('moderation');
-  const why = (x: Line) => {
-    const spec = (x.why || []).filter((w) => w.k === 'spec').map((w) => (lang === 'ru' ? w.ru : w.en)).join(', ');
-    const l = (x.why || []).filter((w) => w.k !== 'spec').map((w) => tx(`w_${w.k}` as K));
-    if (spec) l.push(tx('w_spec', { l: spec }));
-    if (`h_${x.s}` in TX) l.push(tx(`h_${x.s}` as K));
-    if (x.trouble) l.push(x.trouble.retry ? tx('refusedLater', { t: time(x.trouble.retry) }) : `${tx('refusedNo')}: ${[x.trouble.code, ...Object.entries(x.trouble.fields).map(([a, b]) => `${a} ${b}`)].join(', ')}`);
-    return l;
-  };
+  const why = (x: Line) => [...whyText(x.why), ...(`h_${x.s}` in TX ? [tx(`h_${x.s}` as K)] : []), ...whyText([], x.trouble)];
   const photo = (x: Line) => (x.photo ? <img src={x.photo} alt="" loading="lazy" /> : <i />);
   const state = (x: Line) => (x.trouble?.retry ? <span className="tag warn">{tx('s_later')}</span> : <span className={`tag${TONE[x.s] ?? ''}`}>{`s_${x.s}` in TX ? tx(`s_${x.s}` as K) : x.s}</span>);
   const trial = <ul className="oaj-first">{d.first.map((x) => (
@@ -120,14 +96,13 @@ export function OnlineAjurdPage() {
       {d.trial && <div className="oaj-st">{state(x)}{x.url && LIVE.includes(x.s) && x.s !== 'moderation' && <a className="small" href={x.url} target="_blank" rel="noreferrer">{tx('open')}</a>}</div>}</li>
   ))}</ul>;
   const pauseBtn = <button className="secondary" disabled={busy} onClick={() => mode('off', tx('pauseQ'))}>{tx('pause')}</button>;
-  const linkText = !d.link.ok && (d.link.why === 'key' ? `${tx('l_key')}: ${`k_${d.link.text}` in TX ? tx(`k_${d.link.text}` as K) : d.link.text}.` : `${tx(`l_${d.link.why}` as K, { t: time(d.link.until) })}${d.link.why === 'bug' ? `: ${d.link.text}` : ''}.`);
 
   return (
     <>
-      <header className="page-head"><h1>OnlineAjurd</h1>{shopLink}</header>
+      <OaHead shop={d.shop} />
       <p className="muted small oaj-note">{tx('note')}</p>
       {err && <div className="error">{err}</div>}
-      {linkText && <div className="error">{linkText}</div>}
+      <OaTrouble link={d.link} />
       {d.scarce && d.mode !== 'off' && <div className="card oaj-scarce">{tx('scarce')}</div>}
 
       <section className="card oaj-main">
@@ -173,7 +148,7 @@ export function OnlineAjurdPage() {
               <td className="oaj-ph">{photo(x)}</td>
               <td className="title"><Link to={`/products/${x.id}`}>{x.name}</Link><span className="muted small"> #{x.code}</span></td>
               <td data-label={tx('price')} className="oaj-nw">{money(x.price)}</td>
-              <td data-label={tx('stock')}>{x.stock}</td>
+              <td data-label={tx('stock')}><span>{x.stock}{!!x.held && <Link className="small oaj-held" to="/onlineajurd/auctions">{tx('held', { n: x.held })}</Link>}</span></td>
               <td className="wide" data-label={tx('state')}>{state(x)}{why(x).map((w) => <div key={w} className="small oaj-why">{w}</div>)}</td>
               <td className="oaj-nw">{x.url && ['on_sale', 'sold_out'].includes(x.s) ? <a href={x.url} target="_blank" rel="noreferrer">{tx('open')}</a>
                 : ['refused', 'removed', 'rejected'].includes(x.s) ? <button className="secondary" disabled={busy} onClick={() => void run(() => api(`/admin/onlineajurd/items/${x.id}/again`, { method: 'POST' }))}>{tx('again')}</button> : null}</td>
@@ -182,18 +157,6 @@ export function OnlineAjurdPage() {
         </table>
       </div>}
       {!!list && list.total > 50 && <div className="pager"><button className="ghost" disabled={page <= 1} onClick={() => setPage(page - 1)}>←</button><span>{page} / {Math.ceil(list.total / 50)}</span><button className="ghost" disabled={page * 50 >= list.total} onClick={() => setPage(page + 1)}>→</button></div>}
-
-      {!!d.codes.length && <section className="oaj-sales">
-        <h2>{tx('sales')}</h2><p className="muted small oaj-note">{tx('salesNote')}</p>
-        <div className="table-wrap responsive"><table>
-          <thead><tr><th>{tx('product')}</th><th>{tx('code')}</th><th>{tx('sum')}</th><th>{tx('when')}</th><th>{tx('state')}</th></tr></thead>
-          <tbody>{d.codes.map((c) => <tr key={c.code}>
-            <td className="title">{c.productId ? <Link to={`/products/${c.productId}`}>{c.title}</Link> : c.title}{c.article ? <span className="muted small"> #{c.article}</span> : null}</td>
-            <td data-label={tx('code')} className="mono">{c.code}</td><td data-label={tx('sum')} className="oaj-nw">{money(c.amount)}</td><td data-label={tx('when')} className="oaj-nw">{time(c.at)}</td>
-            <td data-label={tx('state')}><span className={`tag${c.status === 'active' ? ' warn' : c.status === 'issued' ? ' ok' : ''}`}>{c.status === 'active' ? tx('c_active', { t: c.validUntil ? time(c.validUntil) : '…' }) : tx(c.status === 'issued' ? 'c_issued' : 'c_closed')}</span></td>
-          </tr>)}</tbody>
-        </table></div>
-      </section>}
 
       {!!there && d.mode !== 'clear' && <p className="oaj-end"><button className="link-btn small" disabled={busy} onClick={() => mode('clear', tx('clearQ', { n: there }))}>{tx('clear')}</button></p>}
     </>

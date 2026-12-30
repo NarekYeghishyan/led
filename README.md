@@ -364,10 +364,11 @@ Tests: `tools/partner-api-test/` — `compare.mjs` (answer by answer against a l
 ## OnlineAjurd (our products on the marketplace onlineajurd.am)
 
 Everything that is for sale on the site is also an item of our shop on OnlineAjurd, kept up to date through its Partner API (https://onlineajurd.am/developers).
-`backend/src/onlineajurd.ts` (the exchange and its admin API), `onlineajurd-api.ts` (requests, limits), `onlineajurd-map.ts` (product → item: title, text, specs, payment).
-Admin → «OnlineAjurd» (super admin): start, pause, what is there, what isn't and why, purchases.
+`backend/src/onlineajurd.ts` (the exchange and its admin API), `onlineajurd-api.ts` (requests, limits), `onlineajurd-map.ts` (product → item: title, text, specs, payment), `onlineajurd-rows.ts` (what items
+and auctions have in common: reading, changing, photos, errors). Admin → «OnlineAjurd» (super admin): «Товары» (start, pause, what is there, what isn't and why), «Аукционы», «Выдача».
 
-- **Setup:** key of the shop in `.env` as `OA_KEY` (permissions `shop:read`, `sales:read`, `sales:write`, `vouchers:read`; no IP restriction), `docker compose up -d api`. Without a key
+- **Setup:** key of the shop in `.env` as `OA_KEY` (permissions `shop:read`, `sales:read`, `sales:write`, `vouchers:read`, for auctions and the pickup desk also `lots:read`, `lots:write`, `vouchers:write`;
+  no IP restriction), `docker compose up -d api`. Permissions are changed over there (shop's account → «Интеграции» → «API и вебхуки» → the key → «Изменить») and noticed here within seconds. Without a key
   nothing happens; with a key nothing is sent until somebody presses the button: first five products (OnlineAjurd approves the first items of a new shop by hand), then all the rest.
   An approval over there shows up on our page within a minute, within about 10 seconds while the page is open.
 - **Every minute** our products are compared with what was sent before (`oa_items`) and only differences go out, in this order: price and stock, photos, texts and specs, new products.
@@ -378,15 +379,32 @@ Admin → «OnlineAjurd» (super admin): start, pause, what is there, what isn't
   left alone and listed under «Нужно внимание»; «Отправить снова» makes a new one (not for a blocked one).
 - **Categories:** «Категории сайта» → category → «Категория на OnlineAjurd» (`site_categories.oa_slug`; empty = as the parent, `-` = not sent). Their required specs are filled by `VALUES` in
   `onlineajurd-map.ts` from the name, led.am values and the corrections on the product card; a value we don't know is never guessed: the product isn't sent and the page names what is missing.
-- **Purchases:** a buyer there gets a pickup code (48 hours, the piece is kept aside). The staff chats of the order bot get a message; the code is checked and handed over in the shop's account on
-  OnlineAjurd, the sale is entered in Access as usual. We store the codes (`oa_codes`), never the buyer.
+- **Purchases:** a buyer there gets a pickup code (48 hours, the piece is kept aside). The staff chats of the order bot get a message; the code is checked and handed over in
+  «Выдача» or in the shop's account on OnlineAjurd, the sale is entered in Access as usual. We store the codes (`oa_codes`), never the buyer.
 - **Limits:** the shop's own limit is read from OnlineAjurd (60 requests and 20 changes a minute by default; an administrator there can raise it: 1,000 / 333 since 30 Dec 2026). New products go one
-  after another, three requests each; the page says how long it takes. 10,000 requests a day is a fixed limit: an ordinary day needs about 3,000, the first load about 3,500 more. From 8,000 on only pickup
+  after another, three requests each; the page says how long it takes. 10,000 requests a day is a fixed limit: an ordinary day needs about 3,500, one with auctions about 5,000, the first load about 3,500 more. From 8,000 on only pickup
   codes, prices and stock go out, the rest waits. The load goes on after a restart or an outage. No good round for 15 minutes → Telegram alert «Обмен с OnlineAjurd».
 - **Silent:** when more than 20 new products wait at once, all of them are published with `silent: true`, so that buyers with a saved search on OnlineAjurd don't get a message for each of them
   (needs the version of OnlineAjurd that knows it; an older one ignores it). Single new products are announced as usual.
 - The texts there are ours too: change `descriptionOf` or `titleOf` → every item is sent once more.
 
+### Auctions and the pickup desk
+
+`backend/src/onlineajurd-auctions.ts` (table `oa_auctions`, one row per round), `onlineajurd-desk.ts`; pages `admin/src/oa-*.tsx`. Auctions run in the same rounds as the goods, also while those are off or on pause.
+
+- **New auctions:** products by name or code, ticked in «Товары» → «Аукцион на OnlineAjurd», or from the product card; up to 100 at once. Start price, bid step and "buy now" are per cents of the site's price, each sum
+  can be typed over; 1 to 7 days, the end at a full hour between 9 and 22 (Armenian time); now, at a chosen time or so many a day. Title, text, specs and photos are the same as for an item for sale.
+  OnlineAjurd has no reserve price here: **the start price is the lowest price the product can go for.** The form warns when it is below «Диллерская цена2» (that price never leaves the admin).
+- **One piece is kept aside** from the start until the winner has it: it comes off the item for sale there first, then the auction starts. The stock on our site doesn't change, only Access changes it. If the piece
+  is sold in the store: an auction without bids is taken off by itself after about 5 minutes, one with bids is listed under «Требуют решения» (only the support of OnlineAjurd can take that off).
+- **Until the first bid** the terms can be changed, and text and photos follow our product. A start that isn't possible (no photo, sold out, a refusal) is tried again every minute for a day; the page says why.
+- **Nobody bid** → another round at once if that was asked for, up to 5 times, each time cheaper by the chosen per cent, as a relisting of the same lot (people there who follow it get a message).
+- **The winner** gets a code (24 to 72 hours). «Выдача»: type the code → product, sum, buyer → «Товар выдан». The code has run out → «Не пришёл» → offer it to the next bidder (place 2, then 3) or not; without an
+  answer OnlineAjurd closes it after 7 days. Names and phones of buyers are asked for when the page is opened and never stored.
+- **Telegram:** the staff chats get "has started, put one piece aside" and "has been won"; the administrator alerts have three switches (first bid, ended without a sale, needs a decision). Decisions are also on the home page of the admin.
+- Auctions made by hand in the shop's account over there are shown, never changed. Everything done here is in the journal (`oa_auction`, `oa_code`).
+
 Tests (`tools/onlineajurd-test/`, nothing leaves the computer): `map.cjs` checks the items of the whole catalog; `oa-server.mjs` runs the real OnlineAjurd API and `led-server.mjs` the real LED API on
 throw-away databases, `test.mjs <suite>` drives both (trial, first load with failures on the way, silent mode, changes, photos, purchases, outages, edits there, limits per minute and per day, taking everything down).
+`auctions.mjs` has the suites for auctions, run after `trial`: `auctions`, `repeat`, `winners`, `store` (sold in the store), `broken` (failures in the middle), `many`, `desk`.
 `pictures` compares the photo files: `MEDIA` = folder with our product photos, `UP` = data folder of the `oa-server.mjs` in use.

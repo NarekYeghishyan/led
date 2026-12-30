@@ -14,7 +14,7 @@ export const PF = {
   held: ['в заказах', 'in orders'], heldRow: ['В открытых заказах', 'In open orders'],
   heldH: ['Штуки в заказах «Новый» и «Подтверждён». На остаток на сайте не влияют: его меняет только Access', 'Pieces in "New" and "Confirmed" orders. They don\'t change the stock on the site: only Access does'],
   removed: ['удалённые', 'removed'], price: ['Цена на сайте, ֏', 'Site price, ֏'], from: ['от', 'from'], to: ['до', 'to'], stAll: ['Все', 'All'], old: ['Скидка / спеццена', 'Discount / special price'], oldAny: ['Все', 'All'], oldYes: ['Все со скидкой или спецценой', 'Any discount or special price'], oldSpecial: ['Специальная цена', 'Special price'], oldPlanned: ['Начнётся позже', 'Starts later'],
-  selDisc: ['Скидка на выбранные', 'Discount for selected'], discFor: ['Скидка на', 'Discount for'], oldManual: ['Своя старая цена', 'Own old price'], oldDisc: ['Скидка, %', 'Discount, %'], oldNo: ['Без скидки', 'No discount'], stIn: ['Есть', 'In stock'], stOut: ['Нет', 'Out'], nothing: ['ничего не найдено', 'nothing found'],
+  selDisc: ['Скидка на выбранные', 'Discount for selected'], selAuc: ['Аукцион на OnlineAjurd', 'Auction on OnlineAjurd'], discFor: ['Скидка на', 'Discount for'], oldManual: ['Своя старая цена', 'Own old price'], oldDisc: ['Скидка, %', 'Discount, %'], oldNo: ['Без скидки', 'No discount'], stIn: ['Есть', 'In stock'], stOut: ['Нет', 'Out'], nothing: ['ничего не найдено', 'nothing found'],
 } as const;
 export type PFKey = keyof typeof PF;
 

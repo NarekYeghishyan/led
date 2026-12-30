@@ -19,6 +19,9 @@ import { CompatPage } from './compat';
 import { StaffPage } from './staff';
 import { PartnersPage } from './partners';
 import { OnlineAjurdPage } from './onlineajurd';
+import { AuctionNewPage } from './oa-auction-form';
+import { AuctionPage, AuctionsPage } from './oa-auctions';
+import { OaDeskPage } from './oa-desk';
 import { TelegramPage } from './telegram';
 import { DiscountsPage } from './discounts';
 import { DealPage } from './deal';
@@ -195,6 +198,10 @@ createRoot(document.getElementById('root')!).render(
             <Route path="staff" element={<StaffPage />} />
             <Route path="partners" element={<PartnersPage />} />
             <Route path="onlineajurd" element={<OnlineAjurdPage />} />
+            <Route path="onlineajurd/auctions" element={<AuctionsPage />} />
+            <Route path="onlineajurd/auctions/new" element={<AuctionNewPage />} />
+            <Route path="onlineajurd/auctions/:id" element={<AuctionPage />} />
+            <Route path="onlineajurd/desk" element={<OaDeskPage />} />
             <Route path="telegram" element={<TelegramPage />} />
             <Route path="discounts/:id?" element={<DiscountsPage />} />
             <Route path="deal" element={<DealPage />} />

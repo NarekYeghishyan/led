@@ -11,6 +11,7 @@ import { BASE_PRICE, ON_SALE, SELLABLE } from './price';
 import { egwConfig } from './payments';
 import { mailConfigured } from './mailer';
 import { BackupService } from './backup';
+import { OA_WAITS } from './onlineajurd-auctions';
 
 const DAY = `(o.ordered_at AT TIME ZONE 'Asia/Yerevan')::date`;
 const TODAY = `(now() AT TIME ZONE 'Asia/Yerevan')::date`;
@@ -25,7 +26,7 @@ export class DashboardController {
   async get(@Req() req: { user: AdminClaims }) {
     requireAdmin(req);
     const q = (sql: string, p: unknown[] = []) => this.ds.query(sql, p);
-    const [[orders], series, recent, top, [catalog], [cust], staff, [tg], [pay]] = await Promise.all([
+    const [[orders], series, recent, top, [catalog], [cust], staff, [tg], [pay], [auctions]] = await Promise.all([
       q(`SELECT
           COUNT(*) FILTER (WHERE o.status = 'new')::int AS "new",
           COUNT(*) FILTER (WHERE o.status = 'confirmed')::int AS confirmed,
@@ -84,9 +85,10 @@ export class DashboardController {
       q(`SELECT COUNT(*) FILTER (WHERE pay_status = 'review')::int AS review,
            COUNT(*) FILTER (WHERE pay_status = 'authorized' AND status <> 'cancelled')::int AS authorized
          FROM customer_orders WHERE source = 'site'`),
+      q(`SELECT COUNT(*) FILTER (WHERE ${OA_WAITS})::int AS waits, COUNT(*) FILTER (WHERE a.step = 'live' AND a.status = 'active')::int AS run FROM oa_auctions a WHERE a.step <> 'over'`),
     ]);
     return {
-      orders, series, recent, top, catalog, customers: cust, staff, pay,
+      orders, series, recent, top, catalog, customers: cust, staff, pay, auctions,
       setup: {
         telegram: !!(tg?.enabled && Number(tg?.chats) > 0),
         mail: mailConfigured(),

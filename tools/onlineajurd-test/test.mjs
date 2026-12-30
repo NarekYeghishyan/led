@@ -1,5 +1,6 @@
 // End-to-end checks of the exchange with OnlineAjurd: the real LED API (led-server.mjs) against the real OnlineAjurd API (oa-server.mjs).
-//   node test.mjs <suite> [led api 5320] [led db 5471] [oa api 5310] [oa db 5461]      suites in this order: trial load silent quiet pictures changes photos codes trouble hands pace day clear
+//   node test.mjs <suite> [led api 5320] [led db 5471] [oa api 5310] [oa db 5461]      suites in this order: trial load silent quiet pictures changes photos codes trouble hands pace day clear;
+// auctions (auctions.mjs), after trial: auctions repeat winners store broken many desk
 const [,, SUITE, LP = 5320, LD = 5471, OP = 5310, OD = 5461] = process.argv, led = `http://127.0.0.1:${LP}/api`, LDOOR = `http://127.0.0.1:${Number(LD) + 1}`, ODOOR = `http://127.0.0.1:${Number(OD) + 1}`, OAPI = `http://127.0.0.1:${OP}/api/v1/partner`;
 const call = async (u, o) => { const r = await fetch(u, o === undefined ? {} : { method: 'POST', body: JSON.stringify(o) }), j = await r.json(); if (!r.ok) throw new Error(u + ' ' + JSON.stringify(j)); return j; };
 const L = (q, a) => call(LDOOR + '/sql', { q, a }), O = (q, a) => call(ODOOR + '/sql', { q, a }), svc = (s, fn, ...args) => call(ODOOR + '/call', { svc: s, fn, args }), fail = (o) => call(ODOOR + '/fail', o), olog = () => call(ODOOR + '/log');
@@ -83,7 +84,7 @@ const suites = {
   },
   /** every photo there is the photo it should be (also the ones whose answer got lost) */
   async pictures() {
-    const sharp = (await import('node:module')).createRequire(import.meta.dirname + '/../../backend/package.json')('sharp'), { MEDIA = 'D:/Temp/led-scratch/oa/media', UP = 'D:/Temp/led-scratch/oa/srv' } = process.env;
+    const sharp = (await import('node:module')).createRequire(import.meta.dirname + '/../../backend/package.json')('sharp'), { MEDIA = 'D:/Temp/led-scratch/oa/media', UP = info.dir } = process.env;
     const small = (f) => sharp(f).flatten({ background: '#fff' }).resize(12, 12, { fit: 'contain', background: '#fff' }).greyscale().raw().toBuffer();
     const urls = new Map((await O(`SELECT id, url FROM lot_photos`)).map((x) => [x.id, x.url])), l = await L(`SELECT p.external_id AS code, o.photos FROM oa_items o JOIN products p ON p.id = o.product_id WHERE o.lot_id IS NOT NULL`), n = l.reduce((x, r) => x + r.photos.length, 0);
     let i = 0, worst = 0; const bad = []; await Promise.all(Array.from({ length: 6 }, async () => { while (i < l.length) {
@@ -169,7 +170,7 @@ const suites = {
     await L(`UPDATE oa_codes SET closed_at = now() - interval '25 hours' WHERE code = $1`, [c0]); ok('the next day only Access counts', await stays(p[0], p[0].qty - 1, 2500));
     // Telegram is down
     await tg(); const fs = await import('node:fs'), { tg: F } = await call(LDOOR + '/info'); fs.writeFileSync(F + '.down', ''); const c4 = (await svc('sales', 'buy', await buyer(4), p[4].lot)).voucherCode; await till(async () => known(c4)); await wait(2500); ok('Telegram down: kept', !(await known(c4)).told && !(await tg()).length);
-    fs.rmSync(F + '.down'); ok('delivered later, once', (await till(async () => (await known(c4)).told)) && (await wait(1500), (await tg()).length === 1)); const v = (await admin('GET', '')).j; ok('codes on the admin page', v.codes.length === 5 && v.codes[0].code === c4 && !/Buyer|3749/.test(JSON.stringify(v.codes)), v.codes.slice(0, 2));
+    fs.rmSync(F + '.down'); ok('delivered later, once', (await till(async () => (await known(c4)).told)) && (await wait(1500), (await tg()).length === 1)); const v = (await admin('GET', '/desk')).j; ok('codes on the pickup desk, the buyer only at the open one', v.items.length === 5 && v.items[0].code === c4 && /3749/.test(v.items[0].buyer?.phone) && v.items.slice(1).every((x) => !x.buyer), v.items.slice(0, 2));
     ok('no buyer data in the table', !/Buyer|3749100001/.test(JSON.stringify(await L(`SELECT * FROM oa_codes`))));
   },
   /** their failures, limits, a refused key, our lost table */
@@ -246,5 +247,7 @@ const suites = {
     const codes = v.first.map((x) => x.code); ok('five again', (await admin('POST', '/mode', { mode: 'first', codes })).s === 201 && (await till(async () => (await O(`SELECT count(*)::int n FROM lots WHERE status IN ('on_sale', 'moderation')`))[0].n === 5, 60))); await wait(2500); ok('only five', (await O(`SELECT count(*)::int n FROM lots WHERE status IN ('on_sale', 'moderation', 'draft')`))[0].n === 5);
   },
 };
+Object.assign(suites, (await import('./auctions.mjs')).default({ L, O, svc, fail, olog, call, LDOOR, info, OAPI, admin, led, token, workerToken, ok, till, wait, start, item, writes }));
+if (!(await fetch(led + '/shop/categories').then((r) => r.ok, () => false))) await start(); // a suite before this one stopped in the middle
 try { await suites[SUITE](); } catch (e) { bad++; console.log('ERROR', e.stack); }
 console.log(`${SUITE}: ${good} ok, ${bad} failed`); const le = (await call(LDOOR + '/log')).filter((x) => /ERROR/.test(x)); if (le.length) console.log('LED errors:', le.slice(0, 5)); const i = await call(LDOOR + '/info'); if (i.blocked) console.log('blocked requests:', [...new Set(i.blocked.trim().split('\n'))]);

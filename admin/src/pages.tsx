@@ -4,6 +4,7 @@ import {
   api, auth, makeFmt, type Category, type ChangeRow, type MirrorPage, type MirrorTable, type Paged, type ProductRow, type Stats, type SyncLogRow,
 } from './api';
 import { useI18n, type TKey } from './i18n';
+import { useOaLog } from './oa-common';
 import { ProductPhotos } from './photos';
 import { ProductWeb, type WebFields } from './product-web';
 import { CatChip, ProductSiteCats, useSiteCats } from './product-categories';
@@ -222,6 +223,7 @@ export function ProductsPage() {
           </label>
           {sel.size > 0
             ? <><button type="button" onClick={() => nav('/discounts/new', { state: { codes: [...sel] } })}>{px('selDisc')} ({sel.size})</button>
+              <button type="button" className="secondary" onClick={() => nav('/onlineajurd/auctions/new', { state: { codes: [...sel] } })}>{px('selAuc')} ({sel.size})</button>
               <button type="button" className="ghost" onClick={() => setSel(new Set())}>{px('clear')}</button></>
             : (ruleBrands.length > 0 || ruleCat > 0) && (
               <button type="button" className="ghost" onClick={() => nav('/discounts/new', { state: { brands: ruleBrands, categoryIds: ruleCat ? [ruleCat] : [] } })}>
@@ -330,6 +332,7 @@ export function ProductPage() {
         <h1>{p.name || `#${p.externalId}`}</h1>
         <a className="btn ghost" href={`/product/p-${p.externalId}`} target="_blank" rel="noreferrer"
           title="Sold out / hidden products open their category">↗ На сайте</a>
+        {!p.deletedAt && Number(p.quantity) > 0 && <Link to="/onlineajurd/auctions/new" state={{ codes: [p.externalId] }}>{t('product.auction')}</Link>}
         {p.deletedAt && <span className="tag">{t('product.removed', { date: fmt.date(p.deletedAt) })}</span>}
       </header>
       <div className="grid2 pr-cols">
@@ -499,7 +502,7 @@ const FIELD_LABEL: Record<string, TKey> = {
 };
 
 export function LogsPage() {
-  const { t, fmt } = useT();
+  const { t, fmt } = useT(), oa = useOaLog();
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState(params.get('search') || '');
   const { data, error } = useData<Paged<ChangeRow>>(`/admin/changes?${params}`, 5000);
@@ -532,7 +535,7 @@ export function LogsPage() {
         </select>
         <select value={params.get('entity') || ''} onChange={(e) => { const v = e.target.value; set(v && !/^(products|categories|currencies|tables|t:)/.test(v) ? { entity: v, src: 'all' } : { entity: v }); }}>
           <option value="">{t('logs.allEntities')}</option>
-          {['products', 'categories', 'currencies', 'site_category', 'site_icon', 'product_site_category'].map((e) => <option key={e} value={e}>{t(`entity.${e}` as TKey)}</option>)}
+          {['products', 'categories', 'currencies', 'site_category', 'site_icon', 'product_site_category', 'oa_auction', 'oa_code'].map((e) => <option key={e} value={e}>{t(`entity.${e}` as TKey)}</option>)}
           {tables && tables.length > 0 && <option value="tables">{t('logs.allTables')}</option>}
           {tables?.map((tb) => <option key={tb.name} value={`t:${tb.name}`}>{tb.name}</option>)}
         </select>
@@ -556,18 +559,18 @@ export function LogsPage() {
                 <td data-label={t('logs.table')}>{entityLabel(r.entity, t)}</td>
                 <td data-label={t('logs.action')}><span className={`act act-${r.action}`}>{t(`act.${r.action}` as TKey)}</span></td>
                 <td data-label={t('logs.item')}>
-                  {r.entity.startsWith('t:')
+                  {r.entity === 'oa_auction' ? <Link to={`/onlineajurd/auctions/${r.rowKey}`}>{r.externalId != null && `#${r.externalId} `}{r.name}</Link> : r.entity.startsWith('t:')
                     ? <Link to={`/tables/${encodeURIComponent(r.entity.slice(2))}?key=${encodeURIComponent(r.rowKey ?? '')}`}>#{r.rowKey}</Link>
                     : PRODUCT_ENT.has(r.entity) && r.externalId != null
                       ? <Link to={`/products/code/${r.externalId}`}>#{r.externalId} {r.name}</Link> : r.externalId != null && `#${r.externalId}`}{' '}
-                  {PRODUCT_ENT.has(r.entity) && r.externalId != null ? null : isoDate(r.name) ?? r.name}
+                  {r.entity === 'oa_auction' || (PRODUCT_ENT.has(r.entity) && r.externalId != null) ? null : isoDate(r.name) ?? r.name}
                 </td>
                 <td data-label={t('logs.changes')} className="wide">
                   {Object.entries(r.changes || {}).map(([f, v]) => (
                     <div key={f} className="chg">
-                      <span className="muted">{!r.entity.startsWith('t:') && FIELD_LABEL[f] ? t(FIELD_LABEL[f]) : f}:</span>{' '}
+                      <span className="muted">{isOa(r.entity) ? oa.name(f) : !r.entity.startsWith('t:') && FIELD_LABEL[f] ? t(FIELD_LABEL[f]) : f}:</span>{' '}
                       {Array.isArray(v) && v.length === 2
-                        ? <><s>{val(v[0])}</s> → <b>{val(v[1])}</b></>
+                        ? isOa(r.entity) ? <>{(v[0] ?? null) !== null && <><s>{oa.value(f, v[0])}</s> → </>}<b>{oa.value(f, v[1])}</b></> : <><s>{val(v[0])}</s> → <b>{val(v[1])}</b></>
                         : <span>{val(v)}</span>}
                     </div>
                   ))}
@@ -589,7 +592,7 @@ export function LogsPage() {
 
 /** Product card: everything logged about this product (GET /admin/products/:id/history), loaded when opened. */
 function ProductHistory({ id, code }: { id: number; code: number }) {
-  const { t, fmt } = useT();
+  const { t, fmt } = useT(), oa = useOaLog();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<{ id: number; at: string; entity: string; action: string; changes: Record<string, unknown> }[] | null>(null);
   const [error, setError] = useState('');
@@ -626,9 +629,9 @@ function ProductHistory({ id, code }: { id: number; code: number }) {
                   <div className="hist-chg">
                     {Object.entries(r.changes || {}).filter(([f]) => f !== 'by').map(([f, v]) => (
                       <div key={f} className="chg">
-                        <span className="muted">{FIELD_LABEL[f] ? t(FIELD_LABEL[f]) : f}:</span>{' '}
+                        <span className="muted">{isOa(r.entity) ? oa.name(f) : FIELD_LABEL[f] ? t(FIELD_LABEL[f]) : f}:</span>{' '}
                         {Array.isArray(v) && v.length === 2
-                          ? (v[0] === null ? <b>{short(v[1])}</b> : <><s>{short(v[0])}</s> → <b>{short(v[1])}</b></>)
+                          ? isOa(r.entity) ? <>{(v[0] ?? null) !== null && <><s>{oa.value(f, v[0])}</s> → </>}<b>{oa.value(f, v[1])}</b></> : (v[0] === null ? <b>{short(v[1])}</b> : <><s>{short(v[0])}</s> → <b>{short(v[1])}</b></>)
                           : <span>{short(v)}</span>}
                       </div>
                     ))}
@@ -805,7 +808,9 @@ export function TablePage() {
   );
 }
 
-const PRODUCT_ENT = new Set(['products', 'product_web', 'product_photos', 'product_site_category', 'product_compat']);
+const PRODUCT_ENT = new Set(['products', 'product_web', 'product_photos', 'product_site_category', 'product_compat', 'oa_code']);
+/** auctions and pickup codes of OnlineAjurd have their own names of fields */
+const isOa = (entity: string) => entity === 'oa_auction' || entity === 'oa_code';
 
 /** /products/code/:code → the product card (journal links carry the Access code, the card uses the site id) */
 export function ProductByCode() {

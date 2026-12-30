@@ -917,7 +917,7 @@ export class PhotosController {
 
   /**
    * Everything logged about one product, newest first: Access sync (products, the Товары row), site data, site
-   * categories, photos. ?limit= (default 200, max 500).
+   * categories, photos, auctions on OnlineAjurd. ?limit= (default 200, max 500).
    */
   @Get('history')
   async history(@Param('id', ParseIntPipe) id: number, @Req() req: { query?: Record<string, string> }) {
@@ -925,7 +925,7 @@ export class PhotosController {
     const limit = Math.min(500, Math.max(1, Number(req.query?.limit) || 200));
     const items = await this.ds.query(
       `SELECT id, at, entity, action, changes FROM change_log
-       WHERE (external_id = $1 AND entity IN ('product_web', 'product_site_category', 'product_photos', 'product_compat'))
+       WHERE (external_id = $1 AND entity IN ('product_web', 'product_site_category', 'product_photos', 'product_compat', 'oa_auction', 'oa_code'))
           OR (external_id = $1 AND entity = 'products' AND action <> 'updated') -- updates are also in the Товары row, with all columns
           OR (entity = 't:Товары' AND row_key = $2)
        ORDER BY id DESC LIMIT $3`, [p.externalId, String(p.externalId), limit]);
