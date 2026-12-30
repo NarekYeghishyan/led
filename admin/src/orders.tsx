@@ -126,20 +126,20 @@ export function OrdersPage() {
   return (
     <>
       <header className="page-head"><h1>{tx('title')}</h1></header>
-      {isAdmin() ? <div className="seg" style={{ marginBottom: 8 }}>
+      {isAdmin() ? <div className="seg full" style={{ marginBottom: 8 }}>
         <button type="button" className={!src ? 'on' : ''} onClick={() => go({ src: '', status: '', page: '' })}>{tx('src_site')}</button>
         <button type="button" className={src ? 'on' : ''} onClick={() => go({ src: 'legacy', status: '', page: '' })}>{tx('src_legacy')} {data?.legacyN ? `(${data.legacyN})` : ''}</button>
       </div> : null}
       <p className="muted small">{tx(src ? 'noteOld' : 'note')}</p>
       <div className="filters">
-        <div className="seg">
+        <div className="seg full">
           <button type="button" className={status === 'all' ? 'on' : ''} onClick={() => go({ status: 'all', page: '' })}>{tx('all')} {all ? `(${all})` : ''}</button>
           {(src ? OLD_STS : STS).map((s) => <button type="button" key={s} className={status === s ? 'on' : ''} onClick={() => go({ status: s, page: '' })}>
             {tx(`s_${s}`)} {data?.counts[s] ? `(${data.counts[s]})` : ''}</button>)}
         </div>
         {/* a search started on the "new" tab looks through all orders, or an older one would seem to be missing */}
         <form onSubmit={(e) => { e.preventDefault(); go({ q: qq.trim(), page: '', ...(status === 'new' && qq.trim() ? { status: 'all' } : {}) }); }}>
-          <input type="search" placeholder={tx('search')} value={qq} onChange={(e) => setQq(e.target.value)} style={{ minWidth: 280 }} />
+          <input type="search" placeholder={tx('search')} value={qq} onChange={(e) => setQq(e.target.value)} />
         </form>
       </div>
       {err && <div className="error">{err}</div>}
@@ -213,7 +213,7 @@ export function OrderPage() {
         <span className="muted small">{o.kind ? `${tx(`kind_${o.kind}`)} · ` : ''}{new Date(o.orderedAt).toLocaleString()} · {money(o.total)}</span>
       </header>
       {err && <div className="error">{err}</div>}
-      <div className="grid2" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(320px,1fr))', gap: 16 }}>
+      <div className="grid2" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(320px,100%),1fr))', gap: 16 }}>
         <section className="card" style={{ padding: 16 }}>
           <h3 style={{ marginTop: 0 }}>{tx('contact')}</h3>
           <dl style={dl}>
@@ -308,10 +308,10 @@ export function OrderPage() {
       </div>
 
       {o.source === 'legacy' ? <p className="muted" style={{ marginTop: 16 }}>{tx('readonly')}</p> :
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(320px,1fr))', gap: 16, marginTop: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(320px,100%),1fr))', gap: 16, marginTop: 16 }}>
         <section className="card" style={{ padding: 16 }}>
           <h3 style={{ marginTop: 0 }}>{tx('change')}</h3>
-          <div className="seg" style={{ flexWrap: 'wrap', marginBottom: 10 }}>
+          <div className="seg full" style={{ marginBottom: 10 }}>
             {STS.map((s) => <button type="button" key={s} className={st === s ? 'on' : ''} onClick={() => setSt(s)}>{tx(`s_${s}`)}</button>)}
           </div>
           {o.status === 'new' || o.status === 'confirmed' ? <p className="muted small" style={{ margin: '0 0 12px' }}>{tx('holdH')}</p> : null}

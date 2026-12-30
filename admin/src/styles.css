@@ -253,6 +253,7 @@ code { background: #0000000d; padding: 1px 5px; border-radius: 4px; font-size: 1
   .responsive td.wide::before { display: block; margin-bottom: 4px; max-width: none; }
   .responsive td.empty { display: block; text-align: center; border: 0; }
   .responsive td.empty::before { display: none; }
+  .responsive td > .pc-cats { min-width: 0; justify-content: flex-end; }
   .mono { word-break: break-all; }
 
   .pager { justify-content: space-between; }
@@ -659,6 +660,14 @@ a.pc-tile { text-decoration: none; } a.pc-tile:hover { border-color: var(--accen
 .seg button + button { border-left: 1px solid var(--line); }
 .seg button:hover { background: var(--tint); }
 .seg button.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.seg.full { height: auto; flex-wrap: wrap; gap: 1px; background: var(--line); } /* orders: whole words, on two lines if need be */
+.seg.full button { flex: 1 0 auto; min-height: 36px; padding: 0 12px; border-left: 0; }
+.filters > form input { min-width: 280px; }
+@media (max-width: 760px) {
+  .seg { height: auto; }
+  .filters > .seg, .filters > form { grid-column: 1 / -1; }
+  .filters > form input { width: 100%; min-width: 0; }
+}
 .bp { position: relative; }
 .bp-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--panel); color: var(--text); border: 1px solid var(--line); padding: 0 10px; text-align: left; }
 .bp-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
