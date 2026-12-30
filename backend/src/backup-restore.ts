@@ -40,6 +40,7 @@ const TABLES: Record<string, 'restored' | 'partly' | 'kept'> = {
   order_telegram: 'kept', customer_wishlist: 'kept', customer_favorites: 'kept', customer_reset_codes: 'kept', customer_import_log: 'kept',
   admin_users: 'kept', login_log: 'kept', change_log: 'kept', migrations: 'kept',
   deals: 'kept', product_photo_jobs: 'kept', product_compat: 'kept', // today's deals, AI work
+  oa_items: 'kept', oa_codes: 'kept', // what is on OnlineAjurd now
   partner_rows: 'kept', partners: 'kept', // partner API: ids the partner sites have stored, their logins
 };
 /** The site's own columns of `products`, by part of the preview. A new web column must be added here. */
@@ -55,7 +56,7 @@ const WEB_COLUMNS = Object.values(PRODUCT).flat();
 const KEPT_COLUMNS = ['id', 'external_id', 'barcode', 'category_external_id', 'name', 'brand', 'unit', 'price', 'currency_external_id', 'quantity', 'in_price_list',
   'discontinued', 'note', 'weight', 'volume', 'raw', 'deleted_at', 'synced_at', 'held', 'discount_pct', 'special_now', 'created_at', 'updated_at'];
 const SETTINGS = ['placement', 'photo_auto', 'photo_shops', 'deal', 'compat_auto'];
-const KEPT_SETTINGS = ['telegram', 'admin_alerts', 'admin_alerts_state', 'photo_auto_stock'];
+const KEPT_SETTINGS = ['telegram', 'admin_alerts', 'admin_alerts_state', 'photo_auto_stock', 'onlineajurd'];
 
 /** Tables, product columns and settings nobody has decided about yet (added to the site later than this list). */
 export async function notCovered(q: Q): Promise<string[]> {

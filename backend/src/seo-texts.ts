@@ -16,7 +16,7 @@ import { loadSpecEdits, specEditsOf } from './spec-edits';
 import { revalidateSite } from './revalidate';
 
 type L3 = [string, string, string]; // ru, hy, en
-type Lang = 'ru' | 'hy' | 'en';
+export type Lang = 'ru' | 'hy' | 'en';
 const LI: Record<Lang, number> = { ru: 0, hy: 1, en: 2 };
 
 /** Product types: RU name start → [ru, hy, en] type words + a short "what it is for" sentence (true for any model of the type). */
@@ -273,7 +273,7 @@ const TOKENS: Record<string, Record<string, L3>> = {
   switch_type: { desktop: ['настольный', 'սեղանի', 'desktop'], kvm: ['KVM', 'KVM', 'KVM'], rack: ['Rackmount', 'Rackmount', 'Rackmount'] },
   placement: { internal: ['внутренний', 'ներքին', 'internal'], external: ['внешний', 'արտաքին', 'external'] },
 };
-function val(k: string, v: string, l: Lang): string {
+export function val(k: string, v: string, l: Lang): string {
   if (TOKENS[k]?.[v]) return TOKENS[k][v][LI[l]];
   if (k === 'os' && v === 'no') return ['без ОС', 'առանց ՕՀ', 'no OS'][LI[l]];
   if (v === 'integrated') return ['встроенная', 'ներկառուցված', 'integrated'][LI[l]];
@@ -297,38 +297,49 @@ export function modelOf(name: string, brand: string): string {
   return s.replace(/\s+/g, ' ').replace(/[,;\s]+$/, '').trim();
 }
 
+/** Type words of a product in the three languages and the sentence "what it is for" (also used by onlineajurd-map.ts). */
+export function typeOf(name: string, nameHy: string | null | undefined, brand: string): { t: L3; p: L3 } {
+  const type = TYPES.find((x) => x.re.test(name.trim())) || FALLBACK;
+  // a type the dictionary doesn't know: the Armenian words before the brand in Марка2, when they are clean Armenian
+  if (type === FALLBACK && nameHy && brand) {
+    const j = nameHy.toLowerCase().indexOf(brand.toLowerCase());
+    const pre = j > 0 ? nameHy.slice(0, j).split(/\s+/).filter((w) => w && !/\d|["″]/.test(w)).join(' ').trim() : '';
+    if (pre && isArm(pre) && pre.length <= 40) return { t: [type.t[0], pre, type.t[2]], p: type.p };
+  }
+  return type;
+}
+/** lower-case only a word-like first letter (keeps SSD, USB, Bluetooth, Wi-Fi as written) */
+export const lower = (T: string) => (/^[A-ZА-ЯЁԱ-Ֆ][a-zа-яёա-ֆ]/.test(T) && !/^(Bluetooth|Wi-Fi|USB|KVM|SSD|SODIMM)/.test(T) ? T.charAt(0).toLowerCase() + T.slice(1) : T);
+/** the product's spec keys, the telling ones first */
+const specKeys = (specs: Record<string, string>) => Object.keys(specs).filter((k) => SPECS[k] && specs[k])
+  .sort((a, b) => (PRIORITY.indexOf(a) + 1 || 99) - (PRIORITY.indexOf(b) + 1 || 99));
+/** short summary: the first values (flags as words, other yes/no skipped, colour left out) */
+export function highlights(specs: Record<string, string>, l: Lang, max = 4): string[] {
+  const hl: string[] = [];
+  for (const k of specKeys(specs)) {
+    const v = specs[k];
+    if (FLAG[k]) { if (v === 'yes') hl.push(FLAG[k][LI[l]]); continue; }
+    if (k === 'cpu' && specs.cpu_model) continue;
+    if (v === 'yes' || v === 'no' || k === 'color' || k === 'material' || k === 'storage_type') continue;
+    hl.push(k === 'storage' && specs.storage_type ? `${v} ${specs.storage_type}` : val(k, v, l));
+    if (hl.length >= max) break;
+  }
+  return hl;
+}
+
 export interface SeoInput { name: string; nameHy?: string | null; specs: Record<string, string> }
 export type SeoOut = Record<'desc' | 'title' | 'meta', Record<Lang, string>>;
 
 export function seoTexts({ name, nameHy, specs }: SeoInput): SeoOut {
   const brand = identify({ name, brand: null, barcode: null }).brand || '';
-  const type = TYPES.find((x) => x.re.test(name.trim())) || FALLBACK;
+  const type = typeOf(name, nameHy, brand);
   const model = modelOf(name, brand) || name;
-  // Armenian type words from Марка2 (text before the brand), when it is clean Armenian; else the dictionary
-  let hyType = type.t[1];
-  if (nameHy && brand) {
-    const j = nameHy.toLowerCase().indexOf(brand.toLowerCase());
-    const pre = j > 0 ? nameHy.slice(0, j).split(/\s+/).filter((w) => w && !/\d|["″]/.test(w)).join(' ').trim() : '';
-    if (pre && isArm(pre) && pre.length <= 40 && type === FALLBACK) hyType = pre;
-  }
-  const keys = Object.keys(specs).filter((k) => SPECS[k] && specs[k]);
-  keys.sort((a, b) => (PRIORITY.indexOf(a) + 1 || 99) - (PRIORITY.indexOf(b) + 1 || 99));
+  const keys = specKeys(specs);
   const out = { desc: {}, title: {}, meta: {} } as SeoOut;
   for (const l of ['ru', 'hy', 'en'] as Lang[]) {
-    const T = l === 'hy' ? hyType : type.t[LI[l]];
-    // lower-case only a word-like first letter (keeps SSD, USB, Bluetooth, Wi-Fi as written)
-    const t = /^[A-ZА-ЯЁԱ-Ֆ][a-zа-яёա-ֆ]/.test(T) && !/^(Bluetooth|Wi-Fi|USB|KVM|SSD|SODIMM)/.test(T) ? T.charAt(0).toLowerCase() + T.slice(1) : T;
+    const T = type.t[LI[l]], t = lower(T);
     const tArt = /[ա-ֆ]$/.test(t) ? t + (/[աեէըիոօ]$|ու$/.test(t) ? 'ն' : 'ը') : t; // Armenian definite article
-    // short summary: up to 4 values (flags as words, other yes/no skipped, colour last)
-    const hl: string[] = [];
-    for (const k of keys) {
-      const v = specs[k];
-      if (FLAG[k]) { if (v === 'yes') hl.push(FLAG[k][LI[l]]); continue; }
-      if (k === 'cpu' && specs.cpu_model) continue;
-      if (v === 'yes' || v === 'no' || k === 'color' || k === 'material' || k === 'cpu' && specs.cpu_model || k === 'storage_type') continue;
-      hl.push(k === 'storage' && specs.storage_type ? `${v} ${specs.storage_type}` : val(k, v, l));
-      if (hl.length >= 4) break;
-    }
+    const hl = highlights(specs, l);
     const rows = keys.filter((k) => !(FLAG[k] && specs[k] === 'no') && !(k === 'cpu' && specs.cpu_model)).map((k) => `${SPECS[k].names[LI[l]]}: ${val(k, specs[k], l)}`);
     const where = ['в Ереване', 'Երևանում', 'in Yerevan'][LI[l]];
     // ── title: "<Type> <model>[, spec] — купить в Ереване", ≤ 55 (the site adds " — LED Computers")

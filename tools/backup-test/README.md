@@ -7,6 +7,7 @@ They run the real code (`backend/dist`) on a real local PostgreSQL 17 and never 
 | `drive.mjs` | the whole API: copy, a day of changes in the admin, comparison, restore while Access and customers go on, undo, broken files, who may | 1.5 min (5 min with the Access mirror) |
 | `download.mjs` | "Download…": who may, the file is a good `.tar`, all bytes the same (made-up copy, empty database, no pg_dump) | 10 s |
 | `night.mjs` | the night schedule with a clock that is moved: missed nights, retries, old copies, Telegram | 20 s |
+| `older.mjs` | a copy made before an update, restored after it; needs the older program, built (`git worktree add --detach <folder> <commit>`, `npm run build` in its `backend`) and an empty database | 45 s |
 
 ```
 node tools/backup-test/drive.mjs  postgres://led:***@127.0.0.1:5441/seed  <folder of pg_dump>  <empty work folder>

@@ -122,6 +122,19 @@ export class TelegramService {
     } catch (e) { this.fail(e); }
   }
 
+  /** A pickup code was bought on OnlineAjurd (onlineajurd.ts). Who the buyer is stays over there: the shop's page on OnlineAjurd shows it. false = nobody got it. */
+  async marketSale(c: { title: string; amount: number; until: Date | null; article: number | null }): Promise<boolean> {
+    let sent = 0;
+    try {
+      const s = await this.settings();
+      if (!s.enabled || !s.token || !s.chats?.length) return true;
+      const text = [`🛒 <b>Покупка на OnlineAjurd</b>`, esc(c.title), `💰 ${fmt(c.amount)}`, c.until ? `⏳ Покупатель может прийти до ${when(c.until)}` : '',
+        `📦 Отложите товар${c.article ? `, код ${c.article}` : ''}. Код покупателя проверьте в кабинете магазина на OnlineAjurd.`].filter(Boolean).join('\n');
+      for (const x of s.chats) await tg(s.token, 'sendMessage', { chat_id: x.id, text, parse_mode: 'HTML' }).then(() => sent++, (e) => this.fail(e));
+    } catch (e) { this.fail(e); }
+    return sent > 0;
+  }
+
   /** Status changed → edit the order's message to the new status and reply under it. */
   async statusChanged(id: number, from: string, to: string, by: string, note: string) {
     await this.push(id, (o) => `${(ST[to] || ['•'])[0]} <b>${esc(o.number)}</b>: ${esc((ST[from] || [, from])[1])} → <b>${esc((ST[to] || [, to])[1])}</b>\n👤 ${esc(by)}${note ? `\n💬 ${esc(note)}` : ''}`, by);

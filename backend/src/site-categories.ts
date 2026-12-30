@@ -24,13 +24,13 @@ const TEXT = ['name_ru', 'name_hy', 'name_en', 'icon', 'promo_ru', 'promo_hy', '
 const COLS = `c.id, c.parent_id AS "parentId", c.sort, c.slug, c.name_ru AS "nameRu", c.name_hy AS "nameHy", c.name_en AS "nameEn",
   c.icon, c.promo_ru AS "promoRu", c.promo_hy AS "promoHy", c.promo_en AS "promoEn",
   c.promo_mode AS "promoMode", c.promo_code AS "promoCode", c.promo_url AS "promoUrl", c.is_visible AS "isVisible",
-  c.access_category_ids AS "accessCategoryIds", c.match_rules AS "matchRules", c.filter_keys AS "filterKeys", c.warranty, c.updated_at AS "updatedAt"`;
+  c.access_category_ids AS "accessCategoryIds", c.match_rules AS "matchRules", c.filter_keys AS "filterKeys", c.warranty, c.oa_slug AS "oaSlug", c.updated_at AS "updatedAt"`;
 /** camelCase body field → column */
 const FIELD: Record<string, string> = {
   nameRu: 'name_ru', nameHy: 'name_hy', nameEn: 'name_en', icon: 'icon', promoRu: 'promo_ru', promoHy: 'promo_hy', promoEn: 'promo_en',
   promoMode: 'promo_mode', promoCode: 'promo_code', promoUrl: 'promo_url',
   slug: 'slug', isVisible: 'is_visible', accessCategoryIds: 'access_category_ids', parentId: 'parent_id', matchRules: 'match_rules',
-  filterKeys: 'filter_keys', warranty: 'warranty',
+  filterKeys: 'filter_keys', warranty: 'warranty', oaSlug: 'oa_slug',
 };
 /** Distinct products in each category or below it (root = the category). */
 const SUBTREE_COUNTS = `sub AS (SELECT id AS root, id FROM site_categories
@@ -90,11 +90,11 @@ export class SiteCategoriesController {
     const [{ s }] = await this.ds.query(
       `SELECT COALESCE(MAX(sort), 0) + 10 AS s FROM site_categories WHERE parent_id IS NOT DISTINCT FROM $1`, [parentId]);
     const [row] = await this.ds.query(
-      `INSERT INTO site_categories (parent_id, sort, slug, name_ru, name_hy, name_en, icon, promo_ru, promo_hy, promo_en, is_visible, access_category_ids, match_rules, warranty, promo_mode, promo_code, promo_url)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING id`,
+      `INSERT INTO site_categories (parent_id, sort, slug, name_ru, name_hy, name_en, icon, promo_ru, promo_hy, promo_en, is_visible, access_category_ids, match_rules, warranty, promo_mode, promo_code, promo_url, oa_slug)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING id`,
       [parentId, s, slug, v.name_ru ?? '', v.name_hy ?? '', v.name_en ?? '', v.icon ?? null, v.promo_ru ?? null, v.promo_hy ?? null,
         v.promo_en ?? null, v.is_visible ?? true, v.access_category_ids ?? [], JSON.stringify(v.match_rules ?? []), v.warranty ?? null,
-        v.promo_mode ?? null, v.promo_code ?? null, v.promo_url ?? null]);
+        v.promo_mode ?? null, v.promo_code ?? null, v.promo_url ?? null, v.oa_slug ?? null]);
     await this.log('created', row.id, String(v.name_ru || v.name_en || ''), {}, req);
     await this.ds.query(`DELETE FROM url_redirects WHERE from_path = ANY($1::text[])`, [[...(await categoryPaths(this.ds)).paths.values()]]);
     revalidateSite(['categories']);
@@ -194,6 +194,10 @@ export class SiteCategoriesController {
       else if (col === 'promo_mode') out[col] = val === 'product' || val === 'text' ? val : null; // null = automatic
       else if (col === 'promo_code') out[col] = Number.isInteger(Number(val)) && Number(val) > 0 && Number(val) < 2 ** 31 ? Number(val) : null;
       else if (col === 'warranty') out[col] = monthsOrNull(val);
+      else if (col === 'oa_slug') { // category on OnlineAjurd (onlineajurd.ts): null = as the parent, '-' = not sent
+        if (val && !/^(-|[a-z0-9][a-z0-9-]{0,60})$/.test(String(val))) throw new BadRequestException('oaSlug');
+        out[col] = val ? String(val) : null;
+      }
       else if (col === 'match_rules') {
         try { out[col] = cleanRules(val); } catch (e) { throw new BadRequestException((e as Error).message); }
       } else if (col === 'access_category_ids') {

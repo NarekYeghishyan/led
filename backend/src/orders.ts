@@ -42,7 +42,7 @@ type Status = (typeof ORDER_STATUSES)[number];
 const SHIP = ['pick', 'cour', 'reg'] as const;
 const PAY = ['cash', 'card', 'online', 'idram', 'inst', 'bank'] as const;
 /** An order with a product dearer than this can't be paid in cash (owner's rule; same constant in web/src/lib/pay.ts). */
-const CASH_MAX = 300_000;
+export const CASH_MAX = 300_000;
 const SLOTS = ['10:00–13:00', '13:00–16:00', '16:00–19:00'];
 
 const str = (v: unknown, max: number) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);

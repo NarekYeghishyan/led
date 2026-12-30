@@ -90,6 +90,8 @@ services:
       # Idram wallet (backend/src/idram.ts); both set = offered at checkout
       IDRAM_ID: ${IDRAM_ID:-}
       IDRAM_KEY: ${IDRAM_KEY:-}
+      # marketplace OnlineAjurd (backend/src/onlineajurd.ts): the shop's API key; set = admin "OnlineAjurd" works, sending starts there by button
+      OA_KEY: ${OA_KEY:-}
     volumes:
       - media:/data/media   # product photos, served at /api/media/
       - ./egw:/run/egw:ro   # bank RSA keys (ACBA)

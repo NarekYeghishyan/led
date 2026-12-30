@@ -360,3 +360,31 @@ delete both files; (2) copy the old folder `img/product/` to the web root; (3) c
 **After the move never import again:** partners have stored the ids of the products added since.
 
 Tests: `tools/partner-api-test/` — `compare.mjs` (answer by answer against a local copy of the old program), `flow.mjs` (photos, logins, updates; only on a local copy).
+
+## OnlineAjurd (our products on the marketplace onlineajurd.am)
+
+Everything that is for sale on the site is also an item of our shop on OnlineAjurd, kept up to date through its Partner API (https://onlineajurd.am/developers).
+`backend/src/onlineajurd.ts` (the exchange and its admin API), `onlineajurd-api.ts` (requests, limits), `onlineajurd-map.ts` (product → item: title, text, specs, payment).
+Admin → «OnlineAjurd» (super admin): start, pause, what is there, what isn't and why, purchases.
+
+- **Setup:** key of the shop in `.env` as `OA_KEY` (permissions `shop:read`, `sales:read`, `sales:write`, `vouchers:read`; no IP restriction), `docker compose up -d api`. Without a key
+  nothing happens; with a key nothing is sent until somebody presses the button: first five products (OnlineAjurd approves the first items of a new shop by hand), then all the rest.
+- **Every minute** our products are compared with what was sent before (`oa_items`) and only differences go out, in this order: price and stock, photos, texts and specs, new products.
+  Price = the site's price (discounts and the product of the day included), old price, stock from Access (99 at most, minus open pickup codes), Armenian name. A new product takes 3 requests
+  (draft, photos, publish).
+- **Not for sale here any more** (hidden, out of the price list, no price, without a photo, category switched off): stock 0 over there at once, removed after 24 hours. Sold out in Access: stock 0, the item stays.
+- **LED is the source.** Edits made on OnlineAjurd are undone: title, price and stock within 5 minutes, text and photos within a day. An item that somebody removed, rejected or blocked there is
+  left alone and listed under «Нужно внимание»; «Отправить снова» makes a new one (not for a blocked one).
+- **Categories:** «Категории сайта» → category → «Категория на OnlineAjurd» (`site_categories.oa_slug`; empty = as the parent, `-` = not sent). Their required specs are filled by `VALUES` in
+  `onlineajurd-map.ts` from the name, led.am values and the corrections on the product card; a value we don't know is never guessed: the product isn't sent and the page names what is missing.
+- **Purchases:** a buyer there gets a pickup code (48 hours, the piece is kept aside). The staff chats of the order bot get a message; the code is checked and handed over in the shop's account on
+  OnlineAjurd, the sale is entered in Access as usual. We store the codes (`oa_codes`), never the buyer.
+- **Limits:** the shop's own limit is read from OnlineAjurd (60 requests and 20 changes a minute by default; an administrator there can raise it: 1,000 / 333 since 30 Dec 2026). New products go one
+  after another, three requests each; the page says how long it takes. 10,000 requests a day is a fixed limit: an ordinary day needs about 3,000, the first load about 3,500 more. From 8,000 on only pickup
+  codes, prices and stock go out, the rest waits. The load goes on after a restart or an outage. No good round for 15 minutes → Telegram alert «Обмен с OnlineAjurd».
+- **Silent:** when more than 20 new products wait at once, all of them are published with `silent: true`, so that buyers with a saved search on OnlineAjurd don't get a message for each of them
+  (needs the version of OnlineAjurd that knows it; an older one ignores it). Single new products are announced as usual.
+- The texts there are ours too: change `descriptionOf` or `titleOf` → every item is sent once more.
+
+Tests (`tools/onlineajurd-test/`, nothing leaves the computer): `map.cjs` checks the items of the whole catalog; `oa-server.mjs` runs the real OnlineAjurd API and `led-server.mjs` the real LED API on
+throw-away databases, `test.mjs <suite>` drives both (trial, first load with failures on the way, silent mode, changes, photos, purchases, outages, edits there, limits per minute and per day, taking everything down).

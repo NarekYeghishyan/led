@@ -20,5 +20,7 @@ export const OLD_PRICE = `(CASE WHEN ${SPECIAL_ON} OR p.discount_pct > 0 THEN GR
 export const ON_SALE = `COALESCE(${OLD_PRICE} > ${SITE_PRICE}, false)`;
 /** Pieces the site can sell = the Access stock (`ОстатокНВС`) and nothing else: only Access changes it, site orders don't (owner, 2026-12-25). */
 export const STOCK = `p.quantity`;
-/** Sellable on the site: not deleted / hidden / discontinued, in the price list (Access `Прайс-Лист` = Да, owner 2026-12-17), has a site price and is in stock in Access. */
-export const SELLABLE = `p.deleted_at IS NULL AND p.is_visible AND p.in_price_list AND NOT p.discontinued AND ${BASE_PRICE} > 0 AND ${STOCK} > 0`;
+/** On the site whenever Access has a piece of it: not deleted / hidden / discontinued, in the price list (Access `Прайс-Лист` = Да, owner 2026-12-17), has a site price. */
+export const OFFERED = `p.deleted_at IS NULL AND p.is_visible AND p.in_price_list AND NOT p.discontinued AND ${BASE_PRICE} > 0`;
+/** Sellable on the site: offered and in stock in Access. */
+export const SELLABLE = `${OFFERED} AND ${STOCK} > 0`;

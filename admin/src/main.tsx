@@ -18,6 +18,7 @@ import { AiTextsPage } from './ai-texts';
 import { CompatPage } from './compat';
 import { StaffPage } from './staff';
 import { PartnersPage } from './partners';
+import { OnlineAjurdPage } from './onlineajurd';
 import { TelegramPage } from './telegram';
 import { DiscountsPage } from './discounts';
 import { DealPage } from './deal';
@@ -135,6 +136,7 @@ function Layout() {
           <NavLink to="/photo-batch"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 8"/></svg>{t('nav.photoBatch')}</NavLink>
           <NavLink to="/staff"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7M17 3l1.5 1.5L21 2"/></svg>{t('nav.staff')}</NavLink>
           <NavLink to="/partners"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15 15 9M10 6l2-2a4.2 4.2 0 0 1 6 6l-2 2M14 18l-2 2a4.2 4.2 0 0 1-6-6l2-2"/></svg>{lang === 'ru' ? 'Партнёры (API)' : 'Partners (API)'}</NavLink>
+          <NavLink to="/onlineajurd"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v11h16V9M3 9l2-5h14l2 5a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0M10 20v-5h4v5"/></svg>OnlineAjurd</NavLink>
           <NavLink to="/telegram"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4 3 11l6 2 2 6 3-4 5 4z M9 13l8-6"/></svg>{t('nav.telegram')}</NavLink>
           <NavLink to="/logs"><svg className="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5"/></svg>{t('nav.logs')}</NavLink>
         </nav>}
@@ -192,6 +194,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="tables/:name" element={<TablePage />} />
             <Route path="staff" element={<StaffPage />} />
             <Route path="partners" element={<PartnersPage />} />
+            <Route path="onlineajurd" element={<OnlineAjurdPage />} />
             <Route path="telegram" element={<TelegramPage />} />
             <Route path="discounts/:id?" element={<DiscountsPage />} />
             <Route path="deal" element={<DealPage />} />

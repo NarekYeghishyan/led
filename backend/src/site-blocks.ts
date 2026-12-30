@@ -108,9 +108,13 @@ function cleanCredit(b: Record<string, unknown>) {
 }
 /** Installments at checkout: switched on and the order total reaches the minimum (same rule as creditOk in web/src/lib/credit.ts). */
 export async function creditAllowed(ds: DataSource, total: number) {
+  return total >= await creditMin(ds);
+}
+/** The minimum price for installments; Infinity = switched off. */
+export async function creditMin(ds: DataSource) {
   const [r] = await ds.query(`SELECT data FROM site_blocks WHERE key = 'credit'`);
   const c = cleanCredit(r?.data || {});
-  return c.on && total >= c.min;
+  return c.on ? c.min : Infinity;
 }
 const CONTACTS_DEFAULT = {
   phones: [{ num: '010 502-802', main: true }, { num: '011 502-802', main: false }, { num: '099 502-802', main: true }, { num: '095 502-802', main: false }],

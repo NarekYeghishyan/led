@@ -11,6 +11,7 @@
  *  - web / admin / sync / db down and back up (2 failed checks in a row; "up" says how long it was down). api_start = API restarted.
  *    API itself down can't be told by the API: deploy/watchdog.sh (cron on the host) sends that with the same token (event api_down).
  *  - backup: no good copy of the database for more than a day / copies are made again; somebody restored data from a copy (backup.ts).
+ *  - oa: the exchange with OnlineAjurd (onlineajurd.ts) had no good round for 15 minutes / works again.
  *  - disk_low, sync_error (agent reports an error), order_waiting (new order untouched > 1 h), payment_review,
  *    build_hidden (an own "ready build" of the home page is not shown: a part sold out, no replacement, conflict),
  *    org_registered (a dealer or company registered on the site; company name and tax code only, the phone is on the customer card),
@@ -28,6 +29,7 @@ import { BASE_PRICE } from './price';
 import { PhotoBatchService } from './photo-batch';
 import { ROLE_NAMES, webCheck } from './site-builds';
 import { BackupService } from './backup';
+import { OnlineAjurdService } from './onlineajurd';
 
 type Chat = { id: string; title: string };
 type Settings = { token?: string; botName?: string; enabled?: boolean; chats?: Chat[]; events?: Record<string, boolean>; dailyAt?: string };
@@ -62,6 +64,7 @@ export const EVENTS: { key: string; group: string; on: boolean; ru: string; en: 
   { key: 'sync_error', group: 'system', on: true, ru: 'Агент Access сообщает об ошибке', en: 'Access agent reports an error' },
   { key: 'api_start', group: 'system', on: false, ru: 'API перезапущен (обновление или сбой)', en: 'API restarted (deploy or crash)' },
   { key: 'backup', group: 'system', on: true, ru: 'Резервная копия базы не сделана больше суток / снова делается; данные восстановлены из копии', en: 'No database backup for more than a day / made again; data restored from a backup' },
+  { key: 'oa', group: 'system', on: true, ru: 'Обмен с OnlineAjurd не работает 15 минут (нет ответа, ключ не принят) / снова работает', en: 'OnlineAjurd exchange not working for 15 minutes (no answer, key refused) / works again' },
   { key: 'disk_low', group: 'system', on: true, ru: 'Мало места на диске сервера (< 10 % или < 5 ГБ)', en: 'Low disk space on the server (< 10 % or < 5 GB)' },
   { key: 'order_waiting', group: 'orders', on: true, ru: 'Новый заказ ждёт больше 1 часа (никто не взял)', en: 'New order waiting over 1 hour' },
   { key: 'payment_review', group: 'orders', on: true, ru: 'Онлайн-оплата требует проверки (банк одобрил, но ответ не совпал)', en: 'Online payment needs a check (approved but mismatched)' },
@@ -115,7 +118,7 @@ export class AdminAlertsService implements OnApplicationBootstrap, OnApplication
   private stLoaded = false;
   private started = Date.now();
   lastError: { at: string; message: string } | null = null;
-  constructor(@InjectDataSource() public ds: DataSource, private photos: PhotoBatchService, private backup: BackupService) {}
+  constructor(@InjectDataSource() public ds: DataSource, private photos: PhotoBatchService, private backup: BackupService, private oa: OnlineAjurdService) {}
 
   onApplicationBootstrap() {
     this.first = setTimeout(() => { void this.tick(true); this.timer = setInterval(() => void this.tick(), MIN); }, 90_000);
@@ -224,6 +227,9 @@ export class AdminAlertsService implements OnApplicationBootstrap, OnApplication
 
       const copies = await this.backup.state();
       await this.component('backup', 'Резервное копирование базы', !copies.problem, s, `Последняя хорошая копия: ${copies.at ? when(copies.at) : 'нет'}\nПричина: ${copyWhy(copies.problem || '')}\n${site()}/admin/backups`);
+      const oa = await this.oa.health();
+      if (oa) await this.component('oa', 'Обмен с OnlineAjurd', oa.ok, s, `${oa.text}\nЦены и остатки там пока не обновляются.\n${site()}/admin/onlineajurd`);
+      else delete this.st.down?.oa;
       await this.restores(s);
       await this.disk(s);
       await this.notReady(s);

@@ -9,13 +9,14 @@ import { RulesEditor } from './rules';
 import { CategoryFilters } from './category-filters';
 import { WarrantyField } from './warranty';
 import { MenuOffer } from './menu-offer';
+import { OaCategoryField } from './onlineajurd';
 
 /** Storefront catalog tree (backend/src/site-categories.ts). Section → group → item. */
 
 export interface SiteCat {
   id: number; parentId: number | null; sort: number; slug: string; nameRu: string; nameHy: string; nameEn: string;
   icon: string | null; promoRu: string | null; promoHy: string | null; promoEn: string | null; promoMode: 'product' | 'text' | null; promoCode: number | null; promoUrl: string | null; isVisible: boolean;
-  accessCategoryIds: number[]; matchRules: MatchRule[]; filterKeys: string[] | null; warranty: number | null; productCount: number; inStockCount: number; updatedAt: string;
+  accessCategoryIds: number[]; matchRules: MatchRule[]; filterKeys: string[] | null; warranty: number | null; oaSlug: string | null; productCount: number; inStockCount: number; updatedAt: string;
 }
 type Draft = Omit<SiteCat, 'id' | 'sort' | 'productCount' | 'inStockCount' | 'updatedAt'> & { id?: number; updatedAt?: string };
 
@@ -23,7 +24,7 @@ const MAX_DEPTH = 3;
 
 const empty = (parentId: number | null): Draft => ({
   parentId, slug: '', nameRu: '', nameHy: '', nameEn: '', icon: parentId === null ? 'pc' : null,
-  promoRu: '', promoHy: '', promoEn: '', promoMode: null, promoCode: null, promoUrl: '', isVisible: true, accessCategoryIds: [], matchRules: [], filterKeys: null, warranty: null,
+  promoRu: '', promoHy: '', promoEn: '', promoMode: null, promoCode: null, promoUrl: '', isVisible: true, accessCategoryIds: [], matchRules: [], filterKeys: null, warranty: null, oaSlug: null,
 });
 
 export function SiteCategoriesPage() {
@@ -229,6 +230,8 @@ function Editor({ draft, setDraft, busy, msg, err, onSubmit, onDelete, cats, byI
       <label className="check"><input type="checkbox" checked={draft.isVisible} onChange={(e) => set({ isVisible: e.target.checked })} />{t('sc.visible')}</label>
       <WarrantyField value={draft.warranty ?? null} onChange={(warranty) => set({ warranty })} hint={t('sc.warHint')}
         from={(() => { for (let c = parent; c; c = c.parentId === null ? undefined : byId.get(c.parentId)) if (c.warranty !== null) return { months: c.warranty, category: label(c) }; return null; })()} />
+      <OaCategoryField value={draft.oaSlug ?? null} onChange={(oaSlug) => set({ oaSlug })}
+        from={(() => { for (let c = parent; c; c = c.parentId === null ? undefined : byId.get(c.parentId)) if (c.oaSlug) return { slug: c.oaSlug, name: label(c) }; return null; })()} />
 
       <h2>{t('sc.access')}</h2>
       <p className="muted small">{t('sc.accessNote')}</p>
