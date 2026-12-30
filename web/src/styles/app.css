@@ -978,8 +978,5 @@ body.cur-usd .ddy .usd-note{color:#FFE3A3;font-size:12px}
 .slo-row em,.slo-row i{padding:5px 12px;border-radius:20px;font-size:13.5px;line-height:1.35;font-weight:700;font-style:normal;white-space:nowrap}
 .slo-row em{background:#FFD21F;color:#16243B}.slo-row i{background:rgba(9,38,92,.42);color:#fff;font-weight:600}
 .slo-pct{position:absolute;left:12px;top:12px;z-index:2;padding:7px 13px;border-radius:12px;background:#E0281B;color:#fff;font-size:24px;line-height:1.1;font-weight:800;letter-spacing:-.5px;transform:rotate(-6deg);box-shadow:0 8px 18px -6px rgba(160,20,0,.7)}
-.slo-rays{position:absolute;left:50%;top:44%;width:620px;height:620px;margin:-310px 0 0 -310px;border-radius:50%;pointer-events:none;opacity:0;transition:opacity .6s;
-  background:repeating-conic-gradient(rgba(255,226,122,.34) 0 9deg,transparent 9deg 22.5deg);-webkit-mask:radial-gradient(closest-side,#000 25%,transparent);mask:radial-gradient(closest-side,#000 25%,transparent);animation:slc-rot 60s linear infinite}
-.hot .slo-rays{opacity:1}
-@media (max-width:1100px){.slo-rays{width:420px;height:420px;margin:-210px 0 0 -210px}.slo-pct{font-size:18px;left:9px;top:9px;padding:5px 10px}}
-@media (prefers-reduced-motion:reduce){.slc::after{display:none}.slc-seal svg,.slo-rays{animation:none}}
+@media (max-width:1100px){.slo-pct{font-size:18px;left:9px;top:9px;padding:5px 10px}}
+@media (prefers-reduced-motion:reduce){.slc::after{display:none}.slc-seal svg{animation:none}}

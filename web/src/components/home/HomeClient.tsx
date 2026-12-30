@@ -95,7 +95,6 @@ export function HeroSlider({ lang, slides }: { lang: Lang; slides: Slide[] }) {
         }}
         onTouchStart={(e) => { x0.current = e.touches[0].clientX; }}
         onTouchEnd={(e) => { if (x0.current === null) return; const d = e.changedTouches[0].clientX - x0.current; x0.current = null; if (Math.abs(d) > 40) go(cur + (d < 0 ? 1 : -1)); }}>
-        <div className="slo-rays" aria-hidden="true" />
         <div className="sl-floor" aria-hidden="true" />
         {slides.map((x, k) => (
           <a key={x.url} className="sl-card" href={x.url} data-p={pos(k)} data-k={k} aria-label={x.title}
