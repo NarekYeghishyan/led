@@ -108,10 +108,11 @@ const stockOf = (qty: number): { qty: number; state: StockState } => {
   return { qty: q, state: q <= 0 ? 'order' : q <= LOW_STOCK ? 'low' : 'in' };
 };
 
-const SORTS = ['default', 'cheap', 'expensive', 'new', 'name'] as const;
+/** saving = most drams off first (not a choice in the site's sort menu: used by the special offers) */
+const SORTS = ['default', 'cheap', 'expensive', 'new', 'name', 'saving'] as const;
 type Sort = (typeof SORTS)[number];
 
-type Row = { id: number; code: number; name: string; price: number; quantity: number; hasImg: boolean; sale: boolean };
+type Row = { id: number; code: number; name: string; price: number; quantity: number; hasImg: boolean; sale: boolean; old: number | null };
 
 @Controller('shop')
 export class StorefrontController {
@@ -232,7 +233,7 @@ export class StorefrontController {
     }
     let rows: Row[] = (await this.ds.query(
       `SELECT p.id, p.external_id AS code, p.name, ${SITE_PRICE} AS price, ${STOCK}::float AS quantity,
-         (jsonb_array_length(p.images) > 0) AS "hasImg", ${ON_SALE} AS sale
+         (jsonb_array_length(p.images) > 0) AS "hasImg", ${ON_SALE} AS sale, ${OLD_PRICE}::float AS old
        FROM products p WHERE ${where.join(' AND ')}`, params))
       .map((r: Row) => ({ ...r, price: Number(r.price) }))
       .filter((r: Row) => r.price > 0);
@@ -288,16 +289,18 @@ export class StorefrontController {
     }
     const specFacets = (qs.cat || words.length) ? this.specFacets(rows.filter((r) => inPrice(r) && inBrand(r)), specWant, inSpecs, filterKeys, qs.cat ? String(qs.cat) : '') : [];
 
+    const saved = (r: Row) => (r.sale ? Number(r.old) - r.price : 0);
     const cmp: Record<Sort, (a: Row, b: Row) => number> = {
       default: (a, b) => (score ? (score.get(b.id) || 0) - (score.get(a.id) || 0) : 0) || Number(b.hasImg) - Number(a.hasImg) || b.code - a.code,
       cheap: (a, b) => a.price - b.price || b.code - a.code,
       expensive: (a, b) => b.price - a.price || b.code - a.code,
       new: (a, b) => b.code - a.code,
       name: (a, b) => a.name.localeCompare(b.name, 'ru'),
+      saving: (a, b) => Number(b.hasImg) - Number(a.hasImg) || saved(b) - saved(a) || b.code - a.code,
     };
     hit.sort(cmp[sort]);
     // products of the day go first in their categories (default order only; a search keeps its relevance order)
-    const deal = sort === 'default' && !score ? await dealsNow(this.ds) : null;
+    const deal = (sort === 'default' || sort === 'saving') && !score ? await dealsNow(this.ds) : null;
     if (deal) hit.sort((a, b) => Number(deal.ids.has(b.id)) - Number(deal.ids.has(a.id)));
     // the category's deal is sold out for today → "next deal in …" above the products
     const dealNext = catIds && page === 1 && sort === 'default' && !score && !hit.some((r) => deal?.ids.has(r.id)) ? await dealOver(this.ds, catIds) : null;
@@ -312,7 +315,8 @@ export class StorefrontController {
         price: { min: Number.isFinite(lo) ? lo : 0, max: hi },
         specs: specFacets,
         sale: beforeSale.filter((r) => r.sale && inPrice(r) && inBrand(r) && inSpecs(r)).length,
-        cats: score || want.size ? await this.catFacet(hit.map((r) => r.id)) : [],
+        ...(onlySale ? { saleMax: hit.reduce((m, r) => Math.max(m, Math.round((1 - r.price / Number(r.old)) * 100)), 0) } : {}), // biggest discount, %
+        cats: score || want.size || onlySale ? await this.catFacet(hit.map((r) => r.id)) : [],
       },
       category, fix, ...(dealNext ? { dealNext } : {}),
     };

@@ -6,7 +6,7 @@ import { DataSource, EntityManager } from 'typeorm';
 
 /** Top-level slugs that would clash with pages / app routes (/catalog, /product/…, /ru, the static templates…). */
 export const RESERVED_ROOT = new Set([
-  'catalog', 'product', 'products', 'p', 'hy', 'am', 'ru', 'en', 'api', 'admin', 'img', 'media', '_next', 'internal', 'search',
+  'catalog', 'sale', 'product', 'products', 'p', 'hy', 'am', 'ru', 'en', 'api', 'admin', 'img', 'media', '_next', 'internal', 'search',
   'cart', 'checkout', 'account', 'login', 'logout', 'register', 'registration', 'forgot-password', 'compare', 'favorites',
   'brand', 'brands', 'about', 'contacts', 'delivery', 'warranty', 'exchange', 'credit', 'help', 'track-order', 'assembly',
   'how-to-buy', 'how-to-order', 'how-to-pay', 'sitemap', 'robots', 'sale', 'new', 'home', 'index', 'static', 'favicon',

@@ -32,7 +32,7 @@ export interface SpecFacet { k: string; names: string[]; values: { v: string; n:
 export interface Spec { k: string; v: string; names: string[]; group: string }
 export interface ProductList {
   items: ProductCard[]; total: number; page: number; pages: number; limit: number; sort: string;
-  facets: { brands: { v: string; n: number }[]; price: { min: number; max: number }; specs: SpecFacet[]; sale?: number;
+  facets: { brands: { v: string; n: number }[]; price: { min: number; max: number }; specs: SpecFacet[]; sale?: number; /** biggest discount, % (only with ?sale=1) */ saleMax?: number;
     cats?: { path: string; name: string[]; n: number }[] };
   /** search: the corrected query when words were replaced (typos) */
   fix?: string | null;

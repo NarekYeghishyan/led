@@ -7,7 +7,7 @@
 const API = process.env.API_ORIGIN ?? 'https://led.creativeweb.am';
 const SITE = process.env.SITE_URL ?? 'https://led.creativeweb.am';
 const LANGS = [['hy', ''], ['ru', '/ru'], ['en', '/en']] as const;
-const STATIC = ['/', '/catalog', '/brands', '/assembly', '/credit', '/about', '/how-to-buy', '/how-to-order', '/how-to-pay', '/delivery',
+const STATIC = ['/', '/catalog', '/sale', '/brands', '/assembly', '/credit', '/about', '/how-to-buy', '/how-to-order', '/how-to-pay', '/delivery',
   '/warranty', '/exchange', '/contacts'];
 
 export const dynamic = 'force-dynamic';

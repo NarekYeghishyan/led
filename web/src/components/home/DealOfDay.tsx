@@ -12,7 +12,6 @@ import { Icon } from '../Icon';
 
 export type DealItem = { code: number; title: string; spec: string; img: string; url: string; price: number; old: number | null; qty: number; until: string };
 const T = {
-  save: { hy: 'Խնայում եք', ru: 'Выгода', en: 'You save' },
   left: { hy: 'Մնացել է', ru: 'До конца', en: 'Ends in' },
   next: { hy: 'Հաջորդ օրվա ապրանքը՝', ru: 'Следующий товар дня через', en: 'Next deal of the day in' },
   soon: { hy: 'Ընտրում ենք օրվա նոր ապրանքը…', ru: 'Выбираем новый товар дня…', en: 'Choosing the new deal of the day…' },
@@ -55,7 +54,7 @@ export function DealOfDay({ lang, items, next }: { lang: Lang; items: DealItem[]
         {cur.spec ? <p className="ddy-sp">{cur.spec}</p> : null}
         <div className="ddy-p">
           <b>{money(cur.price)}</b>{cur.old ? <s>{money(cur.old)}</s> : null}
-          {cur.old ? <span className="ddy-sv">{T.save[lang]} {money(cur.old - cur.price)}</span> : null}
+          {cur.old ? <span className="ddy-sv">{t(lang, 'youSave')} {money(cur.old - cur.price)}</span> : null}
           {cur.qty <= 5 ? <span className="ddy-sv lo">{t(lang, 'lastN', { n: cur.qty })}</span> : null}
         </div>
         <UsdNote lang={lang} />

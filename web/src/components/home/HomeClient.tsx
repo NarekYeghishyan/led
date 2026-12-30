@@ -15,7 +15,9 @@ import type { Build } from '@/lib/builds';
 import { GM_ART, GM_ICON, GM_TOP } from './art';
 import { monthly, type Credit } from '@/lib/credit';
 
-export type Slide = { tag: string; title: string; spec: string; price: number; img: string; url: string; item: StoreItem };
+export type Slide = { tag: string; title: string; spec: string; price: number; img: string; url: string; item: StoreItem;
+  /** on sale: crossed-out price, % off, product of the day, pieces left (only when few) */
+  sale?: { old: number; pct: number; deal: boolean; left?: number } };
 const DUR = 6000;
 const reduce = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -46,18 +48,19 @@ export function HeroSlider({ lang, slides }: { lang: Lang; slides: Slide[] }) {
   const s = slides[cur];
 
   return (
-    <div ref={sp} className={`hmain sl${paused ? ' paused' : ''}`} id="spot" style={{ ['--dur' as string]: `${DUR}ms` }}
+    <div ref={sp} className={`hmain sl${paused ? ' paused' : ''}${s.sale ? ' hot' : ''}`} id="spot" style={{ ['--dur' as string]: `${DUR}ms` }}
       onPointerEnter={(e) => { if (e.pointerType === 'mouse') setPaused(true); }} onPointerLeave={() => setPaused(false)}
       onPointerMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty('--mx', `${((e.clientX - r.left) / r.width) * 100}%`); e.currentTarget.style.setProperty('--my', `${((e.clientY - r.top) / r.height) * 100}%`); }}>
       <h1 className="vh">{t(lang, 'heroH1')}</h1>
       <div className="sl-num" aria-hidden="true" style={{ opacity: num === cur + 1 ? 1 : 0 }}>{pad(num)}</div>
       <div className="sl-info">
-        <span className="eyebrow">{t(lang, 'heroEyebrow')}</span>
+        <span className="eyebrow">{t(lang, s.sale ? 'saleH' : 'heroEyebrow')}</span>
         <div className="sl-texts">
           {slides.map((x, i) => (
             <div key={x.url} className={`sl-t${i === cur ? ' on' : ''}`}>
-              <span className="sl-tag n">{x.tag}</span><h2><a href={x.url} tabIndex={i === cur ? undefined : -1}>{x.title}</a></h2>{x.spec ? <p className="sl-spec"><a href={x.url} tabIndex={-1}>{x.spec}</a></p> : null}
-              <div className="sl-price"><b>{money(x.price)}</b></div><MyPrice lang={lang} p={x.price} sale={x.item.sale} /><UsdNote lang={lang} />
+              {x.sale?.deal ? <span className="sl-tag slo-tag">{t(lang, 'dealDay')}</span> : null}{x.tag ? <span className="sl-tag n">{x.tag}</span> : null}<h2><a href={x.url} tabIndex={i === cur ? undefined : -1}>{x.title}</a></h2>{x.spec ? <p className="sl-spec"><a href={x.url} tabIndex={-1}>{x.spec}</a></p> : null}
+              <div className="sl-price"><b>{money(x.price)}</b>{x.sale ? <s>{money(x.sale.old)}</s> : null}</div>
+              {x.sale ? <div className="slo-row"><em>{t(lang, 'youSave')} {money(x.sale.old - x.price)}</em>{x.sale.left ? <i>{t(lang, 'lastN', { n: x.sale.left })}</i> : null}</div> : null}<MyPrice lang={lang} p={x.price} sale={x.item.sale} /><UsdNote lang={lang} />
             </div>
           ))}
         </div>
@@ -68,14 +71,14 @@ export function HeroSlider({ lang, slides }: { lang: Lang; slides: Slide[] }) {
           </a>
           <a className="btn g" href={s.url}>{t(lang, 'details')} <Icon name="arrow" /></a>
         </div>
-        <div className="sl-nav">
+        {N > 1 ? <div className="sl-nav">
           <span className="sl-count"><b>{pad(cur + 1)}</b> / {pad(N)}</span>
           <div className="sl-bars">
             {slides.map((x, i) => <i key={`${x.url}-${i === cur ? cur : 'n'}`} className={i === cur ? 'on' : i < cur ? 'done' : undefined} onClick={() => go(i)}><em /></i>)}
           </div>
           <button className="sl-arr" aria-label="Prev" onClick={() => go(cur - 1)}>&lsaquo;</button>
           <button className="sl-arr" aria-label="Next" onClick={() => go(cur + 1)}>&rsaquo;</button>
-        </div>
+        </div> : null}
       </div>
       <div className="sl-stage"
         onPointerMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5; setTilt(`rotateY(${x * 16}deg) rotateX(${-y * 12}deg)`); }}
@@ -92,12 +95,14 @@ export function HeroSlider({ lang, slides }: { lang: Lang; slides: Slide[] }) {
         }}
         onTouchStart={(e) => { x0.current = e.touches[0].clientX; }}
         onTouchEnd={(e) => { if (x0.current === null) return; const d = e.changedTouches[0].clientX - x0.current; x0.current = null; if (Math.abs(d) > 40) go(cur + (d < 0 ? 1 : -1)); }}>
+        <div className="slo-rays" aria-hidden="true" />
         <div className="sl-floor" aria-hidden="true" />
         {slides.map((x, k) => (
           <a key={x.url} className="sl-card" href={x.url} data-p={pos(k)} data-k={k} aria-label={x.title}
             style={k === cur && tilt ? { ['--tilt' as string]: tilt } : undefined}
             >
             <img src={x.img} className="cover" alt={x.title} />
+            {x.sale ? <span className="slo-pct">−{x.sale.pct}%</span> : null}
           </a>
         ))}
       </div>
@@ -125,16 +130,17 @@ export function GamingCard({ lang, url }: { lang: Lang; url: string }) {
   );
 }
 
-/** "Best offers": tab buttons + the matching server-rendered grid; the "all" link follows the tab. */
-export function BestTabs({ title, tabs, all, children }: { title: string; tabs: string[]; all: { href: string; label: string }[]; children: React.ReactNode[] }) {
-  const [i, setI] = useState(0);
+/** "Best offers": tab buttons + the matching server-rendered grid; the "all" link follows the tab.
+ *  promo = the first tab is "Special offers" (own look, with this biggest discount %); start = the tab open at first. */
+export function BestTabs({ title, tabs, all, promo = 0, start = 0, children }: { title: string; promo?: number; start?: number; tabs: string[]; all: { href: string; label: string }[]; children: React.ReactNode[] }) {
+  const [i, setI] = useState(start);
   const [n, setN] = useState(0); // bumps the grid's swap animation
   return (
     <section id="best">
       <div className="sh">
         <h2>{title}</h2>
         <div className="tabs" role="tablist">
-          {tabs.map((x, k) => <span key={x} role="tab" aria-selected={k === i} className={k === i ? 'on' : undefined} onClick={() => { setI(k); setN(n + 1); }}>{x}</span>)}
+          {tabs.map((x, k) => <span key={x} role="tab" aria-selected={k === i} className={`${promo && k === 0 ? 'slt' : ''}${k === i ? ' on' : ''}`.trim() || undefined} onClick={() => { setI(k); setN(n + 1); }}>{x}{promo && k === 0 ? <em>−{promo}%</em> : null}</span>)}
         </div>
         <a href={all[i].href}>{all[i].label}</a>
       </div>
